@@ -1,0 +1,836 @@
+"""Sequential commit-or-ask: gates for multi-step episodes.
+
+Research-grade module. The single-case gate treats every commit as
+independent. Agents do not work that way: they commit step after
+step, and a wrong commit early can poison everything downstream --
+the wrong tool is fetched, the wrong document grounds the answer,
+the wrong allocation constrains the plan. Asking early and asking
+late are not worth the same.
+
+An episode is a sequence of steps. Each step has candidate scores
+and a gold candidate. Loss is counted in units of one ask:
+
+    ask at a step            costs 1 (plus, with probability
+                             1 - answer_reliability, the wrong-commit
+                             cost anyway: the answer did not resolve)
+    wrong commit at step t   costs cost_ratio * (1 + propagation *
+                             steps_remaining_after_t)
+
+so `propagation` prices how much an early error compounds: with
+propagation=0.5 and four steps after this one, a wrong commit costs
+three times a wrong commit at the final step. Set propagation=0 and
+the model collapses to independent per-step loss.
+
+Policies compared, all fitted to the same calibration ask budget
+(achieved test ask rates differ -- ties at the budget quantile and
+distribution shift see to that -- and are reported alongside the
+losses, so the match can be checked rather than assumed):
+
+    never_ask     commit everywhere (the baseline)
+    independent   one threshold for every step, fitted pooled --
+                  the single-case gate applied step by step
+    allocated     threshold scaled by downstream weight
+                  (1 + propagation * steps_remaining), budget quantile
+                  taken on weight-adjusted confidence, so the budget
+                  flows to steps where a wrong commit is most
+                  expensive downstream -- the weight is assumed from
+                  position alone
+    estimated     same construction, but the weight per
+                  steps-remaining bucket is estimated from the
+                  calibration episodes instead of assumed:
+                  weight = error_rate * (1 + damage), where
+                  error_rate is the bucket's calibration top-pick
+                  error rate and damage is the excess probability
+                  that the next step is wrong after a wrong commit
+                  here versus after a correct one, floored at 0.
+                  For fixed-length episodes a steps-remaining bucket
+                  is a position, so this is per-position weighting;
+                  varying lengths pool by steps remaining. The last
+                  step has damage 0 (nothing downstream), as does a
+                  bucket where damage cannot be estimated from
+                  calibration (no usable pairs, or one of the two
+                  conditional groups empty). A bucket with zero
+                  calibration errors gets weight 0.5 / n_bucket
+                  (half an error) instead of 0, so its threshold
+                  stays finite and it asks essentially never.
+    oracle        asks on wrong steps first (highest downstream
+                  weight first) up to a global cap of
+                  round(ask_budget * total known-gold steps) asks
+                  across the whole test set; a bound, not a policy
+                  -- it uses gold. It is a cap, not a matched rate:
+                  if fewer steps are wrong than the cap, it asks
+                  less than the budget. (In simulate_policy the
+                  oracle cap is per episode, rounded, so its ask
+                  rate there is only approximately the budget.)
+
+Estimands: episode expected loss difference versus never-ask, and
+allocated / estimated versus independent at approximately matched
+ask rate (achieved rates reported), with
+cluster bootstrap intervals resampling whole episodes.
+
+A synthetic simulator is included (labelled synthetic) where early
+wrong commits literally contaminate later steps: each wrong commit
+shrinks the correct candidate's score advantage for the rest of the
+episode. Policies run interactively on paired latent episodes, so
+the comparison is not an artefact of pre-generated scores.
+"""
+
+import operator
+import random
+import warnings
+from dataclasses import dataclass, field
+
+from .gate import (
+    _as_finite_float,
+    _as_list,
+    _ask_loss,
+    _confidence_from_signals,
+    _correctness,
+    _normalise_gold,
+    _validate_cost_ratio,
+    _validate_n_boot,
+    _validate_reliability,
+    _validate_score_type,
+    _validate_signal,
+    _validate_top_k,
+    _validate_unit_interval,
+    check_scores,
+    confidence,
+    signals,
+)
+
+
+@dataclass
+class Step:
+    scores: list
+    gold: object = None        # correct index, "wrong", or None
+    labels: list = None
+
+
+@dataclass
+class Episode:
+    steps: list                # list[Step]
+    episode_id: object = None
+
+
+def make_episode(step_scores, golds=None, labels=None, episode_id=None):
+    """Build an Episode from per-step score lists (+ gold per step).
+
+    golds, if given, must align with step_scores; each gold is
+    validated against that step's candidate count (None/NaN =
+    unknown, "wrong" = known-wrong). labels, if given, is the
+    shared candidate-label list applied to every step. An episode
+    with no steps is an error.
+    """
+    step_scores = [list(scores) for scores in step_scores]
+    if not step_scores:
+        raise ValueError("an episode needs at least one step")
+    golds = list(golds) if golds is not None else [None] * len(step_scores)
+    if len(golds) != len(step_scores):
+        raise ValueError("golds must align with step_scores "
+                         "(%d golds, %d steps)"
+                         % (len(golds), len(step_scores)))
+    steps = []
+    for scores, gold in zip(step_scores, golds):
+        values = _as_list(scores)
+        steps.append(Step(values, _normalise_gold(gold, len(values)),
+                          list(labels) if labels is not None else None))
+    return Episode(steps, episode_id)
+
+
+def _weight(remaining, propagation):
+    return 1.0 + propagation * remaining
+
+
+class SequentialGate:
+    """Budget-allocated thresholds across episode steps.
+
+    fit() on calibration episodes with an ask_budget (asks per step,
+    e.g. 0.15). The independent, allocated and estimated policies
+    are all fitted to the same budget on calibration; achieved
+    calibration ask rates are in fit_info and achieved test ask
+    rates in evaluate_sequential(), because ties at the budget
+    quantile can undershoot the budget and test rates drift --
+    the comparison is at approximately matched ask rate, and the
+    achieved rates are the evidence. Changing signal, cost_ratio,
+    propagation, answer_reliability, score_type or top_k after
+    fit() invalidates the fitted thresholds.
+
+    After fit(), the estimated policy's ingredients are exposed for
+    inspection, keyed by steps remaining: estimated_weights,
+    estimated_error_rates, estimated_damage,
+    estimated_damage_known (False where damage could not be
+    estimated and was set to 0), estimated_step_counts and
+    estimated_thresholds. Weights come only from the calibration
+    episodes passed to fit().
+    """
+
+    _INVALIDATING = ("signal", "cost_ratio", "propagation",
+                     "answer_reliability", "score_type", "top_k")
+
+    def __init__(self, signal="margin", cost_ratio=20.0,
+                 propagation=0.5, answer_reliability=1.0,
+                 score_type="logits", top_k=None):
+        self.ask_budget = None
+        self.independent_threshold = None
+        self.allocated_thresholds = {}   # steps_remaining -> threshold
+        self.estimated_thresholds = {}   # steps_remaining -> threshold
+        self.estimated_weights = {}      # steps_remaining -> weight
+        self.estimated_error_rates = {}  # steps_remaining -> error rate
+        self.estimated_damage = {}       # steps_remaining -> damage
+        self.estimated_damage_known = {}  # steps_remaining -> bool
+        self.estimated_step_counts = {}  # steps_remaining -> known steps
+        self.fit_info = {}
+        self.warnings = []
+        self.signal = signal
+        self.cost_ratio = cost_ratio
+        self.propagation = propagation
+        self.answer_reliability = answer_reliability
+        self.score_type = score_type
+        self.top_k = top_k
+
+    def __setattr__(self, name, value):
+        if name in self._INVALIDATING:
+            if name == "signal":
+                value = _validate_signal(value)
+            elif name == "cost_ratio":
+                value = _validate_cost_ratio(value)
+            elif name == "propagation":
+                value = _as_finite_float(value, "propagation")
+                if value < 0:
+                    raise ValueError("propagation must be >= 0")
+            elif name == "answer_reliability":
+                value = _validate_reliability(value)
+            elif name == "score_type":
+                value = _validate_score_type(value)
+            elif name == "top_k":
+                value = _validate_top_k(value)
+            sentinel = object()
+            old = self.__dict__.get(name, sentinel)
+            super().__setattr__(name, value)
+            if (old is not sentinel and old != value
+                    and self.ask_budget is not None):
+                self._clear_fitted()
+        else:
+            super().__setattr__(name, value)
+
+    def _clear_fitted(self):
+        self.ask_budget = None
+        self.independent_threshold = None
+        self.allocated_thresholds = {}
+        self.estimated_thresholds = {}
+        self.estimated_weights = {}
+        self.estimated_error_rates = {}
+        self.estimated_damage = {}
+        self.estimated_damage_known = {}
+        self.estimated_step_counts = {}
+        self.fit_info = {}
+
+    # -- internals -------------------------------------------------------
+
+    def _step_rows(self, episodes):
+        """(confidence, correct, remaining) for every known-gold step."""
+        rows = []
+        for ep in episodes:
+            total = len(ep.steps)
+            for t, step in enumerate(ep.steps):
+                values = _as_list(step.scores)
+                sig = signals(values, self.score_type)
+                gold = _normalise_gold(step.gold, len(values))
+                correct = _correctness(sig["choice"], gold)
+                if correct is None:
+                    continue
+                conf = _confidence_from_signals(sig, self.signal)
+                rows.append((conf, correct, total - 1 - t))
+        if not rows:
+            raise ValueError("no steps with known gold")
+        return rows
+
+    def _ask_rate(self, rows, threshold_of):
+        asked = sum(1 for conf, _, rem in rows
+                    if conf < threshold_of(rem))
+        return asked / len(rows)
+
+    def _fit_at_budget(self, rows, ask_budget, weight_of=None):
+        """Thresholds meeting the ask budget on calibration.
+
+        Independent (weight_of=None): one threshold at the budget
+        quantile of confidence. Weighted (allocated / estimated):
+        confidence is divided by the bucket weight for its steps
+        remaining and the budget quantile is taken on that adjusted
+        score, so a heavier bucket asks at a higher raw confidence.
+        One parameter, budget met on calibration up to ties, no
+        per-bucket overfitting. Ties caveat: when the budget
+        boundary falls inside a group of equal (adjusted)
+        confidences, that whole group commits, so the achieved
+        calibration ask rate can undershoot the budget; fit_info
+        reports the achieved rates.
+
+        (An earlier Lagrangian version -- per-bucket thresholds from
+        a common shadow price -- could not hit the budget: empirical
+        marginal benefit is non-monotone, so some ask rates are
+        unreachable at any shadow price. The quantile form meets
+        the budget up to ties, which matched-rate comparison needs.)
+        """
+        if weight_of is not None:
+            adjusted = sorted(
+                conf / weight_of(rem) for conf, _, rem in rows)
+        else:
+            adjusted = sorted(conf for conf, _, _ in rows)
+        n = len(adjusted)
+        k = int(round(ask_budget * n))   # number of asks allowed
+        if k <= 0:
+            base = adjusted[0] - 1e-9
+        elif k >= n:
+            base = float("inf")
+        else:
+            base = (adjusted[k - 1] + adjusted[k]) / 2.0
+        if weight_of is not None:
+            thresholds = {
+                rem: base * weight_of(rem)
+                for rem in set(r for _, _, r in rows)}
+            rate = self._ask_rate(rows, lambda rem: thresholds[rem])
+        else:
+            thresholds = {0: base}
+            rate = self._ask_rate(rows, lambda rem: base)
+        return thresholds, rate
+
+    def _estimate_weights(self, episodes):
+        """Estimated bucket weights from calibration episodes only.
+
+        Per steps-remaining bucket: error_rate is the share of
+        known-gold steps whose top pick is wrong; damage is
+        P(next step wrong | this step wrong)
+        - P(next step wrong | this step correct), floored at 0,
+        over calibration pairs where both steps have known gold.
+        weight = error_rate * (1 + damage).
+
+        Damage is 0 with known=False when it cannot be estimated:
+        the last step (remaining=0, nothing downstream), no usable
+        pairs (e.g. next-step gold missing), or one conditional
+        group empty (this step never wrong, or never correct, in
+        calibration). A zero error rate would give weight 0 and an
+        undefined adjusted confidence, so that bucket's weight is
+        floored to half an error, 0.5 / n_bucket.
+        """
+        counts = {}    # remaining -> [known, wrong]
+        pairs = {}     # remaining -> {(this_correct): [next_wrong, n]}
+        for ep in episodes:
+            total = len(ep.steps)
+            corrects = []
+            for step in ep.steps:
+                values = _as_list(step.scores)
+                sig = signals(values, self.score_type)
+                gold = _normalise_gold(step.gold, len(values))
+                corrects.append(_correctness(sig["choice"], gold))
+            for t, correct in enumerate(corrects):
+                if correct is None:
+                    continue
+                remaining = total - 1 - t
+                bucket = counts.setdefault(remaining, [0, 0])
+                bucket[0] += 1
+                bucket[1] += 0 if correct else 1
+                if remaining == 0:
+                    continue
+                next_correct = corrects[t + 1]
+                if next_correct is None:
+                    continue
+                groups = pairs.setdefault(remaining, {})
+                group = groups.setdefault(bool(correct), [0, 0])
+                group[0] += 0 if next_correct else 1
+                group[1] += 1
+        error_rates, damage, damage_known, weights, step_counts = \
+            {}, {}, {}, {}, {}
+        for remaining in sorted(counts):
+            n_known, n_wrong = counts[remaining]
+            err = n_wrong / n_known
+            groups = pairs.get(remaining, {})
+            if True in groups and False in groups:
+                p_after_correct = groups[True][0] / groups[True][1]
+                p_after_wrong = groups[False][0] / groups[False][1]
+                dmg = max(0.0, p_after_wrong - p_after_correct)
+                known = True
+            else:
+                dmg, known = 0.0, False
+            weight = err * (1.0 + dmg)
+            if weight <= 0.0:
+                weight = 0.5 / n_known
+            error_rates[remaining] = err
+            damage[remaining] = dmg
+            damage_known[remaining] = known
+            weights[remaining] = weight
+            step_counts[remaining] = n_known
+        return weights, error_rates, damage, damage_known, step_counts
+
+    # -- fitting ----------------------------------------------------------
+
+    def fit(self, episodes, ask_budget=0.15, top_k=None):
+        """Fit all policies to ask_budget on calibration episodes.
+
+        Refit clears previous thresholds/weights first; a failed
+        fit leaves the gate unfitted. Score sanity warnings
+        (including the top-k truncation warning when top_k is set)
+        are collected in self.warnings and issued as UserWarnings.
+        """
+        self._clear_fitted()
+        self.warnings = []
+        if top_k is not None:
+            self.top_k = top_k
+        ask_budget = _validate_unit_interval(ask_budget, "ask_budget")
+        episodes = list(episodes)
+        if not episodes:
+            raise ValueError("need at least one calibration episode")
+        rows = self._step_rows(episodes)
+        step_cases = [step.scores for ep in episodes
+                      for step in ep.steps]
+        step_gold = [step.gold for ep in episodes
+                     for step in ep.steps]
+        self.warnings = check_scores(step_cases, step_gold,
+                                     self.score_type, self.signal,
+                                     top_k=self.top_k)
+        for note in self.warnings:
+            warnings.warn(note["message"], UserWarning, stacklevel=2)
+        self.ask_budget = float(ask_budget)
+
+        ind, ind_rate = self._fit_at_budget(rows, ask_budget)
+        self.independent_threshold = ind[0]
+
+        alloc, alloc_rate = self._fit_at_budget(
+            rows, ask_budget,
+            weight_of=lambda rem: _weight(rem, self.propagation))
+        self.allocated_thresholds = alloc
+
+        (self.estimated_weights, self.estimated_error_rates,
+         self.estimated_damage, self.estimated_damage_known,
+         self.estimated_step_counts) = self._estimate_weights(episodes)
+        est, est_rate = self._fit_at_budget(
+            rows, ask_budget,
+            weight_of=lambda rem: self.estimated_weights[rem])
+        self.estimated_thresholds = est
+
+        self.fit_info = {
+            "n_episodes": len(episodes),
+            "n_steps_known": len(rows),
+            "ask_budget": self.ask_budget,
+            "calibration_ask_rate_independent": ind_rate,
+            "calibration_ask_rate_allocated": alloc_rate,
+            "calibration_ask_rate_estimated": est_rate,
+            "signal": self.signal,
+            "score_type": self.score_type,
+            "cost_ratio": self.cost_ratio,
+            "propagation": self.propagation,
+            "answer_reliability": self.answer_reliability,
+            "top_k": self.top_k,
+        }
+        return self
+
+    def threshold(self, policy, remaining):
+        if policy == "never_ask":
+            return float("-inf")
+        if policy == "independent":
+            if self.independent_threshold is None:
+                raise RuntimeError("gate is not fitted; call fit() first")
+            return self.independent_threshold
+        if policy in ("allocated", "estimated"):
+            thresholds = self.allocated_thresholds \
+                if policy == "allocated" else self.estimated_thresholds
+            if not thresholds:
+                raise RuntimeError("gate is not fitted; call fit() first")
+            if remaining in thresholds:
+                return thresholds[remaining]
+            # Unseen episode length: nearest bucket by remaining.
+            nearest = min(thresholds,
+                          key=lambda r: abs(r - remaining))
+            return thresholds[nearest]
+        raise ValueError("unknown policy %r" % (policy,))
+
+    def decide_step(self, scores, remaining, policy="estimated"):
+        """'commit' or 'ask' for one step with `remaining` steps after it.
+
+        Returns the action string only -- unlike Gate.decide, which
+        returns a Decision object; use threshold(policy, remaining)
+        and confidence() if the numbers are needed. The default
+        policy is "estimated" (weights estimated from calibration),
+        the policy the bundled experiments support; pass
+        policy="independent" or "allocated" explicitly for those.
+        remaining must be a non-negative integer.
+        """
+        if isinstance(remaining, bool) \
+                or type(remaining).__name__ == "bool_":
+            raise ValueError("remaining must be a non-negative integer")
+        try:
+            remaining = operator.index(remaining)
+        except TypeError:
+            raise ValueError("remaining must be a non-negative integer")
+        if remaining < 0:
+            raise ValueError("remaining must be a non-negative integer")
+        conf = confidence(scores, self.signal, self.score_type)
+        return "commit" if conf >= self.threshold(policy, remaining) \
+            else "ask"
+
+def _episode_losses(gate, episodes, ask_budget):
+    """Per-episode loss/asks/wrong-commits under each policy.
+
+    Oracle asks are allocated globally across the test set: a cap
+    of round(ask_budget * total known-gold steps) asks, spent on
+    wrong steps with the most steps remaining first. It is a cap,
+    not a matched rate -- with fewer wrong steps than the cap it
+    asks less than the budget (achieved rates are reported by
+    evaluate_sequential).
+    """
+    ask = _ask_loss(gate.cost_ratio, gate.answer_reliability)
+    policies = ("never_ask", "independent", "allocated",
+                "estimated", "oracle")
+    # First pass: per-episode step info, so the oracle cap can be
+    # allocated across episodes rather than rounded per episode
+    # (per-episode rounding at budget 0.15 on 2-step episodes
+    # would give the oracle zero asks -- not a bound at all).
+    episodes_info = []
+    for ep in episodes:
+        total = len(ep.steps)
+        step_info = []
+        for t, step in enumerate(ep.steps):
+            values = _as_list(step.scores)
+            sig = signals(values, gate.score_type)
+            gold = _normalise_gold(step.gold, len(values))
+            correct = _correctness(sig["choice"], gold)
+            if correct is None:
+                continue
+            conf = _confidence_from_signals(sig, gate.signal)
+            step_info.append((conf, correct, total - 1 - t))
+        if step_info:
+            episodes_info.append(step_info)
+    total_steps = sum(len(info) for info in episodes_info)
+    oracle_cap = int(round(ask_budget * total_steps))
+    wrong_steps = sorted(
+        ((ep_i, i) for ep_i, info in enumerate(episodes_info)
+         for i, (_, ok, _) in enumerate(info) if not ok),
+        key=lambda pair: -episodes_info[pair[0]][pair[1]][2])
+    oracle_asks = {ep_i: set() for ep_i in range(len(episodes_info))}
+    for ep_i, i in wrong_steps[:oracle_cap]:
+        oracle_asks[ep_i].add(i)
+
+    out = {p: [] for p in policies}
+    for ep_i, step_info in enumerate(episodes_info):
+        for policy in policies:
+            loss = asks = wrong = 0
+            for i, (conf, correct, remaining) in enumerate(step_info):
+                w = _weight(remaining, gate.propagation)
+                if policy == "oracle":
+                    asked = i in oracle_asks[ep_i]
+                else:
+                    asked = conf < gate.threshold(policy, remaining)
+                if asked:
+                    asks += 1
+                    loss += ask
+                elif not correct:
+                    wrong += 1
+                    loss += gate.cost_ratio * w
+            out[policy].append({
+                "loss": loss, "asks": asks, "wrong_commits": wrong,
+                "n_steps": len(step_info),
+            })
+    return out
+
+
+def _bootstrap_diff_ci(diffs, n_boot, seed):
+    n_boot = _validate_n_boot(n_boot)
+    if n_boot == 0 or not diffs:
+        return None
+    rng = random.Random(seed)
+    n = len(diffs)
+    means = sorted(
+        sum(rng.choices(diffs, k=n)) / n for _ in range(n_boot))
+    return (means[int(0.025 * n_boot)],
+            means[min(n_boot - 1, int(0.975 * n_boot))])
+
+
+def evaluate_sequential(gate, episodes, n_boot=1000, seed=0):
+    """Episode-level policy comparison on held-out episodes.
+
+    Primary estimands (per episode, negative is good):
+      delta_vs_never[policy]  loss(policy) - loss(never_ask)
+      allocated_vs_independent  loss(allocated) - loss(independent)
+      estimated_vs_independent  loss(estimated) - loss(independent)
+      estimated_vs_allocated    loss(estimated) - loss(allocated)
+    at the ask budget the gate was fitted with; achieved ask rates
+    are reported per policy (and as achieved_ask_rates) so the
+    approximate match can be checked -- ties and shift mean they
+    are not exactly the budget, and the oracle is a global cap
+    that asks less when few steps are wrong. Intervals are
+    cluster bootstrap over whole episodes. n_boot=0 disables
+    intervals; negative n_boot is an error.
+    """
+    if gate.ask_budget is None:
+        raise RuntimeError("gate is not fitted; call fit() first")
+    n_boot = _validate_n_boot(n_boot)
+    episodes = list(episodes)
+    if not episodes:
+        raise ValueError("need at least one test episode")
+    per_policy = _episode_losses(gate, episodes, gate.ask_budget)
+    n_ep = len(per_policy["never_ask"])
+    if n_ep == 0:
+        raise ValueError("no episodes with known-gold steps")
+    total_steps = sum(e["n_steps"] for e in per_policy["never_ask"])
+
+    summary = {}
+    for policy, rows in per_policy.items():
+        summary[policy] = {
+            "loss_per_episode": sum(r["loss"] for r in rows) / n_ep,
+            "asks_per_episode": sum(r["asks"] for r in rows) / n_ep,
+            "ask_rate": sum(r["asks"] for r in rows) / total_steps,
+            "wrong_commits_per_episode":
+                sum(r["wrong_commits"] for r in rows) / n_ep,
+        }
+
+    def diffs(a, b):
+        return [x["loss"] - y["loss"]
+                for x, y in zip(per_policy[a], per_policy[b])]
+
+    delta_vs_never = {}
+    for policy in ("independent", "allocated", "estimated", "oracle"):
+        d = diffs(policy, "never_ask")
+        delta_vs_never[policy] = {
+            "delta": sum(d) / n_ep,
+            "ci": _bootstrap_diff_ci(d, n_boot, seed),
+        }
+
+    def paired(a, b, ci_seed):
+        d = diffs(a, b)
+        return {"delta": sum(d) / n_ep,
+                "ci": _bootstrap_diff_ci(d, n_boot, ci_seed)}
+
+    return {
+        "n_episodes": n_ep,
+        "n_steps": total_steps,
+        "ask_budget": gate.ask_budget,
+        "achieved_ask_rates": {
+            policy: summary[policy]["ask_rate"]
+            for policy in summary},
+        "oracle_note": ("oracle asks are capped globally at "
+                        "round(ask_budget * known-gold steps) and "
+                        "spent on wrong steps first; it asks less "
+                        "than the budget when fewer steps are "
+                        "wrong, so it is a bound, not a "
+                        "matched-rate policy"),
+        "propagation": gate.propagation,
+        "cost_ratio": gate.cost_ratio,
+        "policies": summary,
+        "delta_vs_never_ask": delta_vs_never,
+        "allocated_vs_independent": paired(
+            "allocated", "independent", seed + 1),
+        "estimated_vs_independent": paired(
+            "estimated", "independent", seed + 2),
+        "estimated_vs_allocated": paired(
+            "estimated", "allocated", seed + 3),
+    }
+
+
+# -- synthetic simulator (labelled synthetic) -----------------------------
+#
+# Latent episodes: each step has a gold candidate and a base advantage
+# for it. Scores are gold advantage + noise. Contamination: every
+# wrong commit shrinks the gold advantage of all later steps by
+# `contamination`, so early errors literally compound. Policies run
+# interactively; paired policies see identical latent draws (common
+# random numbers), differing only through their own decisions.
+
+@dataclass
+class _LatentStep:
+    gold: int
+    advantage: float
+    noise: list
+
+
+@dataclass
+class _LatentEpisode:
+    steps: list = field(default_factory=list)
+
+
+def make_latent_episodes(n_episodes, n_steps=5, n_candidates=4,
+                         seed=0, difficulty=1.0):
+    """Synthetic latent episodes. difficulty scales the gold advantage:
+    higher difficulty = smaller advantage = more errors.
+    n_episodes, n_steps must be >= 1, n_candidates >= 2, difficulty
+    finite and positive; empty simulations are errors, not empty
+    results."""
+    for name, value, minimum in (("n_episodes", n_episodes, 1),
+                                 ("n_steps", n_steps, 1),
+                                 ("n_candidates", n_candidates, 2)):
+        if isinstance(value, bool) or type(value).__name__ == "bool_":
+            raise ValueError("%s must be an integer >= %d"
+                             % (name, minimum))
+        try:
+            value = operator.index(value)
+        except TypeError:
+            raise ValueError("%s must be an integer >= %d"
+                             % (name, minimum))
+        if value < minimum:
+            raise ValueError("%s must be an integer >= %d, got %d"
+                             % (name, minimum, value))
+        if name == "n_episodes":
+            n_episodes = value
+        elif name == "n_steps":
+            n_steps = value
+        else:
+            n_candidates = value
+    difficulty = _as_finite_float(difficulty, "difficulty")
+    if difficulty <= 0:
+        raise ValueError("difficulty must be positive")
+    rng = random.Random(seed)
+    episodes = []
+    for _ in range(n_episodes):
+        steps = []
+        for _ in range(n_steps):
+            gold = rng.randrange(n_candidates)
+            # Advantage varies by step: some steps are clear, some torn.
+            advantage = rng.gauss(1.6, 1.1) / difficulty
+            noise = [rng.gauss(0, 1) for _ in range(n_candidates)]
+            steps.append(_LatentStep(gold, advantage, noise))
+        episodes.append(_LatentEpisode(steps))
+    return episodes
+
+
+def _scores_for(step, contamination_level, contamination):
+    scores = list(step.noise)
+    scores[step.gold] += step.advantage - contamination * contamination_level
+    return scores
+
+
+def latent_to_episodes(latent, contamination=0.6):
+    """Logged episodes as an always-commit system would record them:
+    scores at each step reflect contamination from earlier wrong top
+    picks. This is calibration material, not policy evaluation."""
+    latent = list(latent)
+    if not latent:
+        raise ValueError("latent must contain at least one episode")
+    contamination = _as_finite_float(contamination, "contamination")
+    episodes = []
+    for i, ep in enumerate(latent):
+        level = 0
+        steps = []
+        for step in ep.steps:
+            scores = _scores_for(step, level, contamination)
+            choice = max(range(len(scores)), key=lambda j: scores[j])
+            if choice != step.gold:
+                level += 1
+            steps.append(Step(scores, step.gold))
+        episodes.append(Episode(steps, episode_id=i))
+    return episodes
+
+
+def simulate_policy(gate, latent, policy, contamination=0.6, seed=0):
+    """Run one policy interactively over latent episodes.
+
+    Loss: asks cost 1, and with probability 1 - answer_reliability
+    the answer does not resolve the case and the wrong-commit cost
+    applies anyway (the library's reliability model, realised per
+    ask here rather than charged in expectation, and the unresolved
+    case contaminates later steps like any wrong commit). Wrong
+    commits cost cost_ratio and contaminate later steps. Note the
+    propagation weight is *not* also charged here -- compounding
+    enters through contamination itself, to avoid double counting.
+    The oracle policy asks exactly when the top pick is wrong,
+    capped per episode at round(ask_budget * n_steps) asks, so
+    its ask rate is only approximately the budget. Returns
+    per-episode losses and ask counts.
+    """
+    if policy not in ("never_ask", "independent", "allocated",
+                      "estimated", "oracle"):
+        raise ValueError("unknown policy %r" % (policy,))
+    if gate.ask_budget is None and policy != "never_ask":
+        raise RuntimeError("gate is not fitted; call fit() first")
+    latent = list(latent)
+    if not latent:
+        raise ValueError("latent must contain at least one episode")
+    contamination = _as_finite_float(contamination, "contamination")
+    rng = random.Random(seed)
+    results = []
+    for ep in latent:
+        if not ep.steps:
+            raise ValueError("latent episode with no steps")
+        total = len(ep.steps)
+        level = 0
+        loss = asks = wrong = 0.0
+        for t, step in enumerate(ep.steps):
+            scores = _scores_for(step, level, contamination)
+            choice = max(range(len(scores)), key=lambda j: scores[j])
+            remaining = total - 1 - t
+            if policy == "oracle":
+                budget_n = int(gate.ask_budget * total + 0.5)
+                asked = choice != step.gold and asks < budget_n
+            else:
+                asked = gate.decide_step(scores, remaining,
+                                         policy) == "ask"
+            if asked:
+                asks += 1
+                loss += 1.0
+                resolved = rng.random() < gate.answer_reliability
+                if not resolved:
+                    # Answer did not resolve; the case ends wrong
+                    # and contaminates downstream, matching the
+                    # expected-loss model charged elsewhere.
+                    wrong += 1
+                    loss += gate.cost_ratio
+                    level += 1
+            elif choice != step.gold:
+                wrong += 1
+                loss += gate.cost_ratio
+                level += 1
+        results.append({"loss": loss, "asks": asks,
+                        "wrong_commits": wrong, "n_steps": total})
+    return results
+
+
+def compare_policies_simulated(gate, latent, contamination=0.6,
+                               n_boot=1000, seed=0):
+    """Paired simulated comparison: same latent episodes, every policy.
+
+    Achieved ask rates are reported per policy; the oracle cap is
+    per episode (rounded), so its rate is approximately, not
+    exactly, the budget. n_boot=0 disables intervals.
+    """
+    n_boot = _validate_n_boot(n_boot)
+    latent = list(latent)
+    if not latent:
+        raise ValueError("latent must contain at least one episode")
+    policies = ("never_ask", "independent", "allocated",
+                "estimated", "oracle")
+    per_policy = {
+        p: simulate_policy(gate, latent, p, contamination, seed)
+        for p in policies}
+    n_ep = len(latent)
+    total_steps = sum(r["n_steps"] for r in per_policy["never_ask"])
+    summary = {}
+    for policy, rows in per_policy.items():
+        summary[policy] = {
+            "loss_per_episode": sum(r["loss"] for r in rows) / n_ep,
+            "asks_per_episode": sum(r["asks"] for r in rows) / n_ep,
+            "ask_rate": sum(r["asks"] for r in rows) / total_steps,
+            "wrong_commits_per_episode":
+                sum(r["wrong_commits"] for r in rows) / n_ep,
+        }
+
+    def diff(a, b):
+        d = [x["loss"] - y["loss"]
+             for x, y in zip(per_policy[a], per_policy[b])]
+        return {"delta": sum(d) / n_ep,
+                "ci": _bootstrap_diff_ci(d, n_boot, seed)}
+
+    return {
+        "synthetic": True,
+        "n_episodes": n_ep,
+        "contamination": contamination,
+        "ask_budget": gate.ask_budget,
+        "achieved_ask_rates": {
+            policy: summary[policy]["ask_rate"]
+            for policy in summary},
+        "policies": summary,
+        "delta_vs_never_ask": {
+            p: diff(p, "never_ask")
+            for p in ("independent", "allocated", "estimated",
+                      "oracle")},
+        "allocated_vs_independent": diff("allocated", "independent"),
+        "estimated_vs_independent": diff("estimated", "independent"),
+        "estimated_vs_allocated": diff("estimated", "allocated"),
+    }
