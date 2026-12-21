@@ -1,0 +1,15 @@
+__pycache__/
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+experiments/**/.venv/
+*.npz
+*.npy
+# Experiment data artefacts: re-downloadable / regenerable, large,
+# and per-episode dumps are not source.
+*.parquet
+experiments/**/*per_episode*.json
+experiments/**/emb_chunks/
+experiments/**/data/
