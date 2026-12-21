@@ -13,7 +13,7 @@ Export logged scores (CSV/JSONL, one row per candidate, gold where
 known) and run:
 
 ```bash
-pip install .
+pip install git+https://github.com/omidgolchin/commit-or-ask
 commit-or-ask evaluate logged.csv --budget 0.10
 commit-or-ask report logged.csv --cost-ratio 20 --out report.md
 ```
@@ -34,8 +34,7 @@ that is a finding, not a failure of the tool.
   report without; never an invented delta_L.
 - `wrap_predict(predict, sink="scores.jsonl")` -- log scores from
   the existing call site, return value unchanged.
-- CLI: `commit-or-ask triage/curve` subcommands
-  subcommands need no gold; `evaluate` degrades to triage when
+- CLI: `commit-or-ask triage/curve` need no gold; `evaluate` degrades to triage when
   gold is too scarce.
 Rankings/flags order suspicion only; whether the signal predicts
 errors is unknown until ranked cases are labelled.
@@ -71,22 +70,11 @@ it cannot enforce the split: nothing stops `fit()` on test data.
 
 ## Sequential episodes
 For multi-step agents, `SequentialGate` allocates an ask budget
-across steps. Prefer `policy="estimated"` (weights estimated from
-calibration error rates and measured downstream damage) over
-position-assumed allocation. Condition map from the bundled
-experiments: allocation pays when per-position error rates differ
-strongly and weights are estimated; downstream-damage weighting
-itself is still unproven on real data. Asking versus never asking
-saved loss in those testbeds at cost_ratio=20, a 15% budget and
-mostly perfectly reliable oracle answers, under an experiment
-loss model that differs from the library's sequential model (flat
-wrong-hop cost, live two-hop retrieval, oracle-answer asks); see
-the disclosure in README "Sequential gates" and `experiments/`.
-
-## Limits
-The curve on your scores is unknown until you run it. Thresholds do
-not transfer under shift. Asking resolves the case only as often as
-`answer_reliability` says (an unresolved ask is charged the
-wrong-commit cost in expectation on every ask). Top-k truncated
-candidate lists distort every signal. Bootstrap intervals hold the
-threshold fixed. Full list in the README "Honest limits" section.
+across steps. No policy wins everywhere: `policy="estimated"`
+(weights from calibration error rates/damage) helped where
+per-step error rates differed strongly (HotpotQA experiments),
+while position-allocated wins where damage compounds by position
+(the library simulator, where estimated lost to allocated by
++0.90 [0.61, 1.20]). Compare policies on your calibration
+episodes before choosing; full condition map, results and limits
+in `docs/sequential.md`, evidence in `experiments/`.

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+- External-review fixes (2026-12-21): `evaluate`/`build_report`
+  default to the cost ratios the gate was fitted for; CLI
+  `--version`; packaging metadata (SPDX licence, project URLs,
+  Python classifiers); `CITATION.cff`; sequential results moved to
+  `docs/sequential.md` with the condition map stated both ways
+  (estimated loses to allocated on the bundled simulator);
+  experiment scripts/protocols/reports/results committed under
+  `experiments/`; persona panel labelled as written design
+  personas, not user research; API reference regenerated complete.
+
 ## 0.5.0
 - Partial/low-friction use (`partial` module): no-gold `triage`,
   flag-only `flag_cases`/`Gate.flag`, `review_queue` +

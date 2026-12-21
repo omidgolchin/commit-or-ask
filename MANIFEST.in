@@ -1,0 +1,2 @@
+prune src/commit_or_ask.egg-info
+global-exclude *.pyc

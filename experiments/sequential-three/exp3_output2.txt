@@ -1,0 +1,23 @@
+unique texts 147740
+cached 0
+cached 6400
+cached 12800
+cached 19200
+cached 25600
+cached 32000
+cached 38400
+encoded 51200 / 147740
+encoded 57600 / 147740
+encoded 64000 / 147740
+encoded 70400 / 147740
+encoded 76800 / 147740
+encoded 83200 / 147740
+encoded 89600 / 147740
+encoded 96000 / 147740
+encoded 102400 / 147740
+encoded 108800 / 147740
+encoded 115200 / 147740
+encoded 121600 / 147740
+encoded 128000 / 147740
+encoded 134400 / 147740
+encoded 140800 / 147740

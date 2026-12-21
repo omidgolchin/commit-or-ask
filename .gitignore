@@ -13,3 +13,4 @@ experiments/**/.venv/
 experiments/**/*per_episode*.json
 experiments/**/emb_chunks/
 experiments/**/data/
+experiments/taubench/historical_trajectories/

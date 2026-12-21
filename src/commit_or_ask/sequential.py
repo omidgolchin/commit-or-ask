@@ -102,6 +102,7 @@ from .gate import (
 
 @dataclass
 class Step:
+    """One episode step: candidate scores, gold (index/"wrong"/None), labels."""
     scores: list
     gold: object = None        # correct index, "wrong", or None
     labels: list = None
@@ -109,6 +110,7 @@ class Step:
 
 @dataclass
 class Episode:
+    """A sequence of Steps forming one multi-step episode."""
     steps: list                # list[Step]
     episode_id: object = None
 
@@ -365,6 +367,7 @@ class SequentialGate:
     # -- fitting ----------------------------------------------------------
 
     def fit(self, episodes, ask_budget=0.15, top_k=None):
+        """Fit per-policy thresholds on calibration episodes at ask_budget."""
         """Fit all policies to ask_budget on calibration episodes.
 
         Refit clears previous thresholds/weights first; a failed
@@ -425,6 +428,7 @@ class SequentialGate:
         return self
 
     def threshold(self, policy, remaining):
+        """Confidence threshold for policy at steps-remaining bucket."""
         if policy == "never_ask":
             return float("-inf")
         if policy == "independent":
@@ -450,9 +454,12 @@ class SequentialGate:
         Returns the action string only -- unlike Gate.decide, which
         returns a Decision object; use threshold(policy, remaining)
         and confidence() if the numbers are needed. The default
-        policy is "estimated" (weights estimated from calibration),
-        the policy the bundled experiments support; pass
-        policy="independent" or "allocated" explicitly for those.
+        policy is "estimated" (weights estimated from calibration).
+        No policy wins everywhere: estimated helped where per-step
+        error rates differed strongly (HotpotQA experiments);
+        position-allocated wins where damage compounds by position
+        (the bundled simulator). See docs/sequential.md and compare
+        policies on your calibration data before choosing.
         remaining must be a non-negative integer.
         """
         if isinstance(remaining, bool) \

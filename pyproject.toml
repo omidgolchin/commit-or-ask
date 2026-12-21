@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,15 +8,24 @@ version = "0.5.0"
 description = "A priced commit-or-ask gate between candidate scores and acting on them"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Omid Golchin" }]
 keywords = ["selective-prediction", "abstention", "clarification", "decision-making", "retrieval"]
 classifiers = [
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/omidgolchin/commit-or-ask"
+Issues = "https://github.com/omidgolchin/commit-or-ask/issues"
 
 [project.scripts]
 commit-or-ask = "commit_or_ask.cli:main"

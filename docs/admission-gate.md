@@ -1,5 +1,9 @@
 # Feature admission gate (2026-12-21)
 
+> Internal design/process note, kept public for transparency.
+> Persona references are to written hypothetical design personas
+> (`persona-panel.md`), not user research.
+
 1. **Stranger test** — helps someone who never heard of any study:
    any system ranking candidates and acting on the winner faces
    commit-or-ask. Symptom-first README; domain examples included.

@@ -224,10 +224,14 @@ def _finite_float(text):
 
 
 def main(argv=None):
+    """CLI entry point: evaluate/report/triage/curve on logged scores."""
+    from . import __version__
     parser = argparse.ArgumentParser(
         prog="commit-or-ask",
         description="Price the commit-or-ask trade-off on logged "
                     "candidate scores.")
+    parser.add_argument("--version", action="version",
+                        version="commit-or-ask %s" % __version__)
     sub = parser.add_subparsers(dest="command", required=True)
     for name, help_text in (
             ("evaluate", "print the markdown report"),

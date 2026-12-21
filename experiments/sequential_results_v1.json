@@ -1,0 +1,548 @@
+{
+  "primary": {
+    "synthetic": true,
+    "n_episodes": 6000,
+    "contamination": 0.6,
+    "ask_budget": 0.15,
+    "policies": {
+      "never_ask": {
+        "loss_per_episode": 42.596666666666664,
+        "asks_per_episode": 0.0,
+        "ask_rate": 0.0,
+        "wrong_commits_per_episode": 2.1298333333333335
+      },
+      "independent": {
+        "loss_per_episode": 33.2415,
+        "asks_per_episode": 0.5748333333333333,
+        "ask_rate": 0.11496666666666666,
+        "wrong_commits_per_episode": 1.6333333333333333
+      },
+      "allocated": {
+        "loss_per_episode": 30.45,
+        "asks_per_episode": 0.7066666666666667,
+        "ask_rate": 0.14133333333333334,
+        "wrong_commits_per_episode": 1.4871666666666667
+      },
+      "oracle": {
+        "loss_per_episode": 18.457333333333334,
+        "asks_per_episode": 0.8573333333333333,
+        "ask_rate": 0.17146666666666666,
+        "wrong_commits_per_episode": 0.88
+      }
+    },
+    "delta_vs_never_ask": {
+      "independent": {
+        "delta": -9.355166666666667,
+        "ci": [
+          -9.762666666666666,
+          -8.940666666666667
+        ]
+      },
+      "allocated": {
+        "delta": -12.146666666666667,
+        "ci": [
+          -12.643333333333333,
+          -11.631166666666667
+        ]
+      },
+      "oracle": {
+        "delta": -24.139333333333333,
+        "ci": [
+          -24.583833333333335,
+          -23.699
+        ]
+      }
+    },
+    "allocated_vs_independent": {
+      "delta": -2.7915,
+      "ci": [
+        -3.2448333333333332,
+        -2.3481666666666667
+      ]
+    },
+    "fit_info": {
+      "n_episodes": 3000,
+      "n_steps_known": 15000,
+      "ask_budget": 0.15,
+      "calibration_ask_rate_independent": 0.11766666666666667,
+      "calibration_ask_rate_allocated": 0.14993333333333334
+    },
+    "allocated_thresholds": {
+      "0": 0.00013503871941164484,
+      "1": 6.139366637034019e-05,
+      "2": 0.0009306944395748862,
+      "3": 0.24616726692083807,
+      "4": 0.26140602157459836
+    },
+    "independent_threshold": 0.06412898626772126,
+    "answer_reliability": 1.0
+  },
+  "contamination_0": {
+    "synthetic": true,
+    "n_episodes": 6000,
+    "contamination": 0.0,
+    "ask_budget": 0.15,
+    "policies": {
+      "never_ask": {
+        "loss_per_episode": 32.21666666666667,
+        "asks_per_episode": 0.0,
+        "ask_rate": 0.0,
+        "wrong_commits_per_episode": 1.6108333333333333
+      },
+      "independent": {
+        "loss_per_episode": 26.284833333333335,
+        "asks_per_episode": 0.5115,
+        "ask_rate": 0.1023,
+        "wrong_commits_per_episode": 1.2886666666666666
+      },
+      "allocated": {
+        "loss_per_episode": 25.0235,
+        "asks_per_episode": 0.6968333333333333,
+        "ask_rate": 0.13936666666666667,
+        "wrong_commits_per_episode": 1.2163333333333333
+      },
+      "oracle": {
+        "loss_per_episode": 15.927333333333333,
+        "asks_per_episode": 0.8573333333333333,
+        "ask_rate": 0.17146666666666666,
+        "wrong_commits_per_episode": 0.7535
+      }
+    },
+    "delta_vs_never_ask": {
+      "independent": {
+        "delta": -5.9318333333333335,
+        "ci": [
+          -6.191833333333333,
+          -5.660833333333334
+        ]
+      },
+      "allocated": {
+        "delta": -7.1931666666666665,
+        "ci": [
+          -7.4655,
+          -6.924333333333333
+        ]
+      },
+      "oracle": {
+        "delta": -16.28933333333333,
+        "ci": [
+          -16.460333333333335,
+          -16.127833333333335
+        ]
+      }
+    },
+    "allocated_vs_independent": {
+      "delta": -1.2613333333333334,
+      "ci": [
+        -1.5608333333333333,
+        -0.9475
+      ]
+    },
+    "fit_info": {
+      "n_episodes": 3000,
+      "n_steps_known": 15000,
+      "ask_budget": 0.15,
+      "calibration_ask_rate_independent": 0.11766666666666667,
+      "calibration_ask_rate_allocated": 0.14993333333333334
+    },
+    "allocated_thresholds": {
+      "0": 0.00013503871941164484,
+      "1": 6.139366637034019e-05,
+      "2": 0.0009306944395748862,
+      "3": 0.24616726692083807,
+      "4": 0.26140602157459836
+    },
+    "independent_threshold": 0.06412898626772126,
+    "answer_reliability": 1.0
+  },
+  "contamination_0.3": {
+    "synthetic": true,
+    "n_episodes": 6000,
+    "contamination": 0.3,
+    "ask_budget": 0.15,
+    "policies": {
+      "never_ask": {
+        "loss_per_episode": 36.93666666666667,
+        "asks_per_episode": 0.0,
+        "ask_rate": 0.0,
+        "wrong_commits_per_episode": 1.8468333333333333
+      },
+      "independent": {
+        "loss_per_episode": 29.259666666666668,
+        "asks_per_episode": 0.5563333333333333,
+        "ask_rate": 0.11126666666666667,
+        "wrong_commits_per_episode": 1.4351666666666667
+      },
+      "allocated": {
+        "loss_per_episode": 27.594333333333335,
+        "asks_per_episode": 0.701,
+        "ask_rate": 0.1402,
+        "wrong_commits_per_episode": 1.3446666666666667
+      },
+      "oracle": {
+        "loss_per_episode": 17.124,
+        "asks_per_episode": 0.8573333333333333,
+        "ask_rate": 0.17146666666666666,
+        "wrong_commits_per_episode": 0.8133333333333334
+      }
+    },
+    "delta_vs_never_ask": {
+      "independent": {
+        "delta": -7.677,
+        "ci": [
+          -8.033666666666667,
+          -7.327
+        ]
+      },
+      "allocated": {
+        "delta": -9.342333333333332,
+        "ci": [
+          -9.709333333333333,
+          -8.9665
+        ]
+      },
+      "oracle": {
+        "delta": -19.812666666666665,
+        "ci": [
+          -20.1275,
+          -19.504166666666666
+        ]
+      }
+    },
+    "allocated_vs_independent": {
+      "delta": -1.6653333333333333,
+      "ci": [
+        -2.0301666666666667,
+        -1.3135
+      ]
+    },
+    "fit_info": {
+      "n_episodes": 3000,
+      "n_steps_known": 15000,
+      "ask_budget": 0.15,
+      "calibration_ask_rate_independent": 0.11766666666666667,
+      "calibration_ask_rate_allocated": 0.14993333333333334
+    },
+    "allocated_thresholds": {
+      "0": 0.00013503871941164484,
+      "1": 6.139366637034019e-05,
+      "2": 0.0009306944395748862,
+      "3": 0.24616726692083807,
+      "4": 0.26140602157459836
+    },
+    "independent_threshold": 0.06412898626772126,
+    "answer_reliability": 1.0
+  },
+  "contamination_1": {
+    "synthetic": true,
+    "n_episodes": 6000,
+    "contamination": 1.0,
+    "ask_budget": 0.15,
+    "policies": {
+      "never_ask": {
+        "loss_per_episode": 49.58,
+        "asks_per_episode": 0.0,
+        "ask_rate": 0.0,
+        "wrong_commits_per_episode": 2.479
+      },
+      "independent": {
+        "loss_per_episode": 38.18333333333333,
+        "asks_per_episode": 0.6033333333333334,
+        "ask_rate": 0.12066666666666667,
+        "wrong_commits_per_episode": 1.879
+      },
+      "allocated": {
+        "loss_per_episode": 34.29233333333333,
+        "asks_per_episode": 0.7156666666666667,
+        "ask_rate": 0.14313333333333333,
+        "wrong_commits_per_episode": 1.6788333333333334
+      },
+      "oracle": {
+        "loss_per_episode": 20.464,
+        "asks_per_episode": 0.8573333333333333,
+        "ask_rate": 0.17146666666666666,
+        "wrong_commits_per_episode": 0.9803333333333333
+      }
+    },
+    "delta_vs_never_ask": {
+      "independent": {
+        "delta": -11.396666666666667,
+        "ci": [
+          -11.8745,
+          -10.890166666666667
+        ]
+      },
+      "allocated": {
+        "delta": -15.287666666666667,
+        "ci": [
+          -15.925833333333333,
+          -14.635833333333334
+        ]
+      },
+      "oracle": {
+        "delta": -29.116,
+        "ci": [
+          -29.662666666666667,
+          -28.5315
+        ]
+      }
+    },
+    "allocated_vs_independent": {
+      "delta": -3.891,
+      "ci": [
+        -4.441166666666667,
+        -3.316666666666667
+      ]
+    },
+    "fit_info": {
+      "n_episodes": 3000,
+      "n_steps_known": 15000,
+      "ask_budget": 0.15,
+      "calibration_ask_rate_independent": 0.11766666666666667,
+      "calibration_ask_rate_allocated": 0.14993333333333334
+    },
+    "allocated_thresholds": {
+      "0": 0.00013503871941164484,
+      "1": 6.139366637034019e-05,
+      "2": 0.0009306944395748862,
+      "3": 0.24616726692083807,
+      "4": 0.26140602157459836
+    },
+    "independent_threshold": 0.06412898626772126,
+    "answer_reliability": 1.0
+  },
+  "budget_0.1": {
+    "synthetic": true,
+    "n_episodes": 6000,
+    "contamination": 0.6,
+    "ask_budget": 0.1,
+    "policies": {
+      "never_ask": {
+        "loss_per_episode": 42.596666666666664,
+        "asks_per_episode": 0.0,
+        "ask_rate": 0.0,
+        "wrong_commits_per_episode": 2.1298333333333335
+      },
+      "independent": {
+        "loss_per_episode": 33.2415,
+        "asks_per_episode": 0.5748333333333333,
+        "ask_rate": 0.11496666666666666,
+        "wrong_commits_per_episode": 1.6333333333333333
+      },
+      "allocated": {
+        "loss_per_episode": 33.85433333333334,
+        "asks_per_episode": 0.4776666666666667,
+        "ask_rate": 0.09553333333333333,
+        "wrong_commits_per_episode": 1.6688333333333334
+      },
+      "oracle": {
+        "loss_per_episode": 42.596666666666664,
+        "asks_per_episode": 0.0,
+        "ask_rate": 0.0,
+        "wrong_commits_per_episode": 2.1298333333333335
+      }
+    },
+    "delta_vs_never_ask": {
+      "independent": {
+        "delta": -9.355166666666667,
+        "ci": [
+          -9.762666666666666,
+          -8.940666666666667
+        ]
+      },
+      "allocated": {
+        "delta": -8.742333333333333,
+        "ci": [
+          -9.198333333333334,
+          -8.2935
+        ]
+      },
+      "oracle": {
+        "delta": 0.0,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "allocated_vs_independent": {
+      "delta": 0.6128333333333333,
+      "ci": [
+        0.22283333333333333,
+        1.0235
+      ]
+    },
+    "fit_info": {
+      "n_episodes": 3000,
+      "n_steps_known": 15000,
+      "ask_budget": 0.1,
+      "calibration_ask_rate_independent": 0.11766666666666667,
+      "calibration_ask_rate_allocated": 0.0994
+    },
+    "allocated_thresholds": {
+      "0": 0.00013503871941164484,
+      "1": 6.139366637034019e-05,
+      "2": 0.0009306944395748862,
+      "3": 0.14705361473232784,
+      "4": 0.1677475853927753
+    },
+    "independent_threshold": 0.06412898626772126,
+    "answer_reliability": 1.0
+  },
+  "budget_0.25": {
+    "synthetic": true,
+    "n_episodes": 6000,
+    "contamination": 0.6,
+    "ask_budget": 0.25,
+    "policies": {
+      "never_ask": {
+        "loss_per_episode": 42.596666666666664,
+        "asks_per_episode": 0.0,
+        "ask_rate": 0.0,
+        "wrong_commits_per_episode": 2.1298333333333335
+      },
+      "independent": {
+        "loss_per_episode": 24.0385,
+        "asks_per_episode": 1.2151666666666667,
+        "ask_rate": 0.24303333333333332,
+        "wrong_commits_per_episode": 1.1411666666666667
+      },
+      "allocated": {
+        "loss_per_episode": 24.414166666666667,
+        "asks_per_episode": 1.1375,
+        "ask_rate": 0.2275,
+        "wrong_commits_per_episode": 1.1638333333333333
+      },
+      "oracle": {
+        "loss_per_episode": 18.457333333333334,
+        "asks_per_episode": 0.8573333333333333,
+        "ask_rate": 0.17146666666666666,
+        "wrong_commits_per_episode": 0.88
+      }
+    },
+    "delta_vs_never_ask": {
+      "independent": {
+        "delta": -18.558166666666665,
+        "ci": [
+          -19.1005,
+          -18.000666666666667
+        ]
+      },
+      "allocated": {
+        "delta": -18.1825,
+        "ci": [
+          -18.794,
+          -17.581166666666668
+        ]
+      },
+      "oracle": {
+        "delta": -24.139333333333333,
+        "ci": [
+          -24.583833333333335,
+          -23.699
+        ]
+      }
+    },
+    "allocated_vs_independent": {
+      "delta": 0.37566666666666665,
+      "ci": [
+        -0.0255,
+        0.7756666666666666
+      ]
+    },
+    "fit_info": {
+      "n_episodes": 3000,
+      "n_steps_known": 15000,
+      "ask_budget": 0.25,
+      "calibration_ask_rate_independent": 0.26033333333333336,
+      "calibration_ask_rate_allocated": 0.24393333333333334
+    },
+    "allocated_thresholds": {
+      "0": 0.00013503871941164484,
+      "1": 0.000350279681497756,
+      "2": 0.1837214715494807,
+      "3": 0.33931143276114517,
+      "4": 0.3149153631518978
+    },
+    "independent_threshold": 0.1492784035465612,
+    "answer_reliability": 1.0
+  },
+  "reliability_0.85": {
+    "synthetic": true,
+    "n_episodes": 6000,
+    "contamination": 0.6,
+    "ask_budget": 0.15,
+    "policies": {
+      "never_ask": {
+        "loss_per_episode": 42.596666666666664,
+        "asks_per_episode": 0.0,
+        "ask_rate": 0.0,
+        "wrong_commits_per_episode": 2.1298333333333335
+      },
+      "independent": {
+        "loss_per_episode": 35.21333333333333,
+        "asks_per_episode": 0.5775,
+        "ask_rate": 0.1155,
+        "wrong_commits_per_episode": 1.7
+      },
+      "allocated": {
+        "loss_per_episode": 33.25866666666667,
+        "asks_per_episode": 0.7096666666666667,
+        "ask_rate": 0.14193333333333333,
+        "wrong_commits_per_episode": 1.5808333333333333
+      },
+      "oracle": {
+        "loss_per_episode": 22.172666666666668,
+        "asks_per_episode": 0.8573333333333333,
+        "ask_rate": 0.17146666666666666,
+        "wrong_commits_per_episode": 1.064
+      }
+    },
+    "delta_vs_never_ask": {
+      "independent": {
+        "delta": -7.383333333333334,
+        "ci": [
+          -7.748666666666667,
+          -7.015333333333333
+        ]
+      },
+      "allocated": {
+        "delta": -9.338,
+        "ci": [
+          -9.797333333333333,
+          -8.878666666666666
+        ]
+      },
+      "oracle": {
+        "delta": -20.424,
+        "ci": [
+          -20.835333333333335,
+          -20.020666666666667
+        ]
+      }
+    },
+    "allocated_vs_independent": {
+      "delta": -1.9546666666666668,
+      "ci": [
+        -2.3753333333333333,
+        -1.5566666666666666
+      ]
+    },
+    "fit_info": {
+      "n_episodes": 3000,
+      "n_steps_known": 15000,
+      "ask_budget": 0.15,
+      "calibration_ask_rate_independent": 0.11766666666666667,
+      "calibration_ask_rate_allocated": 0.14993333333333334
+    },
+    "allocated_thresholds": {
+      "0": 0.00013503871941164484,
+      "1": 6.139366637034019e-05,
+      "2": 0.0009306944395748862,
+      "3": 0.24616726692083807,
+      "4": 0.26140602157459836
+    },
+    "independent_threshold": 0.06412898626772126,
+    "answer_reliability": 0.85
+  }
+}

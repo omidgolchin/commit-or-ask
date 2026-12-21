@@ -218,7 +218,7 @@ def markdown_report(result, curve=None, groups=None, shift=None,
     return "\n".join(lines)
 
 
-def build_report(gate, test_cases, test_gold, cost_ratios=(5.0, 20.0, 100.0),
+def build_report(gate, test_cases, test_gold, cost_ratios=None,
                  groups=None, threshold_names=None, shift=None,
                  title="Commit-or-ask report", n_boot=1000, seed=0,
                  context=None):

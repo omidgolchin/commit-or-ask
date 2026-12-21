@@ -1,0 +1,8 @@
+unique texts 147740
+encoded 6400 / 147740
+encoded 12800 / 147740
+encoded 19200 / 147740
+encoded 25600 / 147740
+encoded 32000 / 147740
+encoded 38400 / 147740
+encoded 44800 / 147740

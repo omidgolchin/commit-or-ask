@@ -1,5 +1,10 @@
 # Persona panel: partial use and adoption friction (2026-12-21)
 
+> **Design personas, not user research.** The seven seats below are
+> written hypothetical personas used as a design exercise. No users
+> were interviewed; "verdicts" are design judgements, not evidence
+> about real users.
+
 Seven seats: the six personas from `user-stories.md` plus a
 skeptic. Each persona states the exact job, what blocks them
 today, the partial use they want first, and their adoption

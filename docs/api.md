@@ -1,24 +1,28 @@
 # API reference
 
-Signatures and one-line summaries from the source; see the docstrings, the README and `docs/usage.md` for the full contracts (validation, loss model, truncation and selection-bias caveats).
+Generated from the source signatures and docstrings; see the README, `docs/usage.md` and `docs/sequential.md` for full contracts (validation, loss model, truncation and selection-bias caveats). Constructors are listed with their parameters.
 
 ## `adapters`
 
-### `from_topk(topk_cases, gold=None, groups=None, warn_truncation=True)`
+### `cost_worksheet(wrong_commit_minutes, ask_minutes, gate=None, cases=None, gold=None, ratios=None, answer_reliability=None)`
 
-Adapt top-k logs: per case, (label, score) pairs.
-
-### `from_jsonl(source, warn_truncation=True)`
-
-Adapt JSON-lines logs, one case per line.
+Translate minutes into a cost ratio, with sensitivity.
 
 ### `from_dataframe(frame, case='case_id', candidate='candidate', score='score', gold='gold', group='group')`
 
 Adapt a long-format table: one row per candidate.
 
+### `from_jsonl(source, warn_truncation=True)`
+
+Adapt JSON-lines logs, one case per line.
+
 ### `from_predict_proba(estimator, X, labels=None, gold=None, groups=None)`
 
 Adapt a scikit-learn-style estimator, duck-typed.
+
+### `from_topk(topk_cases, gold=None, groups=None, warn_truncation=True)`
+
+Adapt top-k logs: per case, (label, score) pairs.
 
 ### `grouped_split(cases, gold, groups, calibration_share=0.5, seed=0, labels=None)`
 
@@ -28,15 +32,11 @@ Split calibration/test by whole groups: no group leakage.
 
 Rank unlabelled cases by calibration information value.
 
-### `cost_worksheet(wrong_commit_minutes, ask_minutes, gate=None, cases=None, gold=None, ratios=None, answer_reliability=None)`
-
-Translate minutes into a cost ratio, with sensitivity.
-
 ## `cli`
 
 ### `main(argv=None)`
 
-
+CLI entry point: evaluate/report/triage/curve on logged scores.
 
 ## `compare`
 
@@ -46,43 +46,52 @@ Compare margin / top1 / entropy (+ custom) on held-out data.
 
 ## `gate`
 
-### `to_probabilities(scores, score_type='logits')`
+### `Decision(action: str, choice: int, confidence: float, threshold: float, label: object = None) -> None`
 
-Turn raw candidate scores into probabilities that sum to 1.
+Result of Gate.decide: action, top choice, confidence, threshold.
 
-### `signals(scores, score_type='logits')`
 
-Uncertainty signals for one case, plus the top candidate.
+### `EscalationGate(signal='margin', cost_ratio=20.0, ask_price=1.0, escalate_price=5.0, score_type='logits', answer_reliability=1.0, escalate_reliability=1.0, top_k=None)`
+
+Three actions instead of two: commit / ask / escalate.
+
+- `decide(self, scores, labels=None)` — Commit, ask, or escalate for one case.
+- `evaluate(self, cases, gold)` — Loss and action rates on held-out cases, per 100 too.
+- `fit(self, cases, gold, top_k=None)` — Fit ask/escalate thresholds on calibration cases.
+
+### `Gate(signal='margin', cost_ratio=20.0, score_type='logits', answer_reliability=1.0, top_k=None)`
+
+A threshold on one uncertainty signal, priced by decision loss.
+
+- `clarify(self, scores, labels=None)` — The question to ask for this case: top two candidates.
+- `decide(self, scores, labels=None, cost_ratio=None, threshold_name=None)` — Commit or ask for one case; returns a Decision.
+- `decide_many(self, cases, cost_ratio=None, threshold_name=None)` — Commit or ask for each case in cases; returns Decisions.
+- `fit(self, cases, gold, cost_ratios=None, ask_budget=None, selective_risk_ceiling=None, wrong_commit_ceiling=None, top_k=None)` — Pick thresholds on calibration cases. Three doors in:
+- `flag(self, scores, labels=None, cost_ratio=None, threshold_name=None)` — Flag-only mode: would this case ask? Change nothing.
+
+### `auroc(gate, cases, gold)`
+
+Does low confidence predict a wrong top candidate?
+
+### `check_scores(cases, gold=None, score_type='logits', signal='margin', top_k=None)`
+
+Look for score problems that would silently corrupt the gate.
+
+### `clarification_question(scores, labels=None, score_type='logits')`
+
+The question to ask when the gate says ask: top two candidates.
 
 ### `confidence(scores, signal='margin', score_type='logits')`
 
 One number where larger always means 'safer to commit'.
 
-### `Decision`
-
-
-
-
-### `Gate`
-
-A threshold on one uncertainty signal, priced by decision loss.
-
-- `fit(self, cases, gold, cost_ratios=None, ask_budget=None, selective_risk_ceiling=None, wrong_commit_ceiling=None, top_k=None)` — Pick thresholds on calibration cases. Three doors in:
-- `decide(self, scores, labels=None, cost_ratio=None, threshold_name=None)` — Commit or ask for one case.
-- `decide_many(self, cases, cost_ratio=None, threshold_name=None)` — 
-- `clarify(self, scores, labels=None)` — The question to ask for this case: top two candidates.
-
-### `evaluate(gate, cases, gold, cost_ratios=(5.0, 20.0, 100.0), groups=None, n_boot=1000, seed=0, answer_reliability=None, threshold_names=None)`
+### `evaluate(gate, cases, gold, cost_ratios=None, groups=None, n_boot=1000, seed=0, answer_reliability=None, threshold_names=None)`
 
 Evaluate a fitted gate on held-out test cases.
 
-### `risk_coverage(gate, cases, gold)`
+### `group_report(gate, cases, gold, groups, cost_ratio=None, threshold_name=None, answer_reliability=None)`
 
-Selective risk at every coverage level, most confident first.
-
-### `auroc(gate, cases, gold)`
-
-Does low confidence predict a wrong top candidate?
+Ask rate, wrong commits and delta_L separately per group.
 
 ### `n_for_selective_risk(risk=0.02, half_width=0.01, coverage=0.85, z=1.96)`
 
@@ -96,117 +105,116 @@ Cases per arm to detect a wrong-commit rate drop, unpaired.
 
 Read logged candidate scores from a CSV file.
 
-### `clarification_question(scores, labels=None, score_type='logits')`
+### `risk_coverage(gate, cases, gold)`
 
-The question to ask when the gate says ask: top two candidates.
-
-### `check_scores(cases, gold=None, score_type='logits', signal='margin', top_k=None)`
-
-Look for score problems that would silently corrupt the gate.
-
-### `group_report(gate, cases, gold, groups, cost_ratio=None, threshold_name=None, answer_reliability=None)`
-
-Ask rate, wrong commits and delta_L separately per group.
+Selective risk at every coverage level, most confident first.
 
 ### `shift_check(gate, calibration_cases, calibration_gold, new_cases, new_gold, cost_ratio=None, n_boot=1000, seed=0)`
 
 Has the frozen threshold gone stale on a new batch?
 
-### `EscalationGate`
+### `signals(scores, score_type='logits')`
 
-Three actions instead of two: commit / ask / escalate.
+Uncertainty signals for one case, plus the top candidate.
 
-- `fit(self, cases, gold, top_k=None)` — 
-- `decide(self, scores, labels=None)` — 
-- `evaluate(self, cases, gold)` — Loss and action rates on held-out cases, per 100 too.
+### `to_probabilities(scores, score_type='logits')`
+
+Turn raw candidate scores into probabilities that sum to 1.
 
 ## `report`
+
+### `build_report(gate, test_cases, test_gold, cost_ratios=None, groups=None, threshold_names=None, shift=None, title='Commit-or-ask report', n_boot=1000, seed=0, context=None)`
+
+Evaluate a fitted gate and render the markdown one-pager.
 
 ### `markdown_report(result, curve=None, groups=None, shift=None, title='Commit-or-ask report', sample_size_note=True, context=None)`
 
 Render an evaluate() result as a markdown one-pager.
 
-### `build_report(gate, test_cases, test_gold, cost_ratios=(5.0, 20.0, 100.0), groups=None, threshold_names=None, shift=None, title='Commit-or-ask report', n_boot=1000, seed=0, context=None)`
-
-Evaluate a fitted gate and render the markdown one-pager.
-
 ## `sequential`
 
-### `Step`
+### `Episode(steps: list, episode_id: object = None) -> None`
+
+A sequence of Steps forming one multi-step episode.
 
 
-
-
-### `Episode`
-
-
-
-
-### `make_episode(step_scores, golds=None, labels=None, episode_id=None)`
-
-Build an Episode from per-step score lists (+ gold per step).
-
-### `SequentialGate`
+### `SequentialGate(signal='margin', cost_ratio=20.0, propagation=0.5, answer_reliability=1.0, score_type='logits', top_k=None)`
 
 Budget-allocated thresholds across episode steps.
 
-- `fit(self, episodes, ask_budget=0.15, top_k=None)` — 
-- `threshold(self, policy, remaining)` — 
 - `decide_step(self, scores, remaining, policy='estimated')` — 'commit' or 'ask' for one step with `remaining` steps after it.
+- `fit(self, episodes, ask_budget=0.15, top_k=None)` — Fit per-policy thresholds on calibration episodes at ask_budget.
+- `threshold(self, policy, remaining)` — Confidence threshold for policy at steps-remaining bucket.
 
-### `evaluate_sequential(gate, episodes, n_boot=1000, seed=0)`
+### `Step(scores: list, gold: object = None, labels: list = None) -> None`
 
-Episode-level policy comparison on held-out episodes.
+One episode step: candidate scores, gold (index/"wrong"/None), labels.
 
-### `make_latent_episodes(n_episodes, n_steps=5, n_candidates=4, seed=0, difficulty=1.0)`
-
-Synthetic latent episodes. difficulty scales the gold advantage: higher difficulty = smaller advantage = more errors.
-
-### `latent_to_episodes(latent, contamination=0.6)`
-
-Logged episodes as an always-commit system would record them: scores at each step reflect contamination from earlier wrong top picks. This is calibration material, not policy evaluation.
-
-### `simulate_policy(gate, latent, policy, contamination=0.6, seed=0)`
-
-Run one policy interactively over latent episodes.
 
 ### `compare_policies_simulated(gate, latent, contamination=0.6, n_boot=1000, seed=0)`
 
 Paired simulated comparison: same latent episodes, every policy.
 
+### `evaluate_sequential(gate, episodes, n_boot=1000, seed=0)`
+
+Episode-level policy comparison on held-out episodes.
+
+### `latent_to_episodes(latent, contamination=0.6)`
+
+Logged episodes as an always-commit system would record them: scores at each step reflect contamination from earlier wrong top picks. This is calibration material, not policy evaluation.
+
+### `make_episode(step_scores, golds=None, labels=None, episode_id=None)`
+
+Build an Episode from per-step score lists (+ gold per step).
+
+### `make_latent_episodes(n_episodes, n_steps=5, n_candidates=4, seed=0, difficulty=1.0)`
+
+Synthetic latent episodes. difficulty scales the gold advantage: higher difficulty = smaller advantage = more errors. n_episodes, n_steps must be >= 1, n_candidates >= 2, difficulty finite and positive; empty simulations are errors, not empty results.
+
+### `simulate_policy(gate, latent, policy, contamination=0.6, seed=0)`
+
+Run one policy interactively over latent episodes.
+
 ## `shadow`
 
-### `ShadowGate`
+### `ShadowGate(gate, cost_ratio=None, threshold_name=None)`
 
 Log would-be decisions from a fitted gate; never act on them.
 
 - `observe(self, scores, labels=None, case_id=None)` — Record what the gate would do for this case. Returns the
 - `record_outcome(self, gold, case_id=None, index=None)` — Attach the eventual outcome to a logged case.
-- `log(self)` — 
 - `summary(self)` — Would-be performance versus what actually happened.
 
-## `partial` (partial / low-friction use)
-
-### `triage(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', limit=None, share=None)`
-Rank cases most-uncertain first; no gold needed or used.
-
-### `flag_cases(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', below=None, share=None)`
-Flag-only: attach a flag (caller cut or least-confident share; one required, no default), decide nothing; basis on every row.
-
-### `review_queue(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', limit=None, share=None, out=None)`
-Most uncertain cases (default 50), optionally written via export_review_queue.
+## `partial`
 
 ### `export_review_queue(rows, path, format=None)`
-Write queue rows to CSV/JSONL/markdown (format from suffix).
 
-### `uncertainty_curve(cases, signal='margin', score_type='logits', shares=(0.05, 0.10, 0.20, 0.30, 0.50))`
-Threshold-free flag-share cuts + confidence quantiles; no gold.
+Write triage/review rows to CSV, JSONL, or markdown.
+
+### `flag_cases(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', below=None, share=None)`
+
+Attach a confidence flag to every case; decide nothing.
 
 ### `quick_report(source, gold=None, labels=None, groups=None, signal='margin', score_type='logits', cost_ratio=20.0, budget=None, split=0.5, seed=0, n_boot=1000, top_k=None, out=None)`
-One call raw scores/path to markdown: full split-fit-evaluate with enough gold, triage report without.
 
-### `wrap_predict(predict, sink=None, labels=None, score_type='logits', signal='margin', flag_below=None, gate=None, strict=False, case_id_prefix='case')`
-Drop-in wrapper: returns predict's exact return, logs scores/signals/flag to list/callable/CSV/JSONL.
+One call from raw scores to a markdown report.
 
-### `Gate.flag(scores, labels=None, cost_ratio=None, threshold_name=None)`
+### `review_queue(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', limit=None, share=None, out=None, audit=0, seed=0)`
+
+The most uncertain cases, ready for a human to work through.
+
+### `triage(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', limit=None, share=None)`
+
+Rank cases most-uncertain first. No gold needed, none used.
+
+### `uncertainty_curve(cases, signal='margin', score_type='logits', shares=(0.05, 0.1, 0.2, 0.3, 0.5))`
+
+What flagging each share of cases would mean, threshold-free.
+
+### `wrap_predict(predict, sink=None, labels=None, score_type='logits', signal='margin', flag_below=None, gate=None, strict=False, case_id_prefix='case', keep_records=True)`
+
+Wrap a predict function: log scores, change nothing.
+
+### `Gate.flag(self, scores, labels=None, cost_ratio=None, threshold_name=None)`
+
 Flag-only against a fitted threshold; no action taken.

@@ -1,5 +1,7 @@
 # User stories: who commit-or-ask serves, and where it doesn't yet
 
+> Written design personas/scenarios, not user research or interviews.
+
 ## The exact job to be done
 "My system ranks candidates and acts on the winner. Help me decide when it
 should ask/escalate instead, price that decision in units I recognise, prove

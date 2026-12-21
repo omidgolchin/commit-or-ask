@@ -273,6 +273,7 @@ def confidence(scores, signal="margin", score_type="logits"):
 
 @dataclass
 class Decision:
+    """Result of Gate.decide: action, top choice, confidence, threshold."""
     action: str        # "commit" or "ask"
     choice: int        # index of the top candidate
     confidence: float  # value of the gate signal for this case
@@ -574,6 +575,7 @@ class Gate:
         return Decision(action, sig["choice"], conf, threshold, label)
 
     def decide_many(self, cases, cost_ratio=None, threshold_name=None):
+        """Commit or ask for each case in cases; returns Decisions."""
         return [self.decide(scores, cost_ratio=cost_ratio,
                             threshold_name=threshold_name)
                 for scores in cases]
@@ -702,7 +704,7 @@ def _ceiling_threshold(rows, ceiling, metric):
 # -- evaluation ----------------------------------------------------------
 
 
-def evaluate(gate, cases, gold, cost_ratios=(5.0, 20.0, 100.0),
+def evaluate(gate, cases, gold, cost_ratios=None,
              groups=None, n_boot=1000, seed=0, answer_reliability=None,
              threshold_names=None):
     """Evaluate a fitted gate on held-out test cases.
@@ -726,7 +728,8 @@ def evaluate(gate, cases, gold, cost_ratios=(5.0, 20.0, 100.0),
 
     answer_reliability overrides the gate's for the loss model (the
     threshold itself was fitted under the gate's value). Pass
-    threshold_names to also evaluate budget/target thresholds fitted
+    cost_ratios=None (default) evaluates the ratios the gate was
+    fitted for. Pass threshold_names to also evaluate budget/target thresholds fitted
     in fit(); those rows appear under "by_threshold", priced at the
     gate's primary cost_ratio (stated on each row as
     priced_at_cost_ratio, with the budget/ceiling target it was
@@ -752,6 +755,10 @@ def evaluate(gate, cases, gold, cost_ratios=(5.0, 20.0, 100.0),
                              "(%d groups, %d cases)"
                              % (len(groups), len(cases)))
     n_boot = _validate_n_boot(n_boot)
+    if cost_ratios is None:
+        # Default: the ratios this gate was actually fitted for, so a
+        # gate fitted at its single primary ratio evaluates cleanly.
+        cost_ratios = sorted(gate.thresholds)
     ratios = [_validate_cost_ratio(r, "cost_ratios entry")
               for r in (cost_ratios or [])]
     if not ratios and not threshold_names:
@@ -1664,6 +1671,7 @@ class EscalationGate:
         return total / len(rows)
 
     def fit(self, cases, gold, top_k=None):
+        """Fit ask/escalate thresholds on calibration cases."""
         self.ask_threshold = None
         self.escalate_threshold = None
         self.warnings = []
@@ -1698,6 +1706,7 @@ class EscalationGate:
         return self
 
     def decide(self, scores, labels=None):
+        """Commit, ask, or escalate for one case."""
         if self.ask_threshold is None:
             raise RuntimeError("gate is not fitted; call fit() first")
         values = _as_list(scores)

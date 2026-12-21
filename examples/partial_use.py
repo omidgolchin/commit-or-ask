@@ -3,6 +3,8 @@
 Synthetic scores, labelled as such. Run: python examples/partial_use.py
 """
 import random
+import tempfile
+from pathlib import Path
 
 from commit_or_ask import (
     flag_cases,
@@ -29,8 +31,9 @@ print("flagged:", sum(r["flag"] for r in flagged),
       "basis:", flagged[0]["flag_basis"])
 
 # 3. Review queue file for annotators.
-review_queue(cases, labels=labels, limit=50, out="/tmp/queue.csv")
-print("wrote /tmp/queue.csv")
+queue_path = Path(tempfile.gettempdir()) / "commit-or-ask-queue.csv"
+review_queue(cases, labels=labels, limit=50, out=str(queue_path))
+print("wrote", queue_path)
 
 # 4. Threshold-free: what cut flags 10%?
 curve = uncertainty_curve(cases)

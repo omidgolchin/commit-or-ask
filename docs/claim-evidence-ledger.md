@@ -1,5 +1,9 @@
 # Claim–evidence ledger (2026-12-21)
 
+> Internal verification note, kept public for transparency.
+> Sign convention: loss differences are policy − comparator;
+> negative is good, as in the library.
+
 The load-bearing README numbers listed below, traced to their
 sources. This ledger covers the claims in the table -- it is not
 a proof that every number in the README was independently
@@ -10,12 +14,13 @@ rest on the recorded protocols/reports in `experiments/`.
 |---|---|---|
 | Worked example table (ΔL −0.269/−1.898/−11.579, AUROC 0.907, error 12.2%) | `examples/synthetic_example.py` | Re-run 2026-12-21 in fresh venv: exact match to README table |
 | Sample size ~750 committed / ~890 total (2% ±1pt, 85% coverage) | `n_for_selective_risk` | Unit-tested; formula in `gate.py` |
-| Synthetic sequential: allocated − independent 0.47 [0.23, 0.70], dose-response 0.19/0.25/0.47/0.80 | `experiments/sequential_results.json`, protocol + addenda | Reported from frozen run as recorded in experiment reports; not recomputed for this ledger |
-| Matched-calibration control 0.02, dose-response 0.02/0.26/0.44/0.63 | `experiments/PROTOCOL_ADDENDUM2_2026-12-20.md` | Post-hoc, labelled as such in README |
+| Synthetic sequential: allocated − independent −0.47 [−0.70, −0.23], dose-response −0.19/−0.25/−0.47/−0.80 | `experiments/sequential_results.json`, protocol + addenda | Reproduce primary arm: calibration `make_latent_episodes(3000, seed=20261220)` → `latent_to_episodes(..., contamination=0.6)`, `SequentialGate(cost_ratio=20, propagation=0.5).fit(cal, ask_budget=0.15)`, test `make_latent_episodes(6000, seed=20261221)`, `compare_policies_simulated(..., contamination=0.6, n_boot=2000, seed=7)` → −0.469 [−0.697, −0.231], exact vs stored JSON (re-run 2026-12-21) |
+| Simulator estimated − allocated +0.90 [0.61, 1.20] (seed 2; +0.98/+0.72 seeds 3–4), estimated − independent +0.21 [0.05, 0.40] | Library simulator: calibration seed 1 (3,000 episodes, contamination 0.6), `SequentialGate(cost_ratio=20).fit(ask_budget=0.15)`, test seeds 2–4 (6,000 episodes), `n_boot=2000, seed=0` | External review 2026-12-21; disclosed in `docs/sequential.md` |
+| Matched-calibration control −0.02, dose-response −0.02/−0.26/−0.44/−0.63 | `experiments/PROTOCOL_ADDENDUM2_2026-12-20.md` | Post-hoc, labelled as such in docs/sequential.md |
 | HotpotQA position allocation +0.093 [−0.018, +0.206] | `experiments/hotpotqa/REPORT_2026-12-21.md` | As recorded in the experiment report (experiment loss model, not the library's; see README disclosure) |
 | HotpotQA estimated allocation −0.312 [−0.475, −0.147] (TF-IDF), −0.547 [−0.708, −0.381] (MiniLM) | `experiments/sequential-three/REPORT_1/3` | As recorded in the experiment reports (experiment loss model; see README disclosure) |
 | tau-bench observational +0.205 [−0.051, +0.599], underpowered | `experiments/sequential-three/REPORT_2_taubench.md` | Accounting only; limits stated in README |
-| 94 tests pass (80 after checker-defect pass + 14 partial-use) | `tests/` | Re-run 2026-12-21 after partial-use modes: 94 passed |
+| 98 tests pass | `tests/` | Re-run 2026-12-21 after external-review fixes: 98 passed |
 | CLI example report (AUROC 0.835, budget ΔL −1.094 priced at cost ratio 20) | `examples/logged_scores.csv` (synthetic) | Re-run after the checker-defect fix pass: AUROC and budget ΔL unchanged; chosen-ratio row and pricing now stated in the report |
 
 Unverified / not claimed: any effect on a real deployed system;

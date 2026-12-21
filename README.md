@@ -1,5 +1,7 @@
 # commit-or-ask
 
+[![CI](https://github.com/omidgolchin/commit-or-ask/actions/workflows/ci.yml/badge.svg)](https://github.com/omidgolchin/commit-or-ask/actions/workflows/ci.yml)
+
 **One job: decide whether a scoring system should commit to its top
 candidate or ask first — and price that trade-off.**
 
@@ -26,8 +28,11 @@ arrays.
 ## Install
 
 ```bash
-pip install .
+pip install git+https://github.com/omidgolchin/commit-or-ask
 ```
+
+Once the PyPI release is published this becomes
+`pip install commit-or-ask`. From a clone, `pip install .` works too.
 
 ## Quickstart: logged scores to report, no code
 
@@ -45,9 +50,9 @@ commit-or-ask report logged.csv --budget 0.10 --out report.md
 
 Cases are split calibration/test by group when groups are present
 (no leakage), otherwise by seeded shuffle. The threshold is fitted
-on the calibration half only; the markdown report -- delta_L with
+on the calibration half only; the markdown report — delta_L with
 interval, asks and wrong commits per 100, risk-coverage curve,
-per-group table, sample-size note, honest limits -- is measured on
+per-group table, sample-size note, honest limits — is measured on
 the test half, and its header states the calibration/test sizes,
 the split, the signal and score type, and the doors fitted. Try it
 on the bundled synthetic log:
@@ -86,6 +91,39 @@ Pass `score_type="probabilities"` if your scores are already
 probabilities; otherwise they are treated as logits/similarities and
 softmaxed.
 
+## Honest limits
+
+- **The curve on your scores is unknown until you run it.** The gate is
+  only as good as the signal's ranking of errors. If margin does not
+  predict mistakes in your system, the honest result is a flat curve —
+  check the AUROC and the random-gate control before believing ΔL.
+- **Thresholds do not transfer under shift.** A threshold calibrated on
+  one distribution (operators, sites, phrasings, lighting) can be wrong
+  on another even when the ranking survives. Recalibrate per deployment
+  context, and treat the curve plus calibration protocol as the
+  transferable object, not the threshold value.
+- **Asking resolves the case only as often as you tell it.**
+  `answer_reliability` defaults to 1.0. If answers are noisy or
+  sometimes ignored and you leave it there, ΔL overstates the
+  saving. Measure answer reliability, or at least sensitivity-check
+  ΔL at 0.9 / 0.8 before believing it.
+- **The bootstrap holds the threshold fixed.** Intervals reflect test
+  sampling noise, not calibration noise. Small calibration sets mean
+  a noisy threshold; the sample-size helpers are there for a reason.
+- One signal, one threshold (two for `EscalationGate`). Cross-layer
+  disagreement, perturbation spread, and learned gates can do
+  better; this is the priced baseline they should have to beat.
+- Budget/target thresholds meet their constraint on calibration
+  data, up to ties undershooting a budget. On a shifted deployment
+  they can miss it; `shift_check` is how you find out.
+- Top-k truncated candidate lists distort every signal
+  (renormalisation inflates margin/top1, entropy understates
+  uncertainty). Thresholds transfer only between lists truncated
+  the same way; pass `top_k=` so the distortion is on record.
+- Unknown-gold cases are excluded, not imputed; if unknownness
+  correlates with difficulty, the measured curve is optimistic.
+  Known-wrong cases fix half of that, where they exist.
+
 ## Start partial: no gold, no threshold, no pipeline change
 
 You do not need labels, a price, or permission to change live
@@ -112,8 +150,8 @@ predict = wrap_predict(predict, sink="scores.jsonl", labels=names)
   cases are labelled.
 - **Flag-only** (`flag_cases`, or `gate.flag(...)` with a fitted
   gate) attaches a flag and changes nothing. A share-based flag
-  is a relative workload dial -- an easy batch still has a
-  least-confident fifth -- and every row states its basis so the
+  is a relative workload dial — an easy batch still has a
+  least-confident fifth — and every row states its basis so the
   flag cannot be misread as an error rate downstream.
 - **Review queue** exports the ranked cases (CSV/JSONL/markdown)
   with top pick, runner-up, the top-two question and the
@@ -142,9 +180,8 @@ predict = wrap_predict(predict, sink="scores.jsonl", labels=names)
 
 Partial modes are the on-ramp, not the destination: the priced
 gate below is what turns "these look unsure" into "asking here
-saves this much, measured held-out". Persona panel and friction
-audit behind this design: `docs/persona-panel.md`,
-`docs/friction-audit.md`. Worked example:
+saves this much, measured held-out". Design notes behind this (written design personas, not user
+interviews): `docs/persona-panel.md`, `docs/friction-audit.md`. Worked example:
 `examples/partial_use.py` (synthetic).
 
 ## Three doors into the threshold
@@ -297,12 +334,12 @@ deployed at the same k.
 **Partial gold.** Gold entries may be a candidate index (integral
 floats and numpy integers accepted; out-of-range indices and
 label strings where an index belongs are errors), `None`/NaN
-(unknown -- excluded from fitting and evaluation, counted in the
+(unknown — excluded from fitting and evaluation, counted in the
 result; a NaN gold cell never silently becomes "wrong"), or
 `"wrong"` / `KNOWN_WRONG` (top pick known wrong, correct
 candidate not recorded). Duplicate candidate labels within a case
-are an adapter error, and in `from_predict_proba` -- where
-`classes_` is the complete label set -- a gold label outside the
+are an adapter error, and in `from_predict_proba` — where
+`classes_` is the complete label set — a gold label outside the
 classes is an error, not known-wrong. Known-wrong is statistically
 valid wherever only top-choice correctness matters: threshold
 fitting, delta_L, AUROC, risk coverage, group and shift reports.
@@ -310,8 +347,8 @@ It cannot say which candidate should have won, and it is skipped
 by the inverted-scores check. `gate.fit_info` reports the counts.
 
 **Grouped split.** `grouped_split(cases, gold, groups, seed=0)`
-splits calibration/test by whole groups -- instruction families,
-shifts, sites, paraphrases -- so the threshold is never calibrated
+splits calibration/test by whole groups — instruction families,
+shifts, sites, paraphrases — so the threshold is never calibrated
 on near-duplicates of test cases. The achieved share is reported.
 
 **Which cases to label next.** `rank_label_next(gate, cases)`
@@ -369,7 +406,7 @@ The functions a deployment actually needs next:
   per-case score scales so large softmax saturates, non-finite or
   negative-probability scores, and top-k truncated candidate lists
   (pass `top_k=` to `check_scores`, `Gate` or `fit`; truncation
-  inflates margin/top1 and understates entropy -- no signal is
+  inflates margin/top1 and understates entropy — no signal is
   truncation-proof).
 
 Sample-size helpers, for planning a calibration set:
@@ -399,13 +436,13 @@ wrong commits from 12.2% to 1.0% and saves about 1.9 asks' worth of
 loss per case. These are synthetic numbers showing the measurement,
 not a promise about any real system.
 
-## Which signal? Shadow mode? Sequential episodes? (v0.4.0)
+## Which signal? Shadow mode? Sequential episodes?
 
 **Signal comparison.** `compare_signals(cal_cases, cal_gold,
 test_cases, test_gold, custom_signals={...})` fits margin / top1 /
 entropy (plus your own signal: a callable returning confidence,
 larger = safer) on calibration data and compares them on held-out
-data -- AUROC and delta_L with bootstrap intervals. No silent
+data — AUROC and delta_L with bootstrap intervals. No silent
 winner: a signal is recommended only when its paired delta_L
 advantage over every other signal excludes zero; otherwise the
 tied signals are named. Selection-bias caveat: the best signal is
@@ -418,7 +455,7 @@ have done without acting. Record outcomes as they arrive
 (`record_outcome(gold, case_id=...)`; `None` records the outcome
 as still unknown, duplicate case_ids are an error) and
 `summary()` reports would-ask rate, wrong commits it would have
-prevented -- as a reliability expectation,
+prevented — as a reliability expectation,
 `answer_reliability` x the raw count, which is reported alongside
 -- asks it would have wasted, and delta_L versus what actually
 happened. The rollout step between logged-data curves and a live
@@ -426,163 +463,43 @@ gate.
 
 **Sequential gates (research-grade).** Agents commit step after
 step, and an early wrong commit can poison everything downstream.
-`SequentialGate` works on episodes (sequences of steps, each with
-candidate scores and gold): wrong commits cost
-`cost_ratio * (1 + propagation * steps_remaining)`, and an ask
-budget is allocated across steps by downstream weight -- early steps
-ask at higher raw confidence than late steps. Policies compared at
-approximately matched ask rate (achieved rates reported):
-never-ask, independent per-step gate, allocated
-gate (weight assumed from position), estimated gate
-(`policy="estimated"`, the `decide_step` default: weight per
-steps-remaining bucket estimated from calibration as error rate x
-(1 + measured downstream damage), where damage is the excess
-probability that the next step is wrong after a wrong commit
-versus a correct one), and an oracle bound. Policies are fitted to
-the same calibration budget; achieved ask rates differ (ties at
-the budget quantile, shift) and are reported alongside the losses.
-The oracle is a global cap -- round(budget x known-gold steps)
-asks spent on wrong steps first -- not a matched-rate policy: it
-asks less than the budget when fewer steps are wrong.
-`decide_step(scores, remaining)` returns the action string
-"commit"/"ask" (unlike `Gate.decide`, which returns a `Decision`).
-`evaluate_sequential` reports episode loss differences with
-cluster bootstrap over episodes. A synthetic
-simulator (`make_latent_episodes`, `compare_policies_simulated`)
-lets early errors literally contaminate later steps, policies paired
-on identical latent episodes.
-
-On that synthetic testbed (protocol and addendum in
-`experiments/`, 6,000 test episodes, ask budget 15%, contamination
-0.6): allocated beat independent by 0.47 ask-units per episode
-[0.23, 0.70] at near-matched achieved ask rates (0.144 vs 0.143),
-with a
-dose-response in contamination (0.19 / 0.25 / 0.47 / 0.80 at
-contamination 0 / 0.3 / 0.6 / 1.0). The contamination-0 control in
-that run was not zero (0.19) because calibration logs were always
-generated at contamination 0.6; a post-hoc matched-calibration
-check over five seed pairs (`experiments/PROTOCOL_ADDENDUM2`)
-puts the control at 0.02 with a monotone dose-response
-(0.02 / 0.26 / 0.44 / 0.63), so the advantage tracks compounding,
-not the fitting procedure. At a 25% ask budget the
-advantage was not demonstrated (interval includes zero). Synthetic
-results demonstrate the mechanism under stated assumptions; they
-estimate nothing about any real system.
-
-On real data (two-hop retrieval question answering, HotpotQA; ask
-budget 15%, episode loss difference versus the independent gate in
-ask-units per episode, negative is good; achieved test ask rates
-were close to but not exactly the budget -- e.g. 0.154 independent
-vs 0.152 estimated in the TF-IDF arm): allocating by position
-alone failed (+0.093 [-0.018, +0.206], interval includes zero) --
-the second hop was where the errors were, and position weighting
-asks early. Estimating the weights from calibration (error rates
-0.158 and 0.515 by hop, measured downstream damage 0.084, weights
-[0.171, 0.515]) worked on the same testbed: -0.312 [-0.475,
--0.147] with TF-IDF retrieval and -0.547 [-0.708, -0.381] with a
-weaker MiniLM retriever (paragraph text truncated to 256
-characters / 64 tokens for embedding -- text truncation, not
-candidate-list truncation). On observational agent traces
-(tau-bench; logged actions, no live asking, accounting only)
-estimated allocation showed no advantage: +0.205 [-0.051, +0.599],
-underpowered, with near-flat estimated weights.
-
-How those real-data numbers were produced -- read before citing
-them as library behaviour. They come from the experiment scripts
-in `experiments/`, not from `evaluate_sequential`, and their loss
-model differs from the library's sequential model. In the scripts
-each episode is a live two-hop retrieval: hop 1 scores 10 candidate
-paragraphs against the question (TF-IDF cosine, or MiniLM embedding
-cosine; the signal is the raw cosine margin, not this library's
-softmax probability margin), the committed paragraph is appended
-to the query for hop 2, and asking commits the higher-scored
-remaining gold paragraph (an oracle answer). A wrong hop costs a
-flat cost_ratio=20 -- there is no propagation multiplier -- and an
-ask costs 1, with the primary arms at answer reliability 1.0 (a
-separate noisy arm used 0.85, where an unresolved ask falls back
-to the top pick). The library's `evaluate_sequential`, by
-contrast, scores logged steps statically: later steps do not
-change when an early step asks, a wrong commit costs
-cost_ratio x (1 + propagation x steps_remaining), and an ask is
-charged 1 + (1 - reliability) x cost_ratio in expectation on every
-ask. The tau-bench arm is accounting on logged traces with a flat
-wrong-step cost of 20 and the same expected ask charge; no asking
-actually happened. So the experiments support the allocation
-idea under their stated conditions; they are not measurements of
-this library's sequential loss model on real data.
-
-The condition map, as far as these tests reach: allocation pays
-when per-position error rates differ strongly and the weights are
-estimated from calibration rather than assumed from position. The
-damage term was small in one test and zero in the other, so
-downstream-damage weighting itself is still unproven on real data;
-what carried the result was error-rate weighting. Asking versus
-never asking saved loss in the synthetic, HotpotQA (both
-retrievers) and tau-bench accounting arms at cost_ratio=20, a 15%
-ask budget and (except the noisy arm) perfectly reliable oracle
-answers; that is evidence about those testbeds and prices, not a
-general promise that asking pays. How the budget is allocated
-across steps is second-order and conditional.
-
-Sequential limits: one signal, threshold policies only (no learned
-value function), ask budget fitted on calibration and only
-approximately matched on test (achieved rates reported; the oracle
-is a cap, not a matched rate),
-propagation weight is a modelling choice the user must defend,
-estimated weights inherit calibration noise (a bucket with few
-calibration steps gets a noisy weight, and damage measures only
-the next step, not all downstream steps), and calibration logs
-recorded under always-commit are contaminated in ways the fit does
-not correct for.
-
-
-## Honest limits
-
-- **The curve on your scores is unknown until you run it.** The gate is
-  only as good as the signal's ranking of errors. If margin does not
-  predict mistakes in your system, the honest result is a flat curve —
-  check the AUROC and the random-gate control before believing ΔL.
-- **Thresholds do not transfer under shift.** A threshold calibrated on
-  one distribution (operators, sites, phrasings, lighting) can be wrong
-  on another even when the ranking survives. Recalibrate per deployment
-  context, and treat the curve plus calibration protocol as the
-  transferable object, not the threshold value.
-- **Asking resolves the case only as often as you tell it.**
-  `answer_reliability` defaults to 1.0. If answers are noisy or
-  sometimes ignored and you leave it there, ΔL overstates the
-  saving. Measure answer reliability, or at least sensitivity-check
-  ΔL at 0.9 / 0.8 before believing it.
-- **The bootstrap holds the threshold fixed.** Intervals reflect test
-  sampling noise, not calibration noise. Small calibration sets mean
-  a noisy threshold; the sample-size helpers are there for a reason.
-- One signal, one threshold (two for `EscalationGate`). Cross-layer
-  disagreement, perturbation spread, and learned gates can do
-  better; this is the priced baseline they should have to beat.
-- Budget/target thresholds meet their constraint on calibration
-  data, up to ties undershooting a budget. On a shifted deployment
-  they can miss it; `shift_check` is how you find out.
-- Top-k truncated candidate lists distort every signal
-  (renormalisation inflates margin/top1, entropy understates
-  uncertainty). Thresholds transfer only between lists truncated
-  the same way; pass `top_k=` so the distortion is on record.
-- Unknown-gold cases are excluded, not imputed; if unknownness
-  correlates with difficulty, the measured curve is optimistic.
-  Known-wrong cases fix half of that, where they exist.
+`SequentialGate` allocates an ask budget across episode steps by
+downstream weight; policies (never-ask, independent,
+position-allocated, calibration-estimated, oracle cap) are compared
+at approximately matched ask rate. No policy wins everywhere:
+estimated weights helped where per-step error rates differed
+strongly (HotpotQA: −0.312 [−0.475, −0.147] vs independent, where
+position allocation failed at +0.093), while position allocation
+wins where damage compounds by position — on this library's own
+simulator estimated lost to allocated by +0.90 [0.61, 1.20].
+Full results, condition map both ways, loss-model disclosure and
+limits: `docs/sequential.md`; scripts/protocols/reports in
+`experiments/`.
 
 ## Prior art
 
 Asking instead of acting is established territory; this library is a
 small, priced, drop-in version of the idea, not the idea itself.
 
-- Selective prediction / reject option: El-Yaniv & Wiener (2010);
+- Reject option: Chow, "On optimum recognition error and reject
+  tradeoff," IEEE Transactions on Information Theory, 1970.
+- Selective prediction: El-Yaniv & Wiener (2010);
   Geifman & El-Yaniv, "Selective Classification for Deep Neural
   Networks," NeurIPS 2017 — risk–coverage trade-off, threshold chosen
   on held-out data.
 - KnowNo (Ren et al., CoRL 2023): conformal-prediction ask-for-help for
   LLM robot planners, with task-completion guarantees.
-- Ask-to-Act (Ogbadu et al., RO-MAN 2026): clarification as a
-  cost-sensitive decision, margin signal, threshold selected on
-  validation.
+- Ask-to-Act: Ogbadu, Lukin & Matuszek, "Ask-to-Act: Learning when
+  Robots Should Clarify Ambiguous Grounded Instructions," IEEE
+  RO-MAN 2026 — clarification as a cost-sensitive decision. Not to
+  be confused with Ramrakhya et al., "Ask-to-Act" (arXiv:2504.00907,
+  2025), which fine-tunes a policy with RL rather than thresholding
+  a margin signal.
+
+## Citation
+
+See `CITATION.cff`, or cite: Omid Golchin, *commit-or-ask*,
+version 0.5.0, 2026. https://github.com/omidgolchin/commit-or-ask
 
 ## Tests
 

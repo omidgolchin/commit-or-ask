@@ -1,5 +1,8 @@
 # Friction audit: raw messy input → first useful output
 
+> Internal design note. Personas are written hypothetical design
+> personas (see `persona-panel.md`), not interviewed users.
+
 Method: for each persona, the shortest honest path in the library
 before the partial-use modes (2026-12-21) vs after. "Lines" =
 user-written lines/commands excluding install and imports,
