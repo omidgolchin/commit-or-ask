@@ -33,13 +33,18 @@ pip install git+https://github.com/omidgolchin/commit-or-ask
 
 Once the PyPI release is published this becomes
 `pip install commit-or-ask`. From a clone, `pip install .` works too.
+If the `commit-or-ask` command is not found afterwards (the scripts
+directory is often off PATH on Windows), `python -m commit_or_ask`
+runs the same CLI.
 
 ## Quickstart: logged scores to report, no code
 
-Export logged candidate scores to CSV (one row per candidate;
-`gold` is the correct candidate, blank if unknown, `!wrong` if the
-top pick is known wrong but the correct one was not recorded;
-`group` optional) or JSONL, then:
+Export logged candidate scores to CSV — one row per candidate,
+header exactly `case_id,candidate,score,gold,group` (`gold` is the
+correct candidate, blank if unknown, `!wrong` if the top pick is
+known wrong but the correct one was not recorded; `group`
+optional; the header names are the contract, column order is not)
+— or JSONL, then:
 
 ```bash
 commit-or-ask evaluate logged.csv --budget 0.10
@@ -59,9 +64,14 @@ interval, asks and wrong commits per 100, risk-coverage curve,
 per-group table, sample-size note, honest limits — is measured on
 the test half, and its header states the calibration/test sizes,
 the split, the signal and score type, and the doors fitted. Try it
-on the bundled synthetic log (in the repository, not in the
-installed package):
+on the bundled synthetic log from a clone of the repository
+(the file is not in the installed package, so this command needs
+the clone as your working directory):
 `commit-or-ask evaluate examples/logged_scores.csv --budget 0.10`.
+Encodings: UTF-8 (BOM tolerated), UTF-16/32 from its BOM, and
+Windows-1252 (Excel's plain CSV save) with a warning; file
+extensions are case-insensitive (`.CSV`, `.JSONL` work), and
+reports/queues are written as UTF-8.
 
 Door combination rules: `--cost-ratio` always sets the price
 (default 20), its row always appears in the report alongside the
@@ -126,6 +136,10 @@ broadcast to every case) or per-case label lists.
 - **The bootstrap holds the threshold fixed.** Intervals reflect test
   sampling noise, not calibration noise. Small calibration sets mean
   a noisy threshold; the sample-size helpers are there for a reason.
+  At 2,000+ test cases, delta_L intervals use aggregated bootstrap
+  resampling (same distribution, faster) and `compare_signals`
+  AUROC intervals use the DeLong variance (`auroc_ci_method` says
+  which); both switches are documented, never silent.
 - One signal, one threshold (two for `EscalationGate`). Cross-layer
   disagreement, perturbation spread, and learned gates can do
   better; this is the priced baseline they should have to beat.
@@ -187,7 +201,8 @@ predict = wrap_predict(predict, sink="scores.jsonl", labels=names)
   enough gold it does the full split-fit-evaluate discipline;
   without, it reports triage and what labelling would unlock —
   it never invents a delta_L. The CLI mirrors this:
-  `commit-or-ask triage logged.csv --out queue.csv`,
+  `commit-or-ask triage logged.csv --out queue.csv` (queue
+  defaults to the 50 most uncertain; `--limit`/`--share` resize),
   `commit-or-ask curve logged.csv`, and `evaluate` on a log with
   too little gold degrades to the triage report instead of
   failing.
@@ -429,14 +444,20 @@ The functions a deployment actually needs next:
   while thresholds do not; the AUROC on both batches shows which
   happened.
 - **`EscalationGate`** — commit / ask / escalate, with separate
-  prices (`ask_price`, `escalate_price`) and reliabilities.
-  Honest caveat: tier losses are constants, so whichever tier
-  is effectively cheaper (price + (1−reliability)×cost_ratio)
-  dominates the other at every confidence and the fitted gate
-  collapses to two actions. `fit()` warns, `dominated_tier`
-  names the dead tier; using all three for real needs an ask
-  capacity, confidence-dependent reliability, or a different
-  failure class for escalate — none of which this model has.
+  prices (`ask_price`, `escalate_price`), reliabilities, and
+  optional tier capacities (`ask_capacity`, `escalate_capacity`:
+  max share of cases routed to that tier). Honest caveat: tier
+  losses are constants, so uncapped, whichever tier is
+  effectively cheaper (price + (1−reliability)×cost_ratio)
+  dominates the other at every confidence and the gate collapses
+  to two actions — `fit()` warns and `dominated_tier` names the
+  dead tier. All three actions are real when the cheaper tier's
+  capacity binds (cheap reviewers can take 10 cases per 100; the
+  overflow escalates instead of committing): set
+  `ask_capacity=0.10` and the fitted gate uses all three, with
+  `capacity_binding` saying whether the cap actually bound on
+  calibration. Capacities bind on calibration, like the budget
+  door; `evaluate()` reports achieved rates and any excess.
 - **`check_scores(cases, gold, ...)`** — sanity checks that run
   automatically in `fit()` and warn instead of staying silent:
   inverted (distance) scores where the lowest score is usually
@@ -449,8 +470,15 @@ The functions a deployment actually needs next:
   signal is truncation-proof). For saturated scores,
   `fit_temperature(cal_cases, cal_gold)` chooses a temperature
   by NLL on calibration data and `apply_temperature(cases, T)`
-  divides scores by it; refit the gate after scaling. It fixes
-  margin scale/readability, not promised ΔL.
+  divides scores by it; refit the gate after scaling. Verified
+  2026-12-22 across BANKING77 / FEVER / AG News / HotpotQA
+  (`experiments/verification-2026-12-22/temperature.md`): it is a
+  calibration/readability fix -- held-out NLL improved 0.17-0.90
+  and ECE collapsed on every source, saturated-margin share and
+  ~1.0 thresholds came down -- with no demonstrated ΔL benefit
+  (budget-door ΔL neutral; the price door worsened on AG News,
+  +0.049 [0.002, 0.100]). Re-check ΔL after scaling; do not
+  scale by default.
 
 Sample-size helpers, for planning a calibration set:
 `n_for_selective_risk(risk=0.02, half_width=0.01, coverage=0.85)` says
@@ -485,7 +513,8 @@ not a promise about any real system.
 test_cases, test_gold, custom_signals={...})` fits margin / top1 /
 entropy (plus your own signal: a callable returning confidence,
 larger = safer) on calibration data and compares them on held-out
-data — AUROC and delta_L with bootstrap intervals. No silent
+data — AUROC and delta_L with intervals (bootstrap; DeLong
+AUROC at 2,000+ test cases, labelled per signal). No silent
 winner: a signal is recommended only when its paired delta_L
 advantage over every other signal excludes zero; otherwise the
 tied signals are named. Selection-bias caveat: the best signal is
@@ -508,13 +537,34 @@ gate.
 step, and an early wrong commit can poison everything downstream.
 `SequentialGate` allocates an ask budget across episode steps by
 downstream weight; policies (never-ask, independent,
-position-allocated, calibration-estimated, oracle cap) are compared
-at approximately matched ask rate. No policy wins everywhere:
+position-allocated, calibration-estimated, its err-only ablation
+`estimated_error`, oracle cap) are compared
+at approximately matched ask rate. Episodes are built with
+`make_episode` (one score list and one gold index per step):
+
+```python
+from commit_or_ask import (SequentialGate, make_episode,
+                           evaluate_sequential)
+
+# calibration_episodes / test_episodes: lists of make_episode(...)
+# e.g. make_episode([[2.0, 0.1], [0.2, 0.9]], golds=[0, 1])
+gate = SequentialGate(cost_ratio=20).fit(calibration_episodes,
+                                         ask_budget=0.15)
+gate.decide_step(scores, remaining=2)   # "commit" or "ask"
+result = evaluate_sequential(gate, test_episodes)
+```
+No policy wins everywhere:
 estimated weights helped where per-step error rates differed
 strongly (HotpotQA: −0.312 [−0.475, −0.147] vs independent, where
 position allocation failed at +0.093), while position allocation
 wins where damage compounds by position — on this library's own
-simulator estimated lost to allocated by +0.90 [0.61, 1.20].
+simulator estimated lost to allocated by +0.90 [0.61, 1.20]. The
+`(1 + damage)` factor itself, ablated against err-only weights
+(2026-12-22), helped under strong synthetic contamination
+(−0.12/episode at contamination 1.0, dose-response monotone) and
+added nothing on HotpotQA (+0.012, CI includes 0; err-only
+carried the win) — run `estimated_vs_estimated_error` on your
+own episodes before trusting it.
 Full results, condition map both ways, loss-model disclosure and
 limits: `docs/sequential.md`; scripts/protocols/reports in
 `experiments/`.

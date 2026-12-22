@@ -1,0 +1,36 @@
+--- a/.github/workflows/ci.yml	2026-12-22 22:46:41.676690000 +0000
++++ b/.github/workflows/ci.yml	2026-12-22 22:46:41.676769198 +0000
+@@ -4,14 +4,29 @@
+   pull_request:
+ jobs:
+   test:
+-    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
++    runs-on: ${{ matrix.os }}
+     strategy:
+       fail-fast: false
+       matrix:
+-        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+         include:
+-          - python-version: "3.9"
+-            os: ubuntu-22.04
++          - os: ubuntu-22.04
++            python-version: "3.9"
++          - os: ubuntu-latest
++            python-version: "3.10"
++          - os: ubuntu-latest
++            python-version: "3.11"
++          - os: ubuntu-latest
++            python-version: "3.12"
++          - os: ubuntu-latest
++            python-version: "3.13"
++          - os: windows-latest
++            python-version: "3.9"
++          - os: windows-latest
++            python-version: "3.13"
++          - os: macos-latest
++            python-version: "3.9"
++          - os: macos-latest
++            python-version: "3.13"
+     steps:
+       - uses: actions/checkout@v4
+       - uses: actions/setup-python@v5

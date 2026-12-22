@@ -42,7 +42,7 @@ CLI entry point: evaluate/report/triage/curve on logged scores.
 
 ### `compare_signals(calibration_cases, calibration_gold, test_cases, test_gold, cost_ratio=20.0, score_type='logits', answer_reliability=1.0, custom_signals=None, n_boot=1000, seed=0)`
 
-Compare margin / top1 / entropy (+ custom) on held-out data.
+Compare margin / top1 / entropy (+ custom) on held-out data. Intervals are bootstrap percentile; at 2,000+ test cases delta_L/advantage use aggregated bootstrap resampling and AUROC uses the DeLong variance (`auroc_ci_method` per signal says which).
 
 ## `gate`
 
@@ -55,13 +55,13 @@ Gold sentinel (`"wrong"`): the top pick is known wrong but the correct candidate
 Result of Gate.decide: action, top choice, confidence, threshold.
 
 
-### `EscalationGate(signal='margin', cost_ratio=20.0, ask_price=1.0, escalate_price=5.0, score_type='logits', answer_reliability=1.0, escalate_reliability=1.0, top_k=None)`
+### `EscalationGate(signal='margin', cost_ratio=20.0, ask_price=1.0, escalate_price=5.0, score_type='logits', answer_reliability=1.0, escalate_reliability=1.0, top_k=None, ask_capacity=None, escalate_capacity=None)`
 
-Three actions instead of two: commit / ask / escalate.
+Three actions instead of two: commit / ask / escalate. Uncapped, constant tier losses mean the effectively cheaper tier (price + (1−reliability)×cost_ratio) dominates the other and the gate is two-action; a capacity on the cheaper tier (`ask_capacity`/`escalate_capacity`, max share of calibration cases routed there) makes all three actions real when it binds.
 
 - `decide(self, scores, labels=None)` — Commit, ask, or escalate for one case.
-- `evaluate(self, cases, gold)` — Loss and action rates on held-out cases, per 100 too; includes `dominated_tier` and degeneracy note.
-- `fit(self, cases, gold, top_k=None)` — Fit ask/escalate thresholds; warns when a tier is dominated (constant tier losses: cheaper effective price always wins, gate collapses to two actions). `dominated_tier`, `fit_rates`, `effective_ask_price`, `effective_escalate_price` attributes.
+- `evaluate(self, cases, gold)` — Loss and action rates on held-out cases, per 100 too; includes `dominated_tier` (None when a cheaper-tier capacity makes the expensive tier reachable), degeneracy note, capacities and `capacity_exceeded` per tier.
+- `fit(self, cases, gold, top_k=None)` — Exact loss-minimising ask/escalate thresholds subject to capacities; warns when a tier is dominated or a capacity does not bind on calibration. `dominated_tier`, `fit_rates`, `capacity_binding`, `effective_ask_price`, `effective_escalate_price` attributes.
 
 ### `Gate(signal='margin', cost_ratio=20.0, score_type='logits', answer_reliability=1.0, top_k=None)`
 
@@ -115,7 +115,7 @@ Cases per arm to detect a wrong-commit rate drop, unpaired.
 
 ### `fit_temperature(cases, gold, temperatures=None)`
 
-Fit a softmax temperature on calibration cases by NLL (grid + golden-section refinement). Returns temperature, NLL, NLL at T=1, counts.
+Fit a softmax temperature on calibration cases by NLL (grid, extended past a boundary optimum, + golden-section refinement). Returns temperature, NLL, NLL at T=1, counts, `at_grid_boundary`. Calibration/legibility fix: verified held-out NLL/ECE benefit on four real sources, no demonstrated delta_L benefit (price door can worsen) -- re-check after scaling.
 
 ### `read_logged_scores(path)`
 

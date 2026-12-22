@@ -51,7 +51,7 @@ _REFERENCE_RATIOS = (5.0, 20.0, 100.0)
 
 
 def _load(path):
-    if path.endswith(".jsonl") or path.endswith(".ndjson"):
+    if str(path).lower().endswith((".jsonl", ".ndjson")):
         return from_jsonl(path), "JSONL"
     return read_logged_scores(path), "CSV"
 
@@ -250,6 +250,16 @@ def _finite_float(text):
 def main(argv=None):
     """CLI entry point: evaluate/report/triage/curve on logged scores."""
     from . import __version__
+    # Reports carry candidate/group labels verbatim; on Windows a
+    # redirected stdout defaults to the locale code page (cp1252),
+    # which crashes or mangles non-ASCII labels. UTF-8 out,
+    # everywhere; guarded because captured/test streams may not
+    # support reconfigure.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
     parser = argparse.ArgumentParser(
         prog="commit-or-ask",
         description="Price the commit-or-ask trade-off on logged "
@@ -331,7 +341,12 @@ def main(argv=None):
         try:
             print(_run_triage(args) if args.command == "triage"
                   else _run_curve(args))
-        except FileNotFoundError:
+        except FileNotFoundError as exc:
+            # A missing --out directory is not a missing input;
+            # naming the input file here sent users hunting for
+            # a file that exists.
+            if exc.filename and str(exc.filename) != str(args.path):
+                parser.error("cannot write output: %s" % exc)
             parser.error("input file not found: %s" % args.path)
         except (ValueError, KeyError, OSError) as exc:
             parser.error(str(exc))
@@ -363,7 +378,8 @@ def main(argv=None):
         parser.error(str(exc))
     if args.command == "report":
         try:
-            with open(args.out, "w") as handle:
+            with open(args.out, "w", encoding="utf-8",
+                      newline="\n") as handle:
                 handle.write(text)
         except OSError as exc:
             parser.error("cannot write report: %s" % exc)

@@ -1,6 +1,33 @@
 # Changelog
 
 ## 0.5.0
+- Sequential-damage + temperature verification (2026-12-22,
+  `experiments/verification-2026-12-22/`, protocols frozen
+  pre-run): the `(1 + damage)` factor beat err-only weights by a
+  monotone dose-response under strong synthetic contamination
+  (-0.12/episode at contamination 1.0) and added nothing on
+  HotpotQA (+0.012, CI includes 0; err-only carried the win), so
+  `policy="estimated_error"` now exposes that ablation
+  (`estimated_vs_estimated_error` contrast) and the condition
+  map states both ways, including associational-damage harm
+  under episode-difficulty confounding. Temperature scaling
+  verified as a calibration/legibility fix only (held-out NLL
+  -0.17..-0.90, ECE collapsed, four real sources; no delta_L
+  benefit, price door can worsen) and relabelled as such;
+  `fit_temperature` no longer silently returns a grid-boundary
+  optimum (grid extends; `at_grid_boundary` flag + warning).
+- Cross-platform / cold-user fixes (2026-12-22, verification in
+  `experiments/verification-2026-12-22/`): file extensions are
+  case-insensitive everywhere (.CSV/.JSONL route correctly);
+  UTF-16/32 logs decode from BOM and non-UTF-8 logs fall back
+  to Windows-1252 with a warning instead of a raw
+  UnicodeDecodeError; CLI report/stdout are UTF-8 with
+  deterministic LF endings; missing --out directory no longer
+  misreported as missing input; `python -m commit_or_ask`
+  entry point added; SequentialGate.fit/evaluate_sequential
+  reject non-Episode input with a make_episode example instead
+  of AttributeError; README quickstart states the CSV header
+  up front and the sequential section has a runnable example.
 - Real-data fixes (2026-12-22, from BANKING77 / AG News / FEVER
   runs in `experiments/real-data-2026-12-22/`, folded into
   0.5.0 before its PyPI release):
@@ -53,6 +80,33 @@
     warning), and answer-reliability sensitivity rows in
     `evaluate`/`build_report`/markdown (default 1.0/0.9/0.8).
 
+- Verification fixes (2026-12-22, areas: EscalationGate
+  dominated tier, 100k-case scale; evidence in
+  `experiments/verification-2026-12-22/`):
+  - `EscalationGate` gains `ask_capacity`/`escalate_capacity`
+    (max share of calibration cases per tier). Uncapped, the
+    cheaper tier still dominates and fit warns as before; a
+    binding capacity on the cheaper tier makes all three
+    actions reachable, `dominated_tier` is then None, and
+    `capacity_binding`/`capacity_exceeded` report whether the
+    cap bound / was exceeded on held-out data. Threshold
+    search is now exact (O(n log n) separable sweep) instead
+    of a 41-point quantile grid, which could miss a capacity
+    by a grid step; empty bands canonicalise to +-inf so a
+    dominated tier never fires out of calibration range.
+  - Scale (100k cases, defaults, loaded shared machine):
+    evaluate 48.7s -> 2.4-3.5s, compare_signals 366s ->
+    ~12.5s, triage(limit=50) 4.9s -> ~1.0s, CLI evaluate
+    ~12s end to end (see scale.md for the table). Bootstrap
+    delta_L/advantage intervals at >=2,000 units resample
+    aggregated type counts (same bootstrap distribution,
+    different random stream -- seeded endpoints move within
+    Monte Carlo error); compare_signals AUROC intervals at
+    >=2,000 test cases use the DeLong variance, labelled
+    `auroc_ci_method`. triage(limit/share) and review_queue
+    audit build rows only for kept cases; check_scores is
+    single-pass (and no longer quadratic in non-finite rows);
+    logged-scores CSV reading avoids a dict per row.
 - External-review fixes (2026-12-21): `evaluate`/`build_report`
   default to the cost ratios the gate was fitted for; CLI
   `--version`; packaging metadata (SPDX licence, project URLs,

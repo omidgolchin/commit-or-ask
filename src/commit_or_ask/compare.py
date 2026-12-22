@@ -19,9 +19,15 @@ recommendation as a shortlist to confirm on fresh data, not as a
 measured advantage.
 """
 
+import bisect
+import math
 import random
 
 from .gate import (
+    _AGGREGATED_BOOTSTRAP_MIN_UNITS,
+    _aggregated_bootstrap_cis,
+    _as_list,
+    _signals_and_probs,
     _auroc_rows,
     _best_threshold_rows,
     _check_aligned,
@@ -31,34 +37,44 @@ from .gate import (
     _validate_reliability,
     _validate_score_type,
     _correctness,
-    signals,
 )
 
 
-def _rows(cases, gold, signal, score_type, custom):
-    rows = []
+def _all_rows(cases, gold, score_type, custom_signals):
+    """{signal name: [(confidence, correct)]} in one pass.
+
+    signals() computes margin/top1/entropy together; calling it
+    once per signal per case tripled the row-building cost at
+    scale for identical numbers. Custom signals are called once
+    per case each, as before. Unknown-gold cases are excluded
+    from every signal, so rows stay aligned across signals.
+    """
+    _validate_score_type(score_type)
+    names = ["margin", "top1", "entropy"] + list(custom_signals)
+    rows = {name: [] for name in names}
     for scores, g in zip(cases, gold):
-        sig = signals(scores, score_type)
-        if custom is not None:
+        values = _as_list(scores)
+        sig = _signals_and_probs(values, score_type,
+                                 need_probs=False)[0]
+        custom_confs = {}
+        for name, custom in custom_signals.items():
             conf = float(custom(scores))
             if conf != conf or conf in (float("inf"),
                                          float("-inf")):
                 raise ValueError(
                     "custom signal %r returned a non-finite "
-                    "confidence" % (signal,))
-        elif signal == "margin":
-            conf = sig["margin"]
-        elif signal == "top1":
-            conf = sig["top1"]
-        elif signal == "entropy":
-            conf = 1.0 - sig["entropy"]
-        else:
-            raise ValueError("unknown signal %r" % (signal,))
-        gold_index = _normalise_gold(g, len(list(scores)))
+                    "confidence" % (name,))
+            custom_confs[name] = conf
+        gold_index = _normalise_gold(g, len(values))
         correct = _correctness(sig["choice"], gold_index)
-        if correct is not None:
-            rows.append((conf, correct))
-    if not rows:
+        if correct is None:
+            continue
+        rows["margin"].append((sig["margin"], correct))
+        rows["top1"].append((sig["top1"], correct))
+        rows["entropy"].append((1.0 - sig["entropy"], correct))
+        for name, conf in custom_confs.items():
+            rows[name].append((conf, correct))
+    if not rows["margin"]:
         raise ValueError("no cases with known gold")
     return rows
 
@@ -166,6 +182,59 @@ def _bootstrap_auroc_ci(rows, n_boot, seed):
     return (values[int(0.025 * m)], values[min(m - 1, int(0.975 * m))])
 
 
+def _delong_auroc_ci(rows, auroc):
+    """DeLong AUROC interval: placement-value variance, O(n log n).
+
+    AUROC here is P(conf_wrong < conf_correct) + 0.5 P(tie).
+    Placement values: for each wrong case, the share of correct
+    cases it ranks below (ties half); symmetrically for correct
+    cases. Variance = var(wrong placements)/n_wrong +
+    var(correct placements)/n_correct (DeLong et al. 1988, the
+    standard AUROC variance). Used at large n, where the
+    bootstrap sweep is O(n_boot * n) per signal -- minutes at
+    100k cases -- and the normal interval this gives agrees
+    with the bootstrap interval to within Monte Carlo error
+    (checked in experiments/verification-2026-12-22/). Below
+    the large-n threshold the bootstrap interval is kept.
+    Returns None with fewer than 2 cases in either class.
+    """
+    wrong_confs = sorted(conf for conf, correct in rows
+                         if not correct)
+    right_confs = sorted(conf for conf, correct in rows if correct)
+    n_wrong, n_right = len(wrong_confs), len(right_confs)
+    if n_wrong < 2 or n_right < 2 or auroc is None:
+        return None
+
+    def placements(confs, other, wrong_side):
+        values = []
+        n_other = len(other)
+        for conf in confs:
+            below = bisect.bisect_left(other, conf)
+            equal = bisect.bisect_right(other, conf) - below
+            if wrong_side:
+                # share of correct cases above this wrong case
+                values.append(
+                    (n_other - below - 0.5 * equal) / n_other)
+            else:
+                # share of wrong cases below this correct case
+                values.append((below + 0.5 * equal) / n_other)
+        return values
+
+    def sample_variance(values):
+        mean = sum(values) / len(values)
+        return (sum((v - mean) ** 2 for v in values)
+                / (len(values) - 1))
+
+    variance = (
+        sample_variance(placements(wrong_confs, right_confs, True))
+        / n_wrong
+        + sample_variance(
+            placements(right_confs, wrong_confs, False))
+        / n_right)
+    half = 1.96 * math.sqrt(variance)
+    return (max(0.0, auroc - half), min(1.0, auroc + half))
+
+
 def _percentile_ci(values, n_boot):
     if not values:
         return None
@@ -185,6 +254,11 @@ def _mean_cis_multi(value_lists, n_boot, seed):
     if n_boot == 0 or not value_lists:
         return [None] * len(value_lists)
     n = len(value_lists[0])
+    if n >= _AGGREGATED_BOOTSTRAP_MIN_UNITS:
+        cis = _aggregated_bootstrap_cis(value_lists, [1] * n,
+                                        n_boot, seed)
+        if cis is not None:
+            return cis
     means = [[] for _ in value_lists]
     rng = random.Random(seed)
     block = max(1, 200000 // n)
@@ -204,21 +278,36 @@ def _mean_cis_multi(value_lists, n_boot, seed):
 
 
 def _signal_bootstraps(data, n_boot, seed):
-    """(auroc_ci, delta_L_ci) per signal, shared resamples.
+    """(auroc_ci, delta_L_ci, auroc_ci_method) per signal.
 
-    data: [(test_rows, case_losses), ...], all over the same
-    test cases in the same order. AUROC and delta_L intervals
-    for every signal come from one shared index sequence (the
-    same cases resampled for each signal -- paired, and drawn
-    once instead of per signal). Resamples are counted once
-    per boot and swept per signal over its tie groups.
+    data: [(test_rows, case_losses, auroc), ...], all over the same
+    test cases in the same order. At ordinary sizes AUROC and
+    delta_L intervals for every signal come from one shared
+    index sequence (the same cases resampled for each signal --
+    paired, and drawn once instead of per signal); resamples
+    are counted once per boot and swept per signal over its
+    tie groups. At >= _AGGREGATED_BOOTSTRAP_MIN_UNITS test
+    cases that sweep is O(n_boot * n) per signal (minutes at
+    100k), so delta_L intervals come from aggregated type
+    counts (same bootstrap distribution) and AUROC intervals
+    from the DeLong variance; the method is reported per
+    signal so the switch is never silent.
     """
     n_boot = _validate_n_boot(n_boot)
     if n_boot == 0 or not data:
-        return [(None, None)] * len(data)
+        return [(None, None, None)] * len(data)
     n = len(data[0][0])
+    if n >= _AGGREGATED_BOOTSTRAP_MIN_UNITS:
+        delta_cis = _aggregated_bootstrap_cis(
+            [losses for _rows, losses, _a in data], [1] * n,
+            n_boot, seed)
+        if delta_cis is not None:
+            return [(_delong_auroc_ci(rows, auroc),
+                     delta_ci, "delong")
+                    for (rows, _losses, auroc), delta_ci
+                    in zip(data, delta_cis)]
     prepared = []
-    for rows, losses in data:
+    for rows, losses, _auroc_value in data:
         ordered = sorted(range(n), key=lambda i: rows[i][0])
         # Flat sorted arrays + tie-group end positions, swept
         # in one pass per resample (no per-group generator sums:
@@ -287,7 +376,8 @@ def _signal_bootstraps(data, n_boot, seed):
             m = len(values)
             auroc_ci = (values[int(0.025 * m)],
                         values[min(m - 1, int(0.975 * m))])
-        out.append((auroc_ci, _percentile_ci(means, n_boot)))
+        out.append((auroc_ci, _percentile_ci(means, n_boot),
+                    "bootstrap"))
     return out
 
 
@@ -301,14 +391,19 @@ def compare_signals(calibration_cases, calibration_gold,
     safer to commit, same convention as the built-in signals.
 
     Returns per-signal threshold (fitted on calibration), test AUROC
-    and delta_L with bootstrap intervals, plus a recommendation:
+    and delta_L with intervals, plus a recommendation:
     "recommended" is a signal name only when its paired delta_L
     advantage over every other signal excludes zero (per-signal
     intervals under "advantage_vs"); otherwise it is None and
     "tied" lists the signals that cannot be separated from the
     best. n_boot=0 disables intervals (and therefore any
-    recommendation). See the module docstring for the
-    selection-bias caveat on picking the best on test data.
+    recommendation). Intervals are bootstrap percentile at
+    ordinary sizes; at 2,000+ test cases delta_L/advantage
+    intervals use aggregated bootstrap resampling (same
+    distribution, faster) and AUROC intervals use the DeLong
+    variance -- per-signal "auroc_ci_method" says which. See
+    the module docstring for the selection-bias caveat on
+    picking the best on test data.
     """
     calibration_cases = list(calibration_cases)
     calibration_gold = list(calibration_gold)
@@ -334,35 +429,40 @@ def compare_signals(calibration_cases, calibration_gold,
             raise ValueError("custom signal %r is not callable"
                              % (name,))
     names = ["margin", "top1", "entropy"] + list(custom_signals)
+    cal_rows_by_signal = _all_rows(calibration_cases,
+                                   calibration_gold, score_type,
+                                   custom_signals)
+    test_rows_by_signal = _all_rows(test_cases, test_gold,
+                                    score_type, custom_signals)
     per_signal = {}
     losses = {}
     bootstrap_data = []
     for name in names:
-        custom = custom_signals.get(name)
-        cal_rows = _rows(calibration_cases, calibration_gold,
-                         name, score_type, custom)
-        test_rows = _rows(test_cases, test_gold,
-                          name, score_type, custom)
+        cal_rows = cal_rows_by_signal[name]
+        test_rows = test_rows_by_signal[name]
         threshold = _best_threshold(cal_rows, cost_ratio,
                                     answer_reliability)
         case_losses = _case_losses(test_rows, threshold, cost_ratio,
                                    answer_reliability)
         losses[name] = case_losses
-        bootstrap_data.append((test_rows, case_losses))
+        auroc = _auroc(test_rows)
+        bootstrap_data.append((test_rows, case_losses, auroc))
         per_signal[name] = {
             "threshold": threshold,
-            "auroc": _auroc(test_rows),
+            "auroc": auroc,
             "delta_L": sum(case_losses) / len(case_losses),
             "ask_rate": sum(1 for c, _ in test_rows if c < threshold)
                         / len(test_rows),
             "n_test": len(test_rows),
         }
     # One shared (paired) resample sequence for every signal's
-    # AUROC and delta_L intervals, drawn once.
-    for name, (auroc_ci, delta_ci) in zip(
+    # AUROC and delta_L intervals, drawn once (aggregated /
+    # DeLong at large n; see _signal_bootstraps).
+    for name, (auroc_ci, delta_ci, method) in zip(
             names, _signal_bootstraps(bootstrap_data, n_boot,
                                       seed)):
         per_signal[name]["auroc_ci"] = auroc_ci
+        per_signal[name]["auroc_ci_method"] = method
         per_signal[name]["delta_L_ci"] = delta_ci
 
     ranked = sorted(names, key=lambda s: per_signal[s]["delta_L"])

@@ -53,6 +53,18 @@ losses, so the match can be checked rather than assumed):
                   calibration errors gets weight 0.5 / n_bucket
                   (half an error) instead of 0, so its threshold
                   stays finite and it asks essentially never.
+                  Damage is associational, not causal: hard
+                  episodes fail at consecutive steps even when no
+                  step poisons the next, and that inflates it.
+    estimated_error
+                  the ablation control for estimated: weight =
+                  error_rate alone, same construction. Compare
+                  estimated vs estimated_error on your calibration
+                  episodes to see whether the damage term earns
+                  anything in your setting before trusting it
+                  (verification 2026-12-22: it did under strong
+                  synthetic contamination, it did not on
+                  HotpotQA -- see docs/sequential.md).
     oracle        asks on wrong steps first (highest downstream
                   weight first) up to a global cap of
                   round(ask_budget * total known-gold steps) asks
@@ -140,6 +152,36 @@ def make_episode(step_scores, golds=None, labels=None, episode_id=None):
     return Episode(steps, episode_id)
 
 
+def _validate_episodes(episodes, what="episodes"):
+    """Episodes must be Episode objects (see make_episode).
+
+    A list of (scores, gold) tuples is the natural first guess;
+    without this check it died as AttributeError: 'list' object
+    has no attribute 'steps', which teaches nothing.
+    """
+    if episodes is None or isinstance(episodes, (str, bytes)):
+        raise TypeError(
+            "%s must be a list of Episode objects; build each "
+            "one with make_episode(step_scores, golds), e.g. "
+            "make_episode([[2.0, 0.1], [0.2, 0.9]], golds=[0, 1])"
+            % what)
+    episodes = list(episodes)
+    for i, ep in enumerate(episodes):
+        steps = getattr(ep, "steps", None)
+        if steps is None or not all(
+                hasattr(step, "scores") for step in steps):
+            raise TypeError(
+                "%s[%d] is a %s, not an Episode; build episodes "
+                "with make_episode(step_scores, golds), e.g. "
+                "make_episode([[2.0, 0.1], [0.2, 0.9]], "
+                "golds=[0, 1])" % (what, i, type(ep).__name__))
+        if not steps:
+            raise ValueError(
+                "%s[%d] has no steps; an episode needs at "
+                "least one step" % (what, i))
+    return episodes
+
+
 def _weight(remaining, propagation):
     return 1.0 + propagation * remaining
 
@@ -163,7 +205,9 @@ class SequentialGate:
     estimated_error_rates, estimated_damage,
     estimated_damage_known (False where damage could not be
     estimated and was set to 0), estimated_step_counts and
-    estimated_thresholds. Weights come only from the calibration
+    estimated_thresholds; the err-only ablation's
+    estimated_error_weights / estimated_error_thresholds are
+    exposed the same way. Weights come only from the calibration
     episodes passed to fit().
     """
 
@@ -177,6 +221,8 @@ class SequentialGate:
         self.independent_threshold = None
         self.allocated_thresholds = {}   # steps_remaining -> threshold
         self.estimated_thresholds = {}   # steps_remaining -> threshold
+        self.estimated_error_thresholds = {}
+        self.estimated_error_weights = {}
         self.estimated_weights = {}      # steps_remaining -> weight
         self.estimated_error_rates = {}  # steps_remaining -> error rate
         self.estimated_damage = {}       # steps_remaining -> damage
@@ -221,6 +267,8 @@ class SequentialGate:
         self.independent_threshold = None
         self.allocated_thresholds = {}
         self.estimated_thresholds = {}
+        self.estimated_error_thresholds = {}
+        self.estimated_error_weights = {}
         self.estimated_weights = {}
         self.estimated_error_rates = {}
         self.estimated_damage = {}
@@ -369,6 +417,10 @@ class SequentialGate:
     def fit(self, episodes, ask_budget=0.15, top_k=None):
         """Fit all policies to ask_budget on calibration episodes.
 
+        episodes: list of Episode, built with
+        make_episode(step_scores, golds) -- one score list and
+        one gold index per step.
+
         Refit clears previous thresholds/weights first; a failed
         fit leaves the gate unfitted. Score sanity warnings
         (including the top-k truncation warning when top_k is set)
@@ -379,7 +431,8 @@ class SequentialGate:
         if top_k is not None:
             self.top_k = top_k
         ask_budget = _validate_unit_interval(ask_budget, "ask_budget")
-        episodes = list(episodes)
+        episodes = _validate_episodes(episodes,
+                                      "calibration episodes")
         if not episodes:
             raise ValueError("need at least one calibration episode")
         rows = self._step_rows(episodes)
@@ -410,6 +463,16 @@ class SequentialGate:
             weight_of=lambda rem: self.estimated_weights[rem])
         self.estimated_thresholds = est
 
+        self.estimated_error_weights = {
+            rem: (err if err > 0 else
+                  0.5 / self.estimated_step_counts[rem])
+            for rem, err in self.estimated_error_rates.items()}
+        err_thr, err_rate = self._fit_at_budget(
+            rows, ask_budget,
+            weight_of=lambda rem:
+                self.estimated_error_weights[rem])
+        self.estimated_error_thresholds = err_thr
+
         self.fit_info = {
             "n_episodes": len(episodes),
             "n_steps_known": len(rows),
@@ -417,6 +480,7 @@ class SequentialGate:
             "calibration_ask_rate_independent": ind_rate,
             "calibration_ask_rate_allocated": alloc_rate,
             "calibration_ask_rate_estimated": est_rate,
+            "calibration_ask_rate_estimated_error": err_rate,
             "signal": self.signal,
             "score_type": self.score_type,
             "cost_ratio": self.cost_ratio,
@@ -434,9 +498,12 @@ class SequentialGate:
             if self.independent_threshold is None:
                 raise RuntimeError("gate is not fitted; call fit() first")
             return self.independent_threshold
-        if policy in ("allocated", "estimated"):
-            thresholds = self.allocated_thresholds \
-                if policy == "allocated" else self.estimated_thresholds
+        if policy in ("allocated", "estimated", "estimated_error"):
+            thresholds = {
+                "allocated": self.allocated_thresholds,
+                "estimated": self.estimated_thresholds,
+                "estimated_error": self.estimated_error_thresholds,
+            }[policy]
             if not thresholds:
                 raise RuntimeError("gate is not fitted; call fit() first")
             if remaining in thresholds:
@@ -486,7 +553,7 @@ def _episode_losses(gate, episodes, ask_budget):
     """
     ask = _ask_loss(gate.cost_ratio, gate.answer_reliability)
     policies = ("never_ask", "independent", "allocated",
-                "estimated", "oracle")
+                "estimated", "estimated_error", "oracle")
     # First pass: per-episode step info, so the oracle cap can be
     # allocated across episodes rather than rounded per episode
     # (per-episode rounding at budget 0.15 on 2-step episodes
@@ -559,6 +626,10 @@ def evaluate_sequential(gate, episodes, n_boot=1000, seed=0):
       allocated_vs_independent  loss(allocated) - loss(independent)
       estimated_vs_independent  loss(estimated) - loss(independent)
       estimated_vs_allocated    loss(estimated) - loss(allocated)
+      estimated_vs_estimated_error
+                                loss(estimated) -
+                                loss(estimated_error): what the
+                                (1 + damage) factor alone buys
     at the ask budget the gate was fitted with; achieved ask rates
     are reported per policy (and as achieved_ask_rates) so the
     approximate match can be checked -- ties and shift mean they
@@ -570,7 +641,7 @@ def evaluate_sequential(gate, episodes, n_boot=1000, seed=0):
     if gate.ask_budget is None:
         raise RuntimeError("gate is not fitted; call fit() first")
     n_boot = _validate_n_boot(n_boot)
-    episodes = list(episodes)
+    episodes = _validate_episodes(episodes, "test episodes")
     if not episodes:
         raise ValueError("need at least one test episode")
     per_policy = _episode_losses(gate, episodes, gate.ask_budget)
@@ -594,7 +665,8 @@ def evaluate_sequential(gate, episodes, n_boot=1000, seed=0):
                 for x, y in zip(per_policy[a], per_policy[b])]
 
     delta_vs_never = {}
-    for policy in ("independent", "allocated", "estimated", "oracle"):
+    for policy in ("independent", "allocated", "estimated",
+                   "estimated_error", "oracle"):
         d = diffs(policy, "never_ask")
         delta_vs_never[policy] = {
             "delta": sum(d) / n_ep,
@@ -629,6 +701,10 @@ def evaluate_sequential(gate, episodes, n_boot=1000, seed=0):
             "estimated", "independent", seed + 2),
         "estimated_vs_allocated": paired(
             "estimated", "allocated", seed + 3),
+        "estimated_error_vs_independent": paired(
+            "estimated_error", "independent", seed + 4),
+        "estimated_vs_estimated_error": paired(
+            "estimated", "estimated_error", seed + 5),
     }
 
 
@@ -742,7 +818,7 @@ def simulate_policy(gate, latent, policy, contamination=0.6, seed=0):
     per-episode losses and ask counts.
     """
     if policy not in ("never_ask", "independent", "allocated",
-                      "estimated", "oracle"):
+                      "estimated", "estimated_error", "oracle"):
         raise ValueError("unknown policy %r" % (policy,))
     if gate.ask_budget is None and policy != "never_ask":
         raise RuntimeError("gate is not fitted; call fit() first")
@@ -801,7 +877,7 @@ def compare_policies_simulated(gate, latent, contamination=0.6,
     if not latent:
         raise ValueError("latent must contain at least one episode")
     policies = ("never_ask", "independent", "allocated",
-                "estimated", "oracle")
+                "estimated", "estimated_error", "oracle")
     per_policy = {
         p: simulate_policy(gate, latent, p, contamination, seed)
         for p in policies}
@@ -835,8 +911,12 @@ def compare_policies_simulated(gate, latent, contamination=0.6,
         "delta_vs_never_ask": {
             p: diff(p, "never_ask")
             for p in ("independent", "allocated", "estimated",
-                      "oracle")},
+                      "estimated_error", "oracle")},
         "allocated_vs_independent": diff("allocated", "independent"),
         "estimated_vs_independent": diff("estimated", "independent"),
         "estimated_vs_allocated": diff("estimated", "allocated"),
+        "estimated_error_vs_independent": diff(
+            "estimated_error", "independent"),
+        "estimated_vs_estimated_error": diff(
+            "estimated", "estimated_error"),
     }

@@ -412,6 +412,31 @@ def test_fit_and_apply_temperature():
         fit_temperature(cases, [None] * len(cases))
     with pytest.raises(ValueError, match="list of score lists"):
         apply_temperature([1.0, 2.0], 2.0)
+    assert fit["at_grid_boundary"] is False
+
+
+def test_fit_temperature_extends_past_grid_boundary():
+    # Cosine-scale scores: the NLL optimum sits far below the
+    # default grid's 0.05 floor. It must be found, not silently
+    # returned as the boundary value.
+    rng = random.Random(0)
+    cases, gold = [], []
+    for _ in range(800):
+        g = rng.randrange(4)
+        scores = [rng.gauss(0, 0.02) for _ in range(4)]
+        scores[g] += 0.03
+        cases.append(scores)
+        gold.append(g)
+    fit = fit_temperature(cases, gold)
+    assert fit["temperature"] < 0.05
+    assert fit["at_grid_boundary"] is False
+    # A user-supplied grid is respected, but a boundary optimum
+    # on it is flagged and warned about, not passed off as optimal.
+    with pytest.warns(UserWarning, match="grid boundary"):
+        bounded = fit_temperature(cases, gold,
+                                  temperatures=[0.5, 1.0, 2.0])
+    assert bounded["temperature"] == 0.5
+    assert bounded["at_grid_boundary"] is True
 
 
 # -- B. write_logged_scores ------------------------------------------------------

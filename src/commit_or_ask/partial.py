@@ -36,6 +36,7 @@ workload dial, not a risk statement.
 
 import csv
 import functools
+import heapq
 import json
 import math
 import operator
@@ -59,11 +60,10 @@ from .gate import (
     _validate_signal,
     _validate_score_type,
     _validate_unit_interval,
+    _confidence_and_choice,
+    _signals_and_probs,
     check_scores,
-    clarification_question,
     read_logged_scores,
-    signals,
-    to_probabilities,
 )
 from .report import build_report
 
@@ -126,11 +126,16 @@ def _row(index, scores, labels, group, case_id, signal, score_type,
         raise ValueError("labels for case %d must align with scores "
                          "(%d labels, %d scores)"
                          % (index, len(labels), len(values)))
-    sig = signals(values, score_type)
-    probs = to_probabilities(values, score_type)
+    sig, probs = _signals_and_probs(values, score_type)
     order = sorted(range(len(probs)), key=lambda i: probs[i],
                    reverse=True)
     top, runner = order[0], order[1]
+    # Question names the top two by raw score (clarification_
+    # question's convention; can differ from prob order only
+    # when probability clipping ties negatives at zero).
+    raw_order = sorted(range(len(values)),
+                       key=lambda i: values[i], reverse=True)
+    q_top, q_runner = raw_order[0], raw_order[1]
     if signal == "margin":
         conf = sig["margin"]
     elif signal == "top1":
@@ -155,8 +160,11 @@ def _row(index, scores, labels, group, case_id, signal, score_type,
         "entropy": sig["entropy"],
         "top1_prob": probs[top],
         "runner_up_prob": probs[runner],
-        "question": clarification_question(
-            values, labels, score_type)["question"],
+        "question": "%s or %s?" % (
+            labels[q_top] if labels is not None
+            else "candidate %d" % q_top,
+            labels[q_runner] if labels is not None
+            else "candidate %d" % q_runner),
         "signal": signal,
         "score_type": score_type,
         "caveat": ("signal rank only -- not an error probability; "
@@ -180,6 +188,30 @@ def _rows(cases, labels, groups, case_ids, signal, score_type,
     return [_row(i, scores, labels[i], groups[i], case_ids[i],
                  signal, score_type, context=contexts[i])
             for i, scores in enumerate(cases)]
+
+
+def _confidences(cases, labels, signal, score_type):
+    """Signal confidence per case, validating scores/labels.
+
+    The cheap pass behind limit/share triage and audit
+    selection: ranking 100k cases to keep 50 used to build
+    100k full row dicts (question strings, label copies) and
+    throw 99,950 away. Validation is identical to _row's --
+    bad scores or misaligned labels anywhere still error.
+    """
+    confidences = []
+    for index, scores in enumerate(cases):
+        values = _as_list(scores)
+        case_labels = labels[index]
+        if case_labels is not None \
+                and len(case_labels) != len(values):
+            raise ValueError(
+                "labels for case %d must align with scores "
+                "(%d labels, %d scores)"
+                % (index, len(case_labels), len(values)))
+        confidences.append(_confidence_and_choice(
+            values, signal, score_type)[0])
+    return confidences
 
 
 def _ranked(rows):
@@ -221,11 +253,30 @@ def triage(cases, labels=None, groups=None, case_ids=None,
         share = _validate_unit_interval(share, "share")
         if limit is not None:
             raise ValueError("pass limit or share, not both")
-    ranked = _ranked(_rows(cases, labels, groups, case_ids,
-                           signal, score_type, contexts=contexts))
+    if limit is None and share is None:
+        return _ranked(_rows(cases, labels, groups, case_ids,
+                             signal, score_type,
+                             contexts=contexts))
+    _validate_signal(signal)
+    _validate_score_type(score_type)
+    cases, labels, groups, case_ids, contexts = _aligned(
+        cases, labels, groups, case_ids, contexts)
     if share is not None:
-        limit = math.ceil(share * len(ranked))
-    return ranked[:limit] if limit is not None else ranked
+        limit = math.ceil(share * len(cases))
+    confidences = _confidences(cases, labels, signal, score_type)
+    # Most uncertain first, stable on ties (original order) --
+    # same ordering _ranked gives the full row list.
+    chosen = heapq.nsmallest(
+        min(limit, len(cases)), range(len(cases)),
+        key=lambda i: (confidences[i], i))
+    rows = []
+    for rank, i in enumerate(chosen, start=1):
+        row = _row(i, cases[i], labels[i], groups[i],
+                   case_ids[i], signal, score_type,
+                   context=contexts[i])
+        row["rank"] = rank
+        rows.append(row)
+    return rows
 
 
 # -- (b) flag-only -------------------------------------------------------------
@@ -338,13 +389,29 @@ def review_queue(cases, labels=None, groups=None, case_ids=None,
     for row in rows:
         row["slice"] = "uncertain"
     if audit:
-        rest = triage(cases, labels=labels, groups=groups,
-                      case_ids=case_ids, signal=signal,
-                      score_type=score_type, contexts=contexts)
+        # Audit pool in ranked order (the sample depends on pool
+        # order, so keep it), but build rows only for the picks:
+        # this used to triage() the whole batch a second time.
+        _validate_signal(signal)
+        _validate_score_type(score_type)
+        aligned = _aligned(cases, labels, groups, case_ids,
+                           contexts)
+        cases_a, labels_a, groups_a, case_ids_a, contexts_a = aligned
+        confidences = _confidences(cases_a, labels_a, signal,
+                                   score_type)
+        ranked_indices = sorted(
+            range(len(cases_a)),
+            key=lambda i: (confidences[i], i))
+        rank_of = {i: rank + 1
+                   for rank, i in enumerate(ranked_indices)}
         chosen = {r["index"] for r in rows}
-        pool = [r for r in rest if r["index"] not in chosen]
+        pool = [i for i in ranked_indices if i not in chosen]
         rng = random.Random(seed)
-        for row in rng.sample(pool, min(audit, len(pool))):
+        for i in rng.sample(pool, min(audit, len(pool))):
+            row = _row(i, cases_a[i], labels_a[i], groups_a[i],
+                       case_ids_a[i], signal, score_type,
+                       context=contexts_a[i])
+            row["rank"] = rank_of[i]
             row["slice"] = "audit"
             rows.append(row)
     if out is not None:
@@ -394,7 +461,8 @@ def export_review_queue(rows, path, format=None):
                     else json.dumps(context, default=str))
                 writer.writerow(flat)
     elif format == "jsonl":
-        with open(path, "w", encoding="utf-8") as fh:
+        with open(path, "w", encoding="utf-8",
+                  newline="\n") as fh:
             for row in rows:
                 fh.write(json.dumps(
                     {k: row.get(k) for k in
@@ -434,7 +502,8 @@ def export_review_queue(rows, path, format=None):
                     esc(row.get("question")),
                     (" %s |" % esc(context)
                      if has_context else "")))
-        with open(path, "w", encoding="utf-8") as fh:
+        with open(path, "w", encoding="utf-8",
+                  newline="\n") as fh:
             fh.write("\n".join(lines) + "\n")
     return path
 
@@ -529,7 +598,7 @@ def _coerce_source(source, gold, labels, groups, case_ids=None):
     """
     if isinstance(source, (str, os.PathLike)):
         path = str(source)
-        if path.endswith((".jsonl", ".ndjson")):
+        if path.lower().endswith((".jsonl", ".ndjson")):
             result = from_jsonl(path)
             desc = "JSONL log"
         else:
@@ -675,7 +744,7 @@ def quick_report(source, gold=None, labels=None, groups=None,
             known, budget, top_k, case_ids=case_ids,
             contexts=contexts)
     if out is not None:
-        with open(out, "w", encoding="utf-8") as fh:
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
     return text
 
@@ -999,7 +1068,8 @@ def wrap_predict(predict, sink=None, labels=None,
     sink_path = None
     if isinstance(sink, (str, os.PathLike)):
         sink_path = str(sink)
-        if not sink_path.endswith((".jsonl", ".ndjson", ".csv")):
+        if not sink_path.lower().endswith(
+                (".jsonl", ".ndjson", ".csv")):
             raise ValueError("sink path must end .jsonl or .csv, "
                              "got %r" % sink_path)
     records = sink if isinstance(sink, list) else []
@@ -1084,7 +1154,7 @@ def wrap_predict(predict, sink=None, labels=None,
 
 
 def _append_sink(path, row):
-    if path.endswith(".csv"):
+    if path.lower().endswith(".csv"):
         new = not os.path.exists(path) \
             or os.path.getsize(path) == 0
         with open(path, "a", newline="", encoding="utf-8") as fh:
@@ -1100,7 +1170,8 @@ def _append_sink(path, row):
                 writer.writerow([row["case_id"], label, score,
                                  "", ""])
     else:
-        with open(path, "a", encoding="utf-8") as fh:
+        with open(path, "a", encoding="utf-8",
+                  newline="\n") as fh:
             fh.write(json.dumps({
                 "case_id": row["case_id"],
                 "scores": row["scores"],

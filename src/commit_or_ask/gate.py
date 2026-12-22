@@ -10,10 +10,12 @@ the features, or the rest of the stack that produced them.
 
 import bisect
 import csv
+import io
 import json
 import math
 import operator
 import random
+import sys
 import warnings
 from dataclasses import dataclass
 
@@ -160,6 +162,16 @@ def _normalise_gold(gold, n_candidates=None):
     a non-integral float, a bool, an out-of-range index -- is an
     error, because guessing would corrupt every downstream number.
     """
+    if type(gold) is int:
+        # Fast path: already a plain index (bool excluded --
+        # type(True) is bool, not int).
+        if gold < 0 or (n_candidates is not None
+                        and gold >= n_candidates):
+            raise ValueError(
+                "gold index %d out of range for %s candidates"
+                % (gold, n_candidates if n_candidates is not None
+                   else "the"))
+        return gold
     if _is_missing(gold):
         return None
     if isinstance(gold, str):
@@ -345,6 +357,12 @@ def _as_list(scores):
     append = values.append
     isfinite = math.isfinite
     for score in scores:
+        if type(score) is float:
+            # Fast path: logged scores are already floats.
+            if not isfinite(score):
+                raise ValueError("scores must be finite numbers")
+            append(score)
+            continue
         if isinstance(score, bool) or type(score).__name__ == "bool_":
             raise ValueError("scores must be numbers, got %r"
                              % (score,))
@@ -406,6 +424,18 @@ def signals(scores, score_type="logits"):
     """
     _validate_score_type(score_type)
     values = _as_list(scores)
+    return _signals_and_probs(values, score_type, need_probs=False)[0]
+
+
+def _signals_and_probs(values, score_type, need_probs=True):
+    """(signals dict, probabilities) for validated finite values.
+
+    One pass over the candidates: callers that need both the
+    signals and the probabilities (triage rows, clarification
+    questions) used to recompute softmax three times per case.
+    values must already be a list of >= 2 finite floats (the
+    _as_list output); score_type must already be validated.
+    """
     # Top two in one pass; ties keep the earliest index as choice
     # (matching a stable descending sort).
     choice = 0
@@ -431,12 +461,12 @@ def signals(scores, score_type="logits"):
         # unless clipping ties negatives at zero.
         order = sorted(range(len(probs)), key=lambda i: probs[i],
                        reverse=True)
-        return {
+        return ({
             "choice": order[0],
             "margin": probs[order[0]] - probs[order[1]],
             "top1": probs[order[0]],
             "entropy": entropy,
-        }
+        }, probs if need_probs else None)
     # Softmax entropy without a log per candidate:
     # H = log(total) - sum(p_i * (v_i - top)), p from weights.
     weights = [math.exp(v - top_value) for v in values]
@@ -445,22 +475,22 @@ def signals(scores, score_type="logits"):
                        for w, v in zip(weights, values)) / total
     entropy = (math.log(total) - weighted_gap) \
         / math.log(len(values))
+    probs = [w / total for w in weights] if need_probs else None
     if score_type == "scores":
-        return {
+        return ({
             "choice": choice,
             "margin": top_value - second_value,
             "top1": top_value,
             "entropy": entropy,
-        }
+        }, probs)
     top1 = 1.0 / total
     top2 = math.exp(second_value - top_value) / total
-    return {
+    return ({
         "choice": choice,
         "margin": top1 - top2,
         "top1": top1,
         "entropy": entropy,
-    }
-
+    }, probs)
 
 def _confidence_from_signals(sig, signal):
     if signal == "margin":
@@ -468,6 +498,63 @@ def _confidence_from_signals(sig, signal):
     if signal == "top1":
         return sig["top1"]
     return 1.0 - sig["entropy"]  # signal validated by callers
+
+
+def _confidence_and_choice(values, signal, score_type):
+    """(confidence, choice) computing only the signal asked for.
+
+    values must be validated finite floats, signal/score_type
+    already validated. signals() computes margin+top1+entropy
+    (a softmax pass with a weighted-gap sum) even when the gate
+    watches one signal; at 100k cases with wide candidate lists
+    that dominated fit/evaluate row building. Numerics match
+    signals() exactly for the returned confidence.
+    """
+    choice = 0
+    top_value = values[0]
+    second_value = float("-inf")
+    for i in range(1, len(values)):
+        value = values[i]
+        if value > top_value:
+            second_value = top_value
+            top_value = value
+            choice = i
+        elif value > second_value:
+            second_value = value
+    if score_type == "scores" and signal != "entropy":
+        # Raw scale: no softmax at all.
+        if signal == "margin":
+            return top_value - second_value, choice
+        return top_value, choice
+    if score_type == "probabilities":
+        clipped = [v if v > 0.0 else 0.0 for v in values]
+        total = sum(clipped)
+        if total <= 0:
+            raise ValueError("probabilities must have a positive sum")
+        order = sorted(range(len(clipped)),
+                       key=lambda i: clipped[i], reverse=True)
+        choice = order[0]
+        if signal == "entropy":
+            probs = [v / total for v in clipped]
+            entropy = -sum(p * math.log(p) for p in probs if p > 0)
+            entropy /= math.log(len(values))
+            return 1.0 - entropy, choice
+        top1 = clipped[order[0]] / total
+        if signal == "top1":
+            return top1, choice
+        return top1 - clipped[order[1]] / total, choice
+    weights = [math.exp(v - top_value) for v in values]
+    total = sum(weights)
+    if signal == "entropy":
+        weighted_gap = sum(w * (v - top_value)
+                           for w, v in zip(weights, values)) / total
+        entropy = (math.log(total) - weighted_gap) \
+            / math.log(len(values))
+        return 1.0 - entropy, choice
+    top1 = 1.0 / total
+    if signal == "top1":
+        return top1, choice
+    return top1 - math.exp(second_value - top_value) / total, choice
 
 
 def confidence(scores, signal="margin", score_type="logits"):
@@ -672,8 +759,13 @@ class Gate:
             "top_k": self.top_k,
         }
         error_rate = sum(1 for _, c in rows if not c) / len(rows)
+        # One sorted-groups sweep shared by every door: each
+        # ratio/budget/ceiling used to re-sort all rows.
+        groups = _sorted_groups(rows)
         for ratio in sorted(ratios):
-            threshold = self._best_threshold(rows, ratio)
+            threshold = _best_threshold_rows(
+                rows, ratio, self.answer_reliability,
+                groups=groups)
             self.thresholds[ratio] = threshold
             info = _summarise(rows, threshold, ratio, error_rate,
                               self.answer_reliability)
@@ -705,17 +797,20 @@ class Gate:
         self.threshold = self.thresholds[self.cost_ratio]
         if ask_budget is not None:
             self._fit_named(rows, "ask_budget=%g" % ask_budget,
-                            _budget_threshold(rows, ask_budget),
+                            _budget_threshold(rows, ask_budget,
+                                              groups=groups),
                             "ask_budget", ask_budget)
         if selective_risk_ceiling is not None:
             name = "selective_risk<=%g" % selective_risk_ceiling
             self._fit_named(rows, name, _ceiling_threshold(
-                rows, selective_risk_ceiling, "selective_risk"),
+                rows, selective_risk_ceiling, "selective_risk",
+                groups=groups),
                 "selective_risk_ceiling", selective_risk_ceiling)
         if wrong_commit_ceiling is not None:
             name = "wrong_commit<=%g" % wrong_commit_ceiling
             self._fit_named(rows, name, _ceiling_threshold(
-                rows, wrong_commit_ceiling, "wrong_commit_rate"),
+                rows, wrong_commit_ceiling, "wrong_commit_rate",
+                groups=groups),
                 "wrong_commit_ceiling", wrong_commit_ceiling)
         return self
 
@@ -750,10 +845,12 @@ class Gate:
 
     def _row(self, scores, gold_index):
         values = _as_list(scores)
-        sig = signals(values, self.score_type)
-        conf = _confidence_from_signals(sig, self.signal)
+        conf, choice = _confidence_and_choice(
+            values, self.signal, self.score_type)
         gold = _normalise_gold(gold_index, len(values))
-        return conf, _correctness(sig["choice"], gold)
+        if gold is None:
+            return conf, None
+        return conf, gold != KNOWN_WRONG and choice == gold
 
     def _best_threshold(self, rows, cost_ratio):
         return _best_threshold_rows(rows, cost_ratio,
@@ -801,11 +898,11 @@ class Gate:
             raise ValueError("labels must align with scores "
                              "(%d labels, %d scores)"
                              % (len(labels), len(values)))
-        sig = signals(values, self.score_type)
-        conf = _confidence_from_signals(sig, self.signal)
+        conf, choice = _confidence_and_choice(
+            values, self.signal, self.score_type)
         action = "commit" if conf >= threshold else "ask"
-        label = labels[sig["choice"]] if labels is not None else None
-        return Decision(action, sig["choice"], conf, threshold, label)
+        label = labels[choice] if labels is not None else None
+        return Decision(action, choice, conf, threshold, label)
 
     def decide_many(self, cases, labels=None, cost_ratio=None,
                     threshold_name=None):
@@ -907,7 +1004,7 @@ def _sorted_groups(rows):
     O(n^2) and dominated fit() at a few thousand cases.
     """
     groups = []
-    for conf, correct in sorted(rows, key=lambda row: row[0]):
+    for conf, correct in sorted(rows):
         if groups and groups[-1][0] == conf:
             groups[-1][1] += 1
             groups[-1][2] += 0 if correct else 1
@@ -916,7 +1013,8 @@ def _sorted_groups(rows):
     return [(conf, count, wrong) for conf, count, wrong in groups]
 
 
-def _best_threshold_rows(rows, cost_ratio, answer_reliability=1.0):
+def _best_threshold_rows(rows, cost_ratio, answer_reliability=1.0,
+                         groups=None):
     """Loss-minimising threshold, O(n log n) prefix sweep.
 
     Candidates are every observed confidence (ask is conf <
@@ -926,7 +1024,8 @@ def _best_threshold_rows(rows, cost_ratio, answer_reliability=1.0):
     """
     ask = _ask_loss(cost_ratio, answer_reliability)
     n = len(rows)
-    groups = _sorted_groups(rows)
+    if groups is None:
+        groups = _sorted_groups(rows)
     wrong_committed = sum(wrong for _, _, wrong in groups)
     asked = 0
     # Candidate below the minimum: nobody asks.
@@ -946,7 +1045,7 @@ def _best_threshold_rows(rows, cost_ratio, answer_reliability=1.0):
     return best_threshold
 
 
-def _budget_threshold(rows, ask_budget):
+def _budget_threshold(rows, ask_budget, groups=None):
     """Highest threshold whose calibration ask rate fits the budget.
 
     Higher threshold = more asks = fewer wrong commits, so within
@@ -959,7 +1058,8 @@ def _budget_threshold(rows, ask_budget):
     """
     ask_budget = _validate_unit_interval(ask_budget, "ask_budget")
     n = len(rows)
-    groups = _sorted_groups(rows)
+    if groups is None:
+        groups = _sorted_groups(rows)
     best = groups[0][0] - 1e-9
     asked = 0
     for conf, count, _wrong in groups:
@@ -971,7 +1071,7 @@ def _budget_threshold(rows, ask_budget):
     return best
 
 
-def _ceiling_threshold(rows, ceiling, metric):
+def _ceiling_threshold(rows, ceiling, metric, groups=None):
     """Lowest threshold meeting the ceiling on calibration.
 
     Lowest = fewest asks. metric is "selective_risk" (errors among
@@ -981,7 +1081,8 @@ def _ceiling_threshold(rows, ceiling, metric):
     """
     ceiling = _validate_unit_interval(ceiling, "ceiling")
     n = len(rows)
-    groups = _sorted_groups(rows)
+    if groups is None:
+        groups = _sorted_groups(rows)
     committed = n
     wrong = sum(w for _, _, w in groups)
 
@@ -1020,7 +1121,7 @@ def _auroc_rows(rows):
     n_right = len(rows) - n_wrong
     if not n_wrong or not n_right:
         return None
-    ordered = sorted(rows, key=lambda row: row[0])
+    ordered = sorted(rows)
     rank_sum_wrong = 0.0
     i = 0
     while i < len(ordered):
@@ -1319,20 +1420,142 @@ def _case_deltas(rows, threshold, cost_ratio, answer_reliability):
     return out
 
 
+def _binomial(rng, n, p):
+    """Binomial(n, p) draw by inversion from the mode (chop-down).
+
+    Intervals of length pmf(k) partition [0, 1] in decreasing-pmf
+    order starting at the mode; a uniform draw lands in one.
+    Expected steps O(sqrt(n p q)) instead of O(n) Bernoulli
+    trials, exact distribution (no normal approximation), and
+    available on every supported Python -- random.binomialvariate
+    is 3.12+. Used only by the aggregated bootstrap below.
+    """
+    if n <= 0 or p <= 0.0:
+        return 0
+    if p >= 1.0:
+        return n
+    if p > 0.5:
+        return n - _binomial(rng, n, 1.0 - p)
+    q = 1.0 - p
+    mode = int((n + 1) * p)
+    if mode > n:
+        mode = n
+    log_pmf_mode = (math.lgamma(n + 1) - math.lgamma(mode + 1)
+                    - math.lgamma(n - mode + 1)
+                    + mode * math.log(p)
+                    + (n - mode) * math.log(q))
+    pmf_mode = math.exp(log_pmf_mode)
+    u = rng.random()
+    if u <= pmf_mode:
+        return mode
+    cumulative = pmf_mode
+    down = up = mode
+    pmf_down = pmf_up = pmf_mode
+    ratio_down = q / p
+    ratio_up = p / q
+    while down > 0 or up < n:
+        next_down = (pmf_down * (down / (n - down + 1))
+                     * ratio_down) if down > 0 else -1.0
+        next_up = (pmf_up * ((n - up) / (up + 1))
+                   * ratio_up) if up < n else -1.0
+        if next_down >= next_up:
+            down -= 1
+            pmf_down = next_down
+            cumulative += pmf_down
+            if u <= cumulative:
+                return down
+        else:
+            up += 1
+            pmf_up = next_up
+            cumulative += pmf_up
+            if u <= cumulative:
+                return up
+    return up  # cumulative rounding at the far tail
+
+
+# Above this many resampling units, bootstrap means are drawn
+# from aggregated type counts instead of per-unit indices (see
+# _aggregated_bootstrap_cis). Below it the original index-draw
+# sequence is kept, so seeded intervals at ordinary sizes are
+# unchanged.
+_AGGREGATED_BOOTSTRAP_MIN_UNITS = 2000
+
+
+def _aggregated_bootstrap_cis(value_lists, unit_counts, n_boot,
+                              seed):
+    """Bootstrap percentile CIs from aggregated unit types.
+
+    value_lists: per-job per-unit sums; unit_counts: per-unit
+    case counts (all 1 for case resampling). Units sharing the
+    same (values..., count) tuple are one type; a bootstrap
+    resample's type counts are multinomial, drawn as sequential
+    binomials. This is the *same* bootstrap distribution as
+    resampling units one by one -- per-case delta_L takes only
+    a handful of distinct values, so at 100k cases a resample
+    is ~8 binomial draws instead of 100k index draws -- but the
+    random stream differs, so seeded endpoints at large n move
+    within Monte Carlo error. Returns None when there are too
+    many distinct types for aggregation to pay (caller falls
+    back to index resampling).
+    """
+    n_units = len(unit_counts)
+    types = {}
+    for unit in zip(*(list(values) for values in value_lists),
+                    unit_counts):
+        types[unit] = types.get(unit, 0) + 1
+    if len(types) > 128:
+        return None
+    type_list = list(types.items())  # ((values..., count), freq)
+    n_jobs = len(value_lists)
+    rng = random.Random(seed)
+    means = [[] for _ in range(n_jobs)]
+    for _ in range(n_boot):
+        remaining = n_units
+        remaining_freq = n_units
+        totals = [0.0] * n_jobs
+        total_count = 0
+        for index, (unit, freq) in enumerate(type_list):
+            if index == len(type_list) - 1:
+                count = remaining
+            else:
+                count = _binomial(rng, remaining,
+                                  freq / remaining_freq)
+            remaining -= count
+            remaining_freq -= freq
+            if count:
+                for job in range(n_jobs):
+                    totals[job] += count * unit[job]
+                total_count += count * unit[-1]
+        for job in range(n_jobs):
+            means[job].append(totals[job] / total_count)
+    cis = []
+    for job_means in means:
+        job_means.sort()
+        cis.append((job_means[int(0.025 * n_boot)],
+                    job_means[min(n_boot - 1,
+                                  int(0.975 * n_boot))]))
+    return cis
+
+
 def _bootstrap_mean_ci_from_units(unit_sums, unit_counts, n_boot,
                                   seed):
     """Percentile CI for a mean, resampling whole units.
 
     unit_sums/unit_counts are per-unit aggregates (a unit is one
-    case, or one whole group). Aggregating once makes each
-    resample O(n_units) with no per-case rebuilding -- the old
-    code rebuilt the resampled row list and rescanned it several
-    times per resample, which dominated evaluate() at scale.
-    All resamples are drawn in one choices() call and chunked:
-    same random sequence as drawing per resample, far less
-    per-call overhead (random.choices is the hot spot at
-    n_boot=1000, n in the thousands).
+    case, or one whole group). At >= _AGGREGATED_BOOTSTRAP_MIN_
+    UNITS units with few distinct unit types, resamples come
+    from aggregated multinomial type counts (same bootstrap
+    distribution, different random stream; see
+    _aggregated_bootstrap_cis) -- index resampling at
+    n_boot=1000, n=100k is 100M draws and dominated evaluate().
+    Below that, all resamples are drawn in one choices() call
+    and chunked: same random sequence as drawing per resample.
     """
+    if len(unit_counts) >= _AGGREGATED_BOOTSTRAP_MIN_UNITS:
+        cis = _aggregated_bootstrap_cis([unit_sums], unit_counts,
+                                        n_boot, seed)
+        if cis is not None:
+            return cis[0]
     rng = random.Random(seed)
     n_units = len(unit_sums)
     if all(count == 1 for count in unit_counts):
@@ -1383,10 +1606,12 @@ def _bootstrap_deltas(rows, jobs, groups, n_boot, seed,
                       answer_reliability=1.0):
     """delta_L CIs for several (summary, threshold, ratio) jobs.
 
-    One shared resample-index sequence for every job (identical
-    to bootstrapping each job separately with the same seed),
-    drawn in blocks so memory stays bounded. Returns a list of
-    CIs aligned with jobs; [None] * len(jobs) when n_boot=0.
+    One shared resample sequence for every job, drawn in
+    blocks so memory stays bounded. At large unit counts the
+    resamples come from aggregated type counts (same bootstrap
+    distribution, different random stream -- see
+    _aggregated_bootstrap_cis). Returns a list of CIs aligned
+    with jobs; [None] * len(jobs) when n_boot=0.
     """
     n_boot = _validate_n_boot(n_boot)
     if n_boot == 0 or not jobs:
@@ -1400,6 +1625,11 @@ def _bootstrap_deltas(rows, jobs, groups, n_boot, seed,
         aggregates.append(sums)
         counts = job_counts
     n_units = len(counts)
+    if n_units >= _AGGREGATED_BOOTSTRAP_MIN_UNITS:
+        cis = _aggregated_bootstrap_cis(aggregates, counts,
+                                        n_boot, seed)
+        if cis is not None:
+            return cis
     case_units = all(count == 1 for count in counts)
     means = [[] for _ in jobs]
     rng = random.Random(seed)
@@ -1566,6 +1796,35 @@ def _z_for(p):
 # -- logged scores -------------------------------------------------------
 
 
+def _decode_log_bytes(data, what="log file"):
+    """Decode logged-scores bytes from whatever exported them.
+
+    UTF-8 (BOM tolerated) is the documented format. UTF-16/32
+    with a BOM (Excel "Unicode text") is decoded as labelled.
+    Anything else that is not valid UTF-8 is assumed to be
+    Windows-1252 -- what Excel's plain "CSV" save writes on
+    Windows -- and decoded with a warning naming the assumption,
+    instead of dying with a raw UnicodeDecodeError on the first
+    accented candidate label. The warning matters: cp1252 is a
+    guess, and re-saving as CSV UTF-8 removes it.
+    """
+    for bom, encoding in ((b"\xff\xfe\x00\x00", "utf-32"),
+                          (b"\x00\x00\xfe\xff", "utf-32"),
+                          (b"\xff\xfe", "utf-16"),
+                          (b"\xfe\xff", "utf-16")):
+        if data.startswith(bom):
+            return data.decode(encoding)
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        warnings.warn(
+            "%s is not valid UTF-8; assuming Windows-1252 "
+            "(Excel's plain CSV encoding) -- re-save as CSV "
+            "UTF-8 to remove the guess" % what,
+            UserWarning, stacklevel=3)
+        return data.decode("cp1252", errors="replace")
+
+
 def read_logged_scores(path):
     """Read logged candidate scores from a CSV file.
 
@@ -1579,7 +1838,10 @@ def read_logged_scores(path):
     logging: the correct candidate was not logged, so the top pick
     was wrong). group is optional, for clustered bootstrap.
 
-    UTF-8 BOMs are tolerated. Conflicting gold or group values within
+    UTF-8 BOMs are tolerated; UTF-16/32 (Excel "Unicode text")
+    is decoded from its BOM, and non-UTF-8 bytes fall back to
+    Windows-1252 (Excel's plain CSV encoding) with a warning.
+    Conflicting gold or group values within
     a case, duplicate candidates within a case, missing columns and
     unparseable scores are errors naming the offending row, rather
     than silent last-row-wins corruption.
@@ -1592,70 +1854,113 @@ def read_logged_scores(path):
     """
     by_case = {}
     order = []
-    with open(path, newline="", encoding="utf-8-sig") as handle:
-        reader = csv.DictReader(handle)
-        fields = reader.fieldnames or []
+    with open(path, "rb") as handle:
+        text = _decode_log_bytes(handle.read(),
+                                 "logged-scores CSV")
+    with io.StringIO(text, newline="") as handle:
+        # csv.reader + column indices, not DictReader: a dict
+        # per candidate row dominated CLI load time at 100k
+        # cases (~700k rows). Same validation and errors.
+        reader = csv.reader(handle)
+        fields = next(reader, None) or []
+        column = {}
+        for index, name in enumerate(fields):
+            column[name] = index  # duplicate names: last wins
         missing = [c for c in ("case_id", "candidate", "score")
-                   if c not in fields]
+                   if c not in column]
         if missing:
             raise ValueError(
                 "logged-scores CSV is missing required column(s) %s; "
                 "found %s" % (missing, fields))
+        i_case = column["case_id"]
+        i_candidate = column["candidate"]
+        i_score = column["score"]
+        i_gold = column.get("gold")
+        i_group = column.get("group")
+        width = len(fields)
+        isfinite = math.isfinite
+        # Candidate rows for one case are usually consecutive;
+        # caching the last entry avoids a dict lookup per row.
+        # Interleaved cases still work via by_case.
+        last_case_id = None
+        last_entry = None
         for line_no, row in enumerate(reader, start=2):
-            case_id = (row.get("case_id") or "").strip()
-            candidate = (row.get("candidate") or "").strip()
+            if not row:
+                continue  # blank line, as DictReader skipped
+            if len(row) < width:
+                row = row + [""] * (width - len(row))
+            case_id = row[i_case].strip()
+            # Candidate/gold/group names repeat across cases;
+            # interning keeps one copy instead of one string
+            # object per candidate row (~700k at 100k cases).
+            candidate = sys.intern(row[i_candidate].strip())
             if not case_id or not candidate:
                 raise ValueError(
                     "row %d: case_id and candidate must be non-empty"
                     % line_no)
+            raw_score = row[i_score]
             try:
-                score = float(row.get("score"))
+                score = float(raw_score)
             except (TypeError, ValueError):
                 raise ValueError(
                     "row %d: score %r is not a number"
-                    % (line_no, row.get("score")))
-            if not math.isfinite(score):
+                    % (line_no, raw_score))
+            if not isfinite(score):
                 raise ValueError(
                     "row %d: score must be finite, got %r"
-                    % (line_no, row.get("score")))
-            if case_id not in by_case:
-                by_case[case_id] = {"labels": [], "scores": [],
-                                    "gold": None, "group": None}
-                order.append(case_id)
-            entry = by_case[case_id]
-            if candidate in entry["labels"]:
+                    % (line_no, raw_score))
+            if case_id == last_case_id:
+                entry = last_entry
+            else:
+                entry = by_case.get(case_id)
+                if entry is None:
+                    # [labels, scores, gold, group]
+                    entry = by_case[case_id] = [[], [], None, None]
+                    order.append(case_id)
+                last_case_id, last_entry = case_id, entry
+            if candidate in entry[0]:
                 raise ValueError(
                     "row %d: duplicate candidate %r in case %r"
                     % (line_no, candidate, case_id))
-            entry["labels"].append(candidate)
-            entry["scores"].append(score)
-            for key in ("gold", "group"):
-                value = (row.get(key) or "").strip()
-                if not value:
-                    continue
-                if entry[key] is not None and entry[key] != value:
-                    raise ValueError(
-                        "row %d: conflicting %s for case %r: %r vs %r"
-                        % (line_no, key, case_id, entry[key], value))
-                entry[key] = value
+            entry[0].append(candidate)
+            entry[1].append(score)
+            if i_gold is not None:
+                value = sys.intern(row[i_gold].strip())
+                if value:
+                    if entry[2] is not None and entry[2] != value:
+                        raise ValueError(
+                            "row %d: conflicting gold for case %r: "
+                            "%r vs %r"
+                            % (line_no, case_id, entry[2], value))
+                    entry[2] = value
+            if i_group is not None:
+                value = sys.intern(row[i_group].strip())
+                if value:
+                    if entry[3] is not None and entry[3] != value:
+                        raise ValueError(
+                            "row %d: conflicting group for case %r: "
+                            "%r vs %r"
+                            % (line_no, case_id, entry[3], value))
+                    entry[3] = value
     if not order:
         raise ValueError("logged-scores CSV contains no cases")
 
     cases, gold, labels, groups = [], [], [], []
     for case_id in order:
-        entry = by_case[case_id]
-        if len(entry["scores"]) < 2:
+        entry_labels, entry_scores, entry_gold, entry_group = \
+            by_case[case_id]
+        if len(entry_scores) < 2:
             raise ValueError("case %r has fewer than two candidates"
                              % (case_id,))
-        cases.append(entry["scores"])
-        labels.append(entry["labels"])
-        groups.append(entry["group"])
-        if entry["gold"] is None:
+        cases.append(entry_scores)
+        labels.append(entry_labels)
+        groups.append(entry_group)
+        if entry_gold is None:
             gold.append(None)
-        elif entry["gold"] in (KNOWN_WRONG, "!wrong"):
+        elif entry_gold in (KNOWN_WRONG, "!wrong"):
             gold.append(KNOWN_WRONG)
-        elif entry["gold"] in entry["labels"]:
-            gold.append(entry["labels"].index(entry["gold"]))
+        elif entry_gold in entry_labels:
+            gold.append(entry_labels.index(entry_gold))
         else:
             # Correct candidate not among the logged ones: the top
             # pick is known wrong (partial gold), as in from_topk.
@@ -1765,9 +2070,10 @@ def write_logged_scores(cases, gold, labels, path, top_k=None,
             "" if groups[i] is None else str(groups[i]),
         ))
 
-    path_text = str(path)
+    path_text = str(path).lower()
     if path_text.endswith((".jsonl", ".ndjson")):
-        with open(path, "w", encoding="utf-8") as handle:
+        with open(path, "w", encoding="utf-8",
+                  newline="\n") as handle:
             for case_id, pairs, gold_name, group in prepared:
                 handle.write(json.dumps({
                     "case_id": case_id,
@@ -1803,17 +2109,29 @@ def fit_temperature(cases, gold, temperatures=None):
     candidate; it changes the margin scale (thresholds become
     legible, ties break differently) and can move delta_L either
     way -- it is a calibration/readability fix, not a promised
-    improvement. Re-check with evaluate() after scaling.
+    improvement. Verified 2026-12-22 on BANKING77 / FEVER /
+    AG News / HotpotQA held-out halves: NLL improved 0.17-0.90
+    and ECE collapsed on every source, budget-door delta_L was
+    neutral, and the price door worsened on AG News -- re-check
+    with evaluate() after scaling, especially the price door,
+    and do not scale by default.
 
     gold: candidate index per case; None/KNOWN_WRONG cases are
     excluded (NLL needs the correct candidate). temperatures:
-    candidate grid (default geometric, 0.05..64); the best grid
-    point is refined by golden-section search on log T between
-    its neighbours. Cost is O(grid * cases * candidates).
+    candidate grid (default geometric, 0.05..64, extended past
+    either end while the optimum sits on the boundary -- small
+    similarity scores can need T << 0.05, extreme saturation
+    T >> 64; a user-supplied grid is respected as given); the
+    best grid point is refined by golden-section search on log T
+    between its neighbours. Cost is O(grid * cases * candidates).
 
-    Returns {"temperature", "nll", "nll_at_1", "n", "n_excluded"}
-    -- nll_at_1 is the unscaled NLL, so whether scaling helped
-    calibration likelihood is stated, not assumed.
+    Returns {"temperature", "nll", "nll_at_1", "n", "n_excluded",
+    "at_grid_boundary"} -- nll_at_1 is the unscaled NLL, so
+    whether scaling helped calibration likelihood is stated, not
+    assumed; at_grid_boundary is True when the optimum is still
+    on the grid edge (user grid, or the extension limit), in
+    which case a warning is issued and T is a bound, not an
+    optimum.
     """
     cases = list(cases)
     gold = list(gold)
@@ -1856,6 +2174,20 @@ def fit_temperature(cases, gold, temperatures=None):
             raise ValueError("temperatures must be non-empty")
     scored = [(nll(t), t) for t in grid]
     best_nll, best_t = min(scored)
+    if temperatures is None:
+        # Extend past a boundary optimum instead of silently
+        # returning the grid edge as if it were the optimum.
+        for _ in range(40):
+            if best_t == grid[0] and grid[0] > 1e-4:
+                new_t = grid[0] / math.sqrt(2.0)
+                grid.insert(0, new_t)
+            elif best_t == grid[-1] and grid[-1] < 1e4:
+                new_t = grid[-1] * math.sqrt(2.0)
+                grid.append(new_t)
+            else:
+                break
+            scored.append((nll(new_t), new_t))
+            best_nll, best_t = min(scored)
     # Golden-section refinement on log T between grid neighbours.
     index = grid.index(best_t)
     lo = math.log(grid[index - 1]) if index > 0 else math.log(best_t)
@@ -1881,12 +2213,20 @@ def fit_temperature(cases, gold, temperatures=None):
         refined_nll = nll(refined_t)
         if refined_nll < best_nll:
             best_t, best_nll = refined_t, refined_nll
+    at_boundary = best_t in (grid[0], grid[-1])
+    if at_boundary:
+        warnings.warn(
+            "fit_temperature optimum is at the grid boundary "
+            "(T=%g); treat it as a bound, not an optimum, and "
+            "consider a wider temperatures grid" % best_t,
+            UserWarning, stacklevel=2)
     return {
         "temperature": best_t,
         "nll": best_nll,
         "nll_at_1": nll(1.0),
         "n": len(rows),
         "n_excluded": excluded,
+        "at_grid_boundary": at_boundary,
     }
 
 
@@ -1927,8 +2267,9 @@ def clarification_question(scores, labels=None, score_type="logits"):
          "margin": 0.11}
     Without labels, candidates are named by index ("candidate 0").
     """
+    _validate_score_type(score_type)
     values = _as_list(scores)
-    probs = to_probabilities(values, score_type)
+    sig, probs = _signals_and_probs(values, score_type)
     if labels is not None and len(labels) != len(probs):
         raise ValueError("labels must align with scores "
                          "(%d labels, %d scores)"
@@ -1945,7 +2286,7 @@ def clarification_question(scores, labels=None, score_type="logits"):
         "options": options,
         # Margin in the gate signal's units: raw difference for
         # score_type="scores", probability difference otherwise.
-        "margin": signals(values, score_type)["margin"],
+        "margin": sig["margin"],
     }
 
 
@@ -2007,19 +2348,29 @@ def check_scores(cases, gold=None, score_type="logits", signal="margin",
                              "(%d gold, %d cases)"
                              % (len(gold), len(cases)))
     # Coerce defensively: check_scores reports problems, so it must
-    # not crash on the very scores it exists to flag.
+    # not crash on the very scores it exists to flag. One pass
+    # collecting everything later checks need: at 100k cases the
+    # old version rescanned every score half a dozen times (and
+    # rebuilt set(bad_rows) per case -- quadratic in bad rows).
     numeric = []
     bad_rows = []
+    isfinite = math.isfinite
+    all_constant = True
     for i, case in enumerate(cases):
-        row = []
-        for v in case:
-            try:
-                row.append(float(v))
-            except (TypeError, ValueError):
-                row.append(float("nan"))
+        try:
+            row = list(map(float, case))
+        except (TypeError, ValueError):
+            row = []
+            for v in case:
+                try:
+                    row.append(float(v))
+                except (TypeError, ValueError):
+                    row.append(float("nan"))
         numeric.append(row)
-        if any(not math.isfinite(v) for v in row):
+        if not all(map(isfinite, row)):
             bad_rows.append(i)
+        elif not row or min(row) != max(row):
+            all_constant = False
     if bad_rows:
         notes.append({
             "level": "warning", "code": "non_finite_scores",
@@ -2028,27 +2379,26 @@ def check_scores(cases, gold=None, score_type="logits", signal="margin",
                        "Fix or drop those cases first."
                        % (len(bad_rows), len(cases), bad_rows[0]),
         })
+    bad_set = set(bad_rows)
     finite_cases = [row for i, row in enumerate(numeric)
-                    if i not in set(bad_rows)]
+                    if i not in bad_set]
     counts = set(len(c) for c in cases)
 
     if gold is not None:
         high = low = n = 0
-        for scores, g in zip(numeric, gold):
+        for i, (scores, g) in enumerate(zip(numeric, gold)):
+            if i in bad_set or not scores:
+                continue
             try:
                 gold_index = _normalise_gold(g, len(scores))
             except ValueError:
                 continue  # invalid gold errors at fit time, not here
             if gold_index is None or gold_index == KNOWN_WRONG:
                 continue
-            if any(not math.isfinite(v) for v in scores):
-                continue
             n += 1
-            if max(range(len(scores)),
-                   key=lambda i: scores[i]) == gold_index:
+            if scores.index(max(scores)) == gold_index:
                 high += 1
-            if min(range(len(scores)),
-                   key=lambda i: scores[i]) == gold_index:
+            if scores.index(min(scores)) == gold_index:
                 low += 1
         if n and low > high and low / n > 2.0 / max(counts):
             notes.append({
@@ -2062,9 +2412,18 @@ def check_scores(cases, gold=None, score_type="logits", signal="margin",
             })
 
     if score_type == "probabilities" and finite_cases:
-        negative = [i for i, row in enumerate(numeric)
-                    if any(v < 0 for v in row
-                           if math.isfinite(v))]
+        negative = []
+        over = []
+        offending = []
+        for i, row in enumerate(numeric):
+            if any(v < 0 for v in row if math.isfinite(v)):
+                negative.append(i)
+            if any(v > 1.0 for v in row if math.isfinite(v)):
+                over.append(i)
+            if i not in bad_set:
+                total = sum(row)
+                if abs(total - 1.0) > 0.05:
+                    offending.append((i, total))
         if negative:
             notes.append({
                 "level": "warning", "code": "negative_probabilities",
@@ -2074,8 +2433,6 @@ def check_scores(cases, gold=None, score_type="logits", signal="margin",
                            "the margins. Check the score type."
                            % (len(negative), negative[0]),
             })
-        over = [i for i, row in enumerate(numeric)
-                if any(v > 1.0 for v in row if math.isfinite(v))]
         if over:
             notes.append({
                 "level": "warning", "code": "probabilities_above_one",
@@ -2084,9 +2441,6 @@ def check_scores(cases, gold=None, score_type="logits", signal="margin",
                            "like probabilities. Check the score type."
                            % (len(over), over[0]),
             })
-        offending = [(i, sum(row)) for i, row in enumerate(numeric)
-                     if all(math.isfinite(v) for v in row)
-                     and abs(sum(row) - 1.0) > 0.05]
         if offending:
             i, total = offending[0]
             notes.append({
@@ -2101,8 +2455,39 @@ def check_scores(cases, gold=None, score_type="logits", signal="margin",
                            % (len(offending), i, total),
             })
     elif score_type == "logits" and finite_cases:
-        flat = [v for row in finite_cases for v in row]
-        if flat and all(0.0 <= v <= 1.0 for v in flat):
+        # One pass: unit-interval check, largest spread, and the
+        # margin-share saturation share. Margin-share: the range
+        # cutoff alone misses models whose margins pile up at 1
+        # without extreme ranges (FEVER NB: max range 35, 22% of
+        # margins > 0.99, thresholds at 0.9999999999). Either
+        # trigger, one note. Margin from top two raw scores:
+        # (1 - exp(second-top)) / sum(exp(v-top)), no full
+        # probability list per case.
+        seen_value = False
+        all_unit = True
+        max_spread = None
+        n_margins = 0
+        n_saturated = 0
+        exp = math.exp
+        for row in finite_cases:
+            if not row:
+                continue
+            seen_value = True
+            lo, hi = min(row), max(row)
+            if all_unit and (lo < 0.0 or hi > 1.0):
+                all_unit = False
+            spread = hi - lo
+            if max_spread is None or spread > max_spread:
+                max_spread = spread
+            if len(row) >= 2:
+                ordered = sorted(row)
+                top, second = ordered[-1], ordered[-2]
+                total = sum(exp(v - top) for v in row)
+                margin = (1.0 - exp(second - top)) / total
+                n_margins += 1
+                if margin > 0.99:
+                    n_saturated += 1
+        if seen_value and all_unit:
             notes.append({
                 "level": "warning", "code": "looks_like_probabilities",
                 "message": "all scores lie in [0, 1] but score_type is "
@@ -2113,26 +2498,15 @@ def check_scores(cases, gold=None, score_type="logits", signal="margin",
                            "squash); as logits, softmax will squash "
                            "every margin toward zero.",
             })
-        spreads = [max(row) - min(row) for row in finite_cases if row]
-        # Margin-share saturation: the range cutoff alone misses
-        # models whose margins pile up at 1 without extreme
-        # ranges (FEVER NB: max range 35, 22% of margins > 0.99,
-        # thresholds at 0.9999999999). Either trigger, one note.
-        margins = []
-        for row in finite_cases:
-            if len(row) >= 2:
-                probs = to_probabilities(row, "logits")
-                ordered = sorted(probs, reverse=True)
-                margins.append(ordered[0] - ordered[1])
-        saturated_share = (
-            sum(1 for m in margins if m > 0.99) / len(margins)
-            if margins else 0.0)
-        range_saturated = bool(spreads and max(spreads) > 50.0)
+        saturated_share = (n_saturated / n_margins
+                           if n_margins else 0.0)
+        range_saturated = bool(max_spread is not None
+                               and max_spread > 50.0)
         if range_saturated or saturated_share >= 0.10:
             facts = []
             if range_saturated:
                 facts.append("largest per-case score range is %.0f"
-                             % max(spreads))
+                             % max_spread)
             if saturated_share >= 0.10:
                 facts.append("%.0f%% of cases have margin > 0.99"
                              % (100.0 * saturated_share))
@@ -2148,8 +2522,10 @@ def check_scores(cases, gold=None, score_type="logits", signal="margin",
             })
     elif score_type == "scores" and signal == "entropy" \
             and finite_cases:
-        spreads = [max(row) - min(row) for row in finite_cases if row]
-        if spreads and max(spreads) > 50.0:
+        max_spread = max((max(row) - min(row)
+                          for row in finite_cases if row),
+                         default=None)
+        if max_spread is not None and max_spread > 50.0:
             notes.append({
                 "level": "warning", "code": "score_scale_saturated",
                 "message": "largest per-case score range is %.0f; "
@@ -2159,7 +2535,7 @@ def check_scores(cases, gold=None, score_type="logits", signal="margin",
                            "Prefer signal='margin' for raw "
                            "scores, or divide by a temperature "
                            "(fit_temperature/apply_temperature)."
-                           % max(spreads),
+                           % max_spread,
             })
 
     if top_k is not None:
@@ -2193,7 +2569,7 @@ def check_scores(cases, gold=None, score_type="logits", signal="margin",
                        "normalised entropy is not comparable across "
                        "different candidate-set sizes." % sorted(counts),
         })
-    if finite_cases and all(len(set(c)) == 1 for c in finite_cases):
+    if finite_cases and all_constant:
         notes.append({
             "level": "warning", "code": "constant_scores",
             "message": "every case has identical candidate scores; "
@@ -2414,43 +2790,68 @@ class EscalationGate:
     three actions are even reachable: what matters is each
     tier's *effective* price, price + (1 - reliability) *
     cost_ratio. Ask and escalate losses are constants -- they do
-    not depend on confidence -- so whichever effective price is
-    lower dominates the other tier at every confidence, and the
-    fitted gate collapses to two actions (commit + the cheaper
-    tier). That is a property of this loss model, not a fitting
-    bug: with the defaults (ask 1 reliable, escalate 5 reliable)
-    escalate is dominated and its rate is 0; making escalate
-    cheaper/more reliable enough flips the domination onto ask.
-    fit() warns about the dominated tier, `dominated_tier`
-    names it ("ask"/"escalate"), and evaluate() repeats it.
-    Using all three actions for real needs something this model
-    lacks -- an ask capacity/budget, confidence-dependent
-    reliability, or escalate resolving a different failure
-    class. Until then, read this as a two-action gate with the
-    cheaper tier named, and price accordingly: escalate_price
-    below ask_price only makes sense if escalate reliability
-    is enough higher that its effective price still loses to
-    ask on the cases you mean to escalate -- which, per above,
-    the constant-loss model cannot express.
+    not depend on confidence -- so, uncapped, whichever effective
+    price is lower dominates the other tier at every confidence
+    and the fitted gate collapses to two actions (commit + the
+    cheaper tier). That is a property of constant tier losses,
+    not a fitting bug: with the defaults (ask 1 reliable,
+    escalate 5 reliable) escalate is dominated and its rate is
+    0; making escalate cheaper/more reliable enough flips the
+    domination onto ask. fit() warns about the dominated tier,
+    `dominated_tier` names it ("ask"/"escalate"), and evaluate()
+    repeats it.
 
-    Changing any price, reliability, signal, score_type or top_k
-    after fit() invalidates the fitted thresholds; refit replaces
-    them and a failed refit leaves the gate unfitted.
+    What makes all three actions real is a capacity on the
+    cheaper tier -- the usual operational fact that the cheap
+    reviewers (or the cheap strong model) can only take so many
+    cases. ask_capacity / escalate_capacity cap the share of
+    calibration cases routed to that tier (e.g. ask_capacity=
+    0.10: reviewers can take 10 cases per 100). When the cheap
+    tier's capacity binds, the overflow non-commits go to the
+    expensive tier instead of committing, and the marginal ask
+    effectively costs the escalate price -- the tier loss stops
+    being constant exactly where the capacity binds. The
+    lowest-confidence cases escalate and the next band asks:
+    under constant tier losses which non-commits ask versus
+    escalate does not change expected loss (only the counts
+    do), so the ordering is loss-neutral and puts the hardest
+    cases with the expensive tier. A capacity on the expensive
+    tier alone rescues nothing (the cheap tier still takes
+    everything); a capacity that does not bind on calibration
+    leaves the expensive tier unused there, and fit() says so.
+    Capacities bind on calibration, like Gate's ask_budget:
+    on shifted data the achieved rates can exceed them, and
+    evaluate() reports the rates and any excess rather than
+    pretending the cap travels with the thresholds.
+
+    Confidence-dependent reliability (ask resolves easy cases
+    but not hard ones) would also break the domination, but it
+    is deliberately not modelled: logged scores contain no ask
+    outcomes, so band reliabilities would be numbers the user
+    invents. Capacity is a number operations already knows.
+
+    Changing any price, reliability, capacity, signal,
+    score_type or top_k after fit() invalidates the fitted
+    thresholds; refit replaces them and a failed refit leaves
+    the gate unfitted.
     """
 
     _INVALIDATING = ("signal", "cost_ratio", "ask_price",
                      "escalate_price", "score_type",
                      "answer_reliability", "escalate_reliability",
-                     "top_k")
+                     "top_k", "ask_capacity", "escalate_capacity")
 
     def __init__(self, signal="margin", cost_ratio=20.0, ask_price=1.0,
                  escalate_price=5.0, score_type="logits",
                  answer_reliability=1.0, escalate_reliability=1.0,
-                 top_k=None):
+                 top_k=None, ask_capacity=None,
+                 escalate_capacity=None):
         self.ask_threshold = None       # below: ask or escalate
         self.escalate_threshold = None  # below: escalate
         self.warnings = []
         self.fit_rates = {}  # calibration action rates, set by fit()
+        # tier -> capacity bound (within one case) on calibration
+        self.capacity_binding = {}
         self.signal = signal
         self.cost_ratio = cost_ratio
         self.ask_price = ask_price
@@ -2459,6 +2860,8 @@ class EscalationGate:
         self.answer_reliability = answer_reliability
         self.escalate_reliability = escalate_reliability
         self.top_k = top_k
+        self.ask_capacity = ask_capacity
+        self.escalate_capacity = escalate_capacity
 
     def __setattr__(self, name, value):
         if name in self._INVALIDATING:
@@ -2475,6 +2878,9 @@ class EscalationGate:
                 value = _validate_reliability(value, name)
             elif name == "top_k":
                 value = _validate_top_k(value)
+            elif name in ("ask_capacity", "escalate_capacity"):
+                value = (None if value is None else
+                         _validate_unit_interval(value, name))
             sentinel = object()
             old = self.__dict__.get(name, sentinel)
             super().__setattr__(name, value)
@@ -2483,15 +2889,18 @@ class EscalationGate:
                 self.ask_threshold = None
                 self.escalate_threshold = None
                 self.fit_rates = {}
+                self.capacity_binding = {}
         else:
             super().__setattr__(name, value)
 
     def _row(self, scores, gold_index):
         values = _as_list(scores)
-        sig = signals(values, self.score_type)
-        conf = _confidence_from_signals(sig, self.signal)
+        conf, choice = _confidence_and_choice(
+            values, self.signal, self.score_type)
         gold = _normalise_gold(gold_index, len(values))
-        return conf, _correctness(sig["choice"], gold)
+        if gold is None:
+            return conf, None
+        return conf, gold != KNOWN_WRONG and choice == gold
 
     @property
     def effective_ask_price(self):
@@ -2504,17 +2913,29 @@ class EscalationGate:
             + (1 - self.escalate_reliability) * self.cost_ratio
 
     @property
-    def dominated_tier(self):
-        """Tier that can never be chosen under current prices.
-
-        "escalate" when asking is effectively cheaper-or-equal,
-        "ask" when escalating is effectively cheaper. See the
-        class docstring: constant tier losses mean one tier is
-        always dominated.
-        """
+    def _cheaper_tier(self):
         if self.effective_escalate_price < self.effective_ask_price:
-            return "ask"
-        return "escalate"
+            return "escalate"
+        return "ask"  # ties go to ask
+
+    @property
+    def dominated_tier(self):
+        """Tier that can never be chosen at current prices/caps.
+
+        "escalate" when asking is effectively cheaper-or-equal
+        and uncapped, "ask" when escalating is effectively
+        cheaper and uncapped. None when the cheaper tier has a
+        capacity below 1: then the expensive tier is reachable
+        whenever that capacity binds (whether it binds on a
+        given calibration set is in fit_rates / the fit
+        warnings). See the class docstring.
+        """
+        cheaper = self._cheaper_tier
+        capacity = (self.ask_capacity if cheaper == "ask"
+                    else self.escalate_capacity)
+        if capacity is not None and capacity < 1.0:
+            return None
+        return "escalate" if cheaper == "ask" else "ask"
 
     def _loss(self, rows, ask_threshold, escalate_threshold):
         ask = self.effective_ask_price
@@ -2529,18 +2950,92 @@ class EscalationGate:
                 total += self.cost_ratio
         return total / len(rows)
 
+    def _search(self, groups, n, ask_capacity, escalate_capacity):
+        """Exact constrained threshold pair, O(n log n).
+
+        States are confidence prefixes: state j routes the
+        lowest-confidence a_j cases away from commit (threshold
+        = next distinct confidence, or inf), of which the
+        lowest e escalate and a_j - e ask. Loss separates:
+          ask*a_j + (esc-ask)*e + cost_ratio*wrong_above(a_j)
+        so for each a_j the best feasible e is an endpoint of
+        the capacity-feasible interval -- smallest when
+        escalate is the expensive tier, largest when it is the
+        cheap one. One sweep over a_j with bisect for e, instead
+        of O(n^2) over pairs (or a quantile grid, which could
+        miss a capacity by a whole grid step). Ties in loss keep
+        the smaller a_j: fewer non-commits for the same loss.
+        Returns (ask_threshold, escalate_threshold, counts).
+        """
+        total_wrong = sum(wrong for _, _, wrong in groups)
+        prefix_counts = [0]
+        wrong_below = [0]
+        for _, count, wrong in groups:
+            prefix_counts.append(prefix_counts[-1] + count)
+            wrong_below.append(wrong_below[-1] + wrong)
+        thresholds = [groups[0][0] - 1e-9] + [
+            groups[j][0] for j in range(1, len(groups))] + [
+            float("inf")]
+        ask = self.effective_ask_price
+        esc = self.effective_escalate_price
+        ask_cap = (None if ask_capacity is None
+                   else ask_capacity * n)
+        esc_cap = (None if escalate_capacity is None
+                   else escalate_capacity * n)
+        best = None
+        for j, a in enumerate(prefix_counts):
+            lo = 0.0 if ask_cap is None else max(0.0, a - ask_cap)
+            hi = float(a) if esc_cap is None else min(a, esc_cap)
+            if lo > hi + 1e-9:
+                continue
+            if esc >= ask:
+                e_index = bisect.bisect_left(
+                    prefix_counts, lo - 1e-9)
+            else:
+                e_index = bisect.bisect_right(
+                    prefix_counts, hi + 1e-9) - 1
+            if e_index < 0 or e_index > j:
+                continue
+            e = prefix_counts[e_index]
+            if e < lo - 1e-9 or e > hi + 1e-9:
+                continue  # tied group straddles the capacity
+            loss = (esc * e + ask * (a - e)
+                    + self.cost_ratio
+                    * (total_wrong - wrong_below[j])) / n
+            if best is None or loss < best[0] - 1e-12:
+                best = (loss, thresholds[j], thresholds[e_index],
+                        a, e)
+        # a = e = 0 is always feasible, so best is never None.
+        _, ask_threshold, escalate_threshold, a, e = best
+        # Canonicalise empty bands to +-inf: a dominated tier
+        # must not fire on out-of-calibration-range confidences
+        # just because its threshold sat at the calibration
+        # minimum (exact search) instead of -inf (the old grid).
+        if e == 0:
+            escalate_threshold = float("-inf")
+        if a == e:
+            ask_threshold = escalate_threshold
+        counts = {"commit": n - a, "ask": a - e, "escalate": e}
+        return ask_threshold, escalate_threshold, counts
+
     def fit(self, cases, gold, top_k=None):
         """Fit ask/escalate thresholds on calibration cases.
 
-        Warns when a tier is dominated (see class docstring):
-        the dominated tier's calibration rate will be 0 and the
-        gate is really two-action. fit_rates records the
-        calibration commit/ask/escalate rates.
+        Exact loss-minimising threshold pair (over observed
+        confidences, tied groups together) subject to the tier
+        capacities. Warns when a tier is dominated, or when a
+        capacity meant to rescue the expensive tier does not
+        bind on calibration so that tier is still unused there
+        (see class docstring). fit_rates records the calibration
+        commit/ask/escalate rates; capacity_binding says, per
+        capped tier, whether removing that cap would route more
+        than the capacity to it.
         """
         self.ask_threshold = None
         self.escalate_threshold = None
         self.warnings = []
         self.fit_rates = {}
+        self.capacity_binding = {}
         if top_k is not None:
             self.top_k = top_k
         cases, gold = list(cases), list(gold)
@@ -2552,57 +3047,36 @@ class EscalationGate:
         rows = _known_rows([self._row(s, g)
                             for s, g in zip(cases, gold)],
                            "calibration cases")
-        # Search threshold pairs on a quantile grid; exact search
-        # over every pair is O(n^2) in distinct confidences.
-        # Band counts/wrong-counts per grid threshold come from
-        # prefix sums over sorted confidences, so each pair is
-        # O(1) instead of a full rescan of the rows.
-        ordered = sorted(rows, key=lambda row: row[0])
-        confs = [conf for conf, _ in ordered]
-        wrong_prefix = [0]
-        for _, correct in ordered:
-            wrong_prefix.append(wrong_prefix[-1]
-                                + (0 if correct else 1))
-        total_wrong = wrong_prefix[-1]
-        grid = sorted(set(
-            confs[min(len(confs) - 1, int(q * len(confs)))]
-            for q in [i / 40 for i in range(41)]))
-        grid = [float("-inf")] + grid + [float("inf")]
-
-        def below(threshold):
-            """(n_below, wrong_below) for conf < threshold."""
-            count = bisect.bisect_left(confs, threshold)
-            return count, wrong_prefix[count]
-
-        bands = {threshold: below(threshold) for threshold in grid}
+        groups = _sorted_groups(rows)
+        n = len(rows)
         ask = self.effective_ask_price
         esc = self.effective_escalate_price
-        best = None
-        for escalate_threshold in grid:
-            n_esc, _ = bands[escalate_threshold]
-            for ask_threshold in grid:
-                if ask_threshold < escalate_threshold:
-                    continue
-                n_below_ask, wrong_below_ask = bands[ask_threshold]
-                loss = (esc * n_esc
-                        + ask * (n_below_ask - n_esc)
-                        + self.cost_ratio
-                        * (total_wrong - wrong_below_ask)) / len(rows)
-                if best is None or loss < best[0] - 1e-12:
-                    best = (loss, ask_threshold, escalate_threshold)
-        _, self.ask_threshold, self.escalate_threshold = best
-        counts = {"commit": 0, "ask": 0, "escalate": 0}
-        for conf, _ in rows:
-            if conf < self.escalate_threshold:
-                counts["escalate"] += 1
-            elif conf < self.ask_threshold:
-                counts["ask"] += 1
-            else:
-                counts["commit"] += 1
-        self.fit_rates = {name: counts[name] / len(rows)
-                          for name in counts}
+        (self.ask_threshold, self.escalate_threshold,
+         counts) = self._search(groups, n, self.ask_capacity,
+                                self.escalate_capacity)
+        self.fit_rates = {name: counts[name] / n for name in counts}
+        # A capacity binds if removing it (keeping the other)
+        # would route more than the capacity to that tier. The
+        # fitted rate alone cannot say this under ties: a tied
+        # group straddling the cap undershoots it while the cap
+        # still changes the optimum.
+        for tier, capacity in (("ask", self.ask_capacity),
+                               ("escalate",
+                                self.escalate_capacity)):
+            if capacity is None:
+                continue
+            _, _, uncapped = self._search(
+                groups, n,
+                None if tier == "ask" else self.ask_capacity,
+                None if tier == "escalate"
+                else self.escalate_capacity)
+            self.capacity_binding[tier] = (
+                uncapped[tier] / n > capacity + 1e-12)
         dominated = self.dominated_tier
-        if self.fit_rates[dominated] == 0.0:
+        cheaper = self._cheaper_tier
+        expensive = "escalate" if cheaper == "ask" else "ask"
+        note = None
+        if dominated is not None and self.fit_rates[dominated] == 0.0:
             note = {
                 "level": "warning",
                 "code": "escalation_tier_dominated",
@@ -2610,16 +3084,43 @@ class EscalationGate:
                     "EscalationGate: the %s tier is dominated "
                     "(effective ask price %.3g vs effective "
                     "escalate price %.3g; tier losses do not "
-                    "depend on confidence, so the cheaper tier "
-                    "always wins) and its calibration rate is "
-                    "0 -- this gate is really two-action "
-                    "(commit + %s). See the EscalationGate "
-                    "docstring for what using all three actions "
-                    "would require."
-                    % (dominated, ask, esc,
-                       "ask" if dominated == "escalate"
-                       else "escalate")),
+                    "depend on confidence and the cheaper tier "
+                    "is uncapped, so it always wins) and its "
+                    "calibration rate is 0 -- this gate is "
+                    "really two-action (commit + %s). Cap the "
+                    "%s tier (ask_capacity/escalate_capacity) "
+                    "if its throughput really is limited; see "
+                    "the EscalationGate docstring."
+                    % (dominated, ask, esc, cheaper, cheaper)),
             }
+        elif (dominated is None
+                and self.fit_rates[expensive] == 0.0):
+            if self.fit_rates[cheaper] == 0.0:
+                message = (
+                    "EscalationGate: neither tier is used on "
+                    "calibration (commit everywhere is cheapest "
+                    "at these prices/capacities); the %s tier "
+                    "is reachable only if prices or capacities "
+                    "change." % expensive)
+                code = "escalation_tiers_unused"
+            else:
+                message = (
+                    "EscalationGate: the %s capacity (%.3g) "
+                    "does not bind on calibration (%s rate "
+                    "%.3g), so the %s tier is unused there "
+                    "and this gate is two-action on this data; "
+                    "it fires only if the %s share rises past "
+                    "the capacity. Lower the capacity or "
+                    "accept two actions."
+                    % (cheaper,
+                       self.ask_capacity if cheaper == "ask"
+                       else self.escalate_capacity,
+                       cheaper, self.fit_rates[cheaper],
+                       expensive, cheaper))
+                code = "escalation_capacity_not_binding"
+            note = {"level": "warning", "code": code,
+                    "message": message}
+        if note is not None:
             self.warnings.append(note)
             warnings.warn(note["message"], UserWarning,
                           stacklevel=2)
@@ -2634,16 +3135,16 @@ class EscalationGate:
             raise ValueError("labels must align with scores "
                              "(%d labels, %d scores)"
                              % (len(labels), len(values)))
-        sig = signals(values, self.score_type)
-        conf = _confidence_from_signals(sig, self.signal)
+        conf, choice = _confidence_and_choice(
+            values, self.signal, self.score_type)
         if conf < self.escalate_threshold:
             action, threshold = "escalate", self.escalate_threshold
         elif conf < self.ask_threshold:
             action, threshold = "ask", self.ask_threshold
         else:
             action, threshold = "commit", self.ask_threshold
-        label = labels[sig["choice"]] if labels is not None else None
-        return Decision(action, sig["choice"], conf, threshold, label)
+        label = labels[choice] if labels is not None else None
+        return Decision(action, choice, conf, threshold, label)
 
     def evaluate(self, cases, gold):
         """Loss and action rates on held-out cases, per 100 too."""
@@ -2670,6 +3171,25 @@ class EscalationGate:
         loss = self._loss(rows, self.ask_threshold,
                           self.escalate_threshold)
         always_commit = self.cost_ratio * error_rate
+        dominated = self.dominated_tier
+        cheaper = self._cheaper_tier
+        expensive = "escalate" if cheaper == "ask" else "ask"
+        if dominated is not None and counts[dominated] == 0:
+            degeneracy = (
+                "the %s tier is dominated at these prices "
+                "(effective ask %.3g vs effective escalate "
+                "%.3g, cheaper tier uncapped) and its rate "
+                "is 0; this is a two-action gate"
+                % (dominated, self.effective_ask_price,
+                   self.effective_escalate_price))
+        elif dominated is None and counts[expensive] == 0:
+            degeneracy = (
+                "the %s tier is unused on these cases (rate "
+                "0); it is reachable only when the %s "
+                "capacity binds, which it did not here"
+                % (expensive, cheaper))
+        else:
+            degeneracy = None
         return {
             "n": n,
             "n_total": len(cases),
@@ -2686,16 +3206,19 @@ class EscalationGate:
             "wrong_commits_per_100": 100.0 * wrong / n,
             "ask_threshold": self.ask_threshold,
             "escalate_threshold": self.escalate_threshold,
-            "dominated_tier": self.dominated_tier,
+            "dominated_tier": dominated,
             "effective_ask_price": self.effective_ask_price,
             "effective_escalate_price":
                 self.effective_escalate_price,
-            "degeneracy": (
-                "the %s tier is dominated at these prices "
-                "(effective ask %.3g vs effective escalate "
-                "%.3g) and its rate is 0; this is a two-action "
-                "gate" % (self.dominated_tier,
-                          self.effective_ask_price,
-                          self.effective_escalate_price)
-                if counts[self.dominated_tier] == 0 else None),
+            "ask_capacity": self.ask_capacity,
+            "escalate_capacity": self.escalate_capacity,
+            # Capacities bind on calibration; shifted data can
+            # exceed them. Report the excess, do not hide it.
+            "capacity_exceeded": {
+                tier: (capacity is not None
+                       and counts[tier] / n > capacity + 1e-12)
+                for tier, capacity in
+                (("ask", self.ask_capacity),
+                 ("escalate", self.escalate_capacity))},
+            "degeneracy": degeneracy,
         }

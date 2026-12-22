@@ -68,7 +68,12 @@ raw top1-top2 margin, no probabilities warning, thresholds in
 raw units). If `check_scores` warns margins are saturated
 (>=10% above 0.99, or huge score ranges), fit a temperature on
 calibration data -- `fit_temperature` / `apply_temperature` --
-then refit the gate on scaled scores. To write logged scores
+then refit the gate on scaled scores. Verified 2026-12-22 on
+four real sources: held-out NLL/ECE and threshold legibility
+improve a lot; ΔL does not (budget door neutral, price door can
+worsen). It is a calibration/readability fix -- re-check ΔL
+after scaling, do not scale by default
+(`experiments/verification-2026-12-22/temperature.md`). To write logged scores
 for the CLI, `write_logged_scores(cases, gold, labels, path,
 top_k=...)` round-trips `read_logged_scores`, including
 known-wrong gold outside a logged top-k.
@@ -98,9 +103,13 @@ across steps. No policy wins everywhere: `policy="estimated"`
 per-step error rates differed strongly (HotpotQA experiments),
 while position-allocated wins where damage compounds by position
 (the library simulator, where estimated lost to allocated by
-+0.90 [0.61, 1.20]). Compare policies on your calibration
-episodes before choosing; full condition map, results and limits
-in `docs/sequential.md`, evidence in `experiments/`.
++0.90 [0.61, 1.20]). The damage factor alone, ablated against
+`policy="estimated_error"` (err-only weights), helped under
+strong synthetic contamination and added nothing on HotpotQA;
+`estimated_vs_estimated_error` runs that contrast on your data.
+Compare policies on your calibration episodes before choosing;
+full condition map, results and limits in `docs/sequential.md`,
+evidence in `experiments/`.
 
 ## Limits
 See "Honest limits" in the README before believing a number:
@@ -108,5 +117,8 @@ the gate is only as good as the signal's ranking of errors,
 thresholds do not transfer under shift, asking resolves a
 case only as often as `answer_reliability` says it does (read
 the sensitivity rows), a priced door can degenerate to
-always-ask, and `EscalationGate`'s cheaper tier dominates the
-other (two effective actions; `dominated_tier` names it).
+always-ask, and uncapped `EscalationGate`'s cheaper tier
+dominates the other (two effective actions; `dominated_tier`
+names it — cap the cheaper tier with `ask_capacity`/
+`escalate_capacity` if its throughput really is limited, which
+is what makes all three actions reachable).

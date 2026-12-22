@@ -22,10 +22,14 @@ rest on the recorded protocols/reports in `experiments/`.
 | tau-bench observational +0.205 [−0.051, +0.599], underpowered | `experiments/sequential-three/REPORT_2_taubench.md` | Accounting only; limits stated in README |
 | 98 tests pass | `tests/` | Re-run 2026-12-21 after external-review fixes: 98 passed |
 | CLI example report (AUROC 0.835, budget ΔL −1.094 priced at cost ratio 20) | `examples/logged_scores.csv` (synthetic) | Re-run after the checker-defect fix pass: AUROC and budget ΔL unchanged; chosen-ratio row and pricing now stated in the report |
+| Damage factor vs err-only: synthetic dose-response +0.006 at contamination 0 to -0.207 at 2.0; HotpotQA +0.012 [-0.019, +0.044] | `experiments/verification-2026-12-22/sequential-damage.md` + result JSONs | Protocol frozen pre-run in same directory; paired episodes, cluster bootstrap, matched ask rates |
+| Temperature: held-out NLL -0.17..-0.90, ECE collapse, no delta_L benefit (4 real sources) | `experiments/verification-2026-12-22/temperature.md` + `temperature_results.json` | Decision rule frozen pre-run; T fitted on calibration half only, paired bootstrap |
 
 Unverified / not claimed: any effect on a real deployed system;
-downstream-damage weighting on real data; live multi-step benefit.
-These are stated as limits in the README, not smoothed over.
+downstream-damage weighting benefit on real data (ablated
+2026-12-22: none demonstrated on HotpotQA); live multi-step
+benefit. These are stated as limits in the README, not smoothed
+over.
 
 Partial-use claims are behavioural, not empirical: triage/flags
 rank by signal and are labelled suspicion/workload only; no

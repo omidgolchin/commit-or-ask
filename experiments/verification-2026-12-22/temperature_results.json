@@ -1,0 +1,386 @@
+{
+ "protocol": "PROTOCOL.md frozen 2026-12-22",
+ "split": "seeded stratified 50/50 of logged pool, seed 20261222 (new split)",
+ "sources": {
+  "banking77_nb_top10": {
+   "score_kind": "NB log-joints, top-10 truncated (known-wrong excluded from NLL fit)",
+   "n_excluded_lt2_candidates": 0,
+   "n_cal": 2536,
+   "n_test": 2542,
+   "temperature_fit": {
+    "temperature": 2.005248181897023,
+    "nll": 0.5705042116670594,
+    "nll_at_1": 0.734286179974206,
+    "n": 2452,
+    "n_excluded": 84,
+    "at_grid_boundary": false
+   },
+   "arms": {
+    "unscaled": {
+     "accuracy": 0.7981904012588513,
+     "auroc_margin": 0.8745605868897094,
+     "nll_known_gold": 0.7435655348660388,
+     "ece_top1": 0.10316351576828348,
+     "share_margin_gt_0.99": 0.5527143981117231,
+     "threshold_budget10": 0.3324128953241263,
+     "threshold_cost20": 0.9974801077505167,
+     "delta_L_budget10": -1.304484657749803,
+     "ask_rate_budget10": 0.11172305271439811,
+     "wrong_commits_per_100_budget10": 13.099921321793865,
+     "delta_L_cost20": -3.3343823760818254,
+     "ask_rate_cost20": 0.5287175452399685,
+     "wrong_commits_per_100_cost20": 0.865460267505901
+    },
+    "scaled": {
+     "accuracy": 0.7981904012588513,
+     "auroc_margin": 0.8753964205184667,
+     "nll_known_gold": 0.5759715750734341,
+     "ece_top1": 0.018758722040670885,
+     "share_margin_gt_0.99": 0.26593233674272226,
+     "threshold_budget10": 0.1277640605709763,
+     "threshold_cost20": 0.9089972210664365,
+     "delta_L_budget10": -1.2997639653815893,
+     "ask_rate_budget10": 0.10857592446892211,
+     "wrong_commits_per_100_budget10": 13.139260424862313,
+     "delta_L_cost20": -3.323367427222659,
+     "ask_rate_cost20": 0.5318646734854445,
+     "wrong_commits_per_100_cost20": 0.9047993705743509
+    }
+   },
+   "contrasts": {
+    "delta_L_budget10_scaled_minus_unscaled": {
+     "delta": 0.004720692368214005,
+     "ci": [
+      -0.03933910306845004,
+      0.04722659323367417
+     ]
+    },
+    "delta_L_cost20_scaled_minus_unscaled": {
+     "delta": 0.011014948859166011,
+     "ci": [
+      -0.013768686073957514,
+      0.03619197482297404
+     ]
+    },
+    "nll_scaled_minus_unscaled": {
+     "delta": -0.1675939597926047,
+     "ci": [
+      -0.20697014769995342,
+      -0.1309231777087016
+     ]
+    },
+    "auroc_scaled_minus_unscaled": {
+     "delta": 0.0008358336287572765,
+     "ci": [
+      -0.0005753052593047646,
+      0.002111075787401614
+     ]
+    }
+   }
+  },
+  "fever_nb": {
+   "score_kind": "NB log-joints, 3 classes",
+   "n_excluded_lt2_candidates": 0,
+   "n_cal": 1499,
+   "n_test": 1501,
+   "temperature_fit": {
+    "temperature": 4.797510043369865,
+    "nll": 0.9228610269117632,
+    "nll_at_1": 1.638291339901081,
+    "n": 1499,
+    "n_excluded": 0,
+    "at_grid_boundary": false
+   },
+   "arms": {
+    "unscaled": {
+     "accuracy": 0.5736175882744837,
+     "auroc_margin": 0.6427337398373983,
+     "nll_known_gold": 1.654705319610659,
+     "ece_top1": 0.25853791552791405,
+     "share_margin_gt_0.99": 0.20852764823451034,
+     "threshold_budget10": 0.16618769745756035,
+     "threshold_cost20": 0.9999712509345593,
+     "delta_L_budget10": -0.9960026648900735,
+     "ask_rate_budget10": 0.0966022651565623,
+     "wrong_commits_per_100_budget10": 37.17521652231846,
+     "delta_L_cost20": -7.42238507661559,
+     "ask_rate_cost20": 0.9586942038640907,
+     "wrong_commits_per_100_cost20": 0.7328447701532311
+    },
+    "scaled": {
+     "accuracy": 0.5736175882744837,
+     "auroc_margin": 0.6438425522648084,
+     "nll_known_gold": 0.9286264206346188,
+     "ece_top1": 0.040828270646426926,
+     "share_margin_gt_0.99": 0.0006662225183211193,
+     "threshold_budget10": 0.030209232847714318,
+     "threshold_cost20": 0.7838466638992264,
+     "delta_L_budget10": -1.007328447701533,
+     "ask_rate_budget10": 0.09860093271152565,
+     "wrong_commits_per_100_budget10": 37.10859427048634,
+     "delta_L_cost20": -7.42238507661559,
+     "ask_rate_cost20": 0.9586942038640907,
+     "wrong_commits_per_100_cost20": 0.7328447701532311
+    }
+   },
+   "contrasts": {
+    "delta_L_budget10_scaled_minus_unscaled": {
+     "delta": -0.011325782811459028,
+     "ci": [
+      -0.0759493670886076,
+      0.0519653564290473
+     ]
+    },
+    "delta_L_cost20_scaled_minus_unscaled": {
+     "delta": 0.0,
+     "ci": [
+      -0.0033311125916055963,
+      0.0033311125916055963
+     ]
+    },
+    "nll_scaled_minus_unscaled": {
+     "delta": -0.72607889897604,
+     "ci": [
+      -0.8335590200878314,
+      -0.6179786415602622
+     ]
+    },
+    "auroc_scaled_minus_unscaled": {
+     "delta": 0.0011088124274100108,
+     "ci": [
+      -2.029755970298073e-06,
+      0.0022358677397843916
+     ]
+    }
+   }
+  },
+  "agnews_centroid_cosine_as_logits": {
+   "score_kind": "TF-IDF centroid cosines treated as logits (score_type='scores' would make scaling a pure rescaling)",
+   "n_excluded_lt2_candidates": 0,
+   "n_cal": 3800,
+   "n_test": 3800,
+   "temperature_fit": {
+    "temperature": 0.011107428433034599,
+    "nll": 0.47965831256560254,
+    "nll_at_1": 1.3543240438094781,
+    "n": 3800,
+    "n_excluded": 0,
+    "at_grid_boundary": false
+   },
+   "arms": {
+    "unscaled": {
+     "accuracy": 0.8444736842105263,
+     "auroc_margin": 0.8044823173403483,
+     "nll_known_gold": 1.3539259902383245,
+     "ece_top1": 0.5854716429047839,
+     "share_margin_gt_0.99": 0.0,
+     "threshold_budget10": 0.001452420561161516,
+     "threshold_cost20": 0.010113609759160369,
+     "delta_L_budget10": -1.0,
+     "ask_rate_budget10": 0.10526315789473684,
+     "wrong_commits_per_100_budget10": 10.026315789473685,
+     "delta_L_cost20": -2.1726315789473687,
+     "ask_rate_cost20": 0.611578947368421,
+     "wrong_commits_per_100_cost20": 1.631578947368421
+    },
+    "scaled": {
+     "accuracy": 0.8444736842105263,
+     "auroc_margin": 0.802773924226438,
+     "nll_known_gold": 0.47781602279416907,
+     "ece_top1": 0.043746527691856135,
+     "share_margin_gt_0.99": 0.16526315789473683,
+     "threshold_budget10": 0.20484370041049588,
+     "threshold_cost20": 0.939415701261484,
+     "delta_L_budget10": -1.005263157894737,
+     "ask_rate_budget10": 0.10526315789473684,
+     "wrong_commits_per_100_budget10": 10.0,
+     "delta_L_cost20": -2.1563157894736844,
+     "ask_rate_cost20": 0.638421052631579,
+     "wrong_commits_per_100_cost20": 1.5789473684210527
+    }
+   },
+   "contrasts": {
+    "delta_L_budget10_scaled_minus_unscaled": {
+     "delta": -0.005263157894736842,
+     "ci": [
+      -0.04317105263157894,
+      0.030526315789473683
+     ]
+    },
+    "delta_L_cost20_scaled_minus_unscaled": {
+     "delta": 0.01631578947368421,
+     "ci": [
+      -0.0013157894736842105,
+      0.028684210526315788
+     ]
+    },
+    "nll_scaled_minus_unscaled": {
+     "delta": -0.8761099674441556,
+     "ci": [
+      -0.903941768651828,
+      -0.8453843492070325
+     ]
+    },
+    "auroc_scaled_minus_unscaled": {
+     "delta": -0.0017083931139102448,
+     "ci": [
+      -0.0030649799384691256,
+      -0.00028232986532869563
+     ]
+    }
+   }
+  },
+  "agnews_nb": {
+   "score_kind": "NB log-joints reconstructed, official test pool",
+   "n_excluded_lt2_candidates": 0,
+   "n_cal": 3800,
+   "n_test": 3800,
+   "temperature_fit": {
+    "temperature": 7.5877980746952245,
+    "nll": 0.3267281656143155,
+    "nll_at_1": 1.4095400377763538,
+    "n": 3800,
+    "n_excluded": 0,
+    "at_grid_boundary": false
+   },
+   "arms": {
+    "unscaled": {
+     "accuracy": 0.9063157894736842,
+     "auroc_margin": 0.8289775248274152,
+     "nll_known_gold": 1.195391132483152,
+     "ece_top1": 0.08214929805805074,
+     "share_margin_gt_0.99": 0.911578947368421,
+     "threshold_budget10": 0.9942944037928219,
+     "threshold_cost20": 0.9999999996235516,
+     "delta_L_budget10": -0.7215789473684211,
+     "ask_rate_budget10": 0.09947368421052631,
+     "wrong_commits_per_100_budget10": 5.263157894736842,
+     "delta_L_cost20": -1.1626315789473685,
+     "ask_rate_cost20": 0.3952631578947368,
+     "wrong_commits_per_100_cost20": 1.5789473684210527
+    },
+    "scaled": {
+     "accuracy": 0.9063157894736842,
+     "auroc_margin": 0.8265865403437341,
+     "nll_known_gold": 0.2988440198104695,
+     "ece_top1": 0.031658247312999245,
+     "share_margin_gt_0.99": 0.23894736842105263,
+     "threshold_budget10": 0.3334817099405057,
+     "threshold_cost20": 0.8111994315567773,
+     "delta_L_budget10": -0.7344736842105264,
+     "ask_rate_budget10": 0.10236842105263158,
+     "wrong_commits_per_100_budget10": 5.184210526315789,
+     "delta_L_cost20": -1.1139473684210528,
+     "ask_rate_cost20": 0.31763157894736843,
+     "wrong_commits_per_100_cost20": 2.2105263157894735
+    }
+   },
+   "contrasts": {
+    "delta_L_budget10_scaled_minus_unscaled": {
+     "delta": -0.012894736842105263,
+     "ci": [
+      -0.047375,
+      0.018157894736842106
+     ]
+    },
+    "delta_L_cost20_scaled_minus_unscaled": {
+     "delta": 0.04868421052631579,
+     "ci": [
+      0.002098684210526316,
+      0.0994802631578947
+     ]
+    },
+    "nll_scaled_minus_unscaled": {
+     "delta": -0.8965471126726827,
+     "ci": [
+      -1.0417599749061963,
+      -0.7542991116657743
+     ]
+    },
+    "auroc_scaled_minus_unscaled": {
+     "delta": -0.0023909844836810246,
+     "ci": [
+      -0.004681490319733955,
+      -0.0001358714543273967
+     ]
+    }
+   }
+  },
+  "hotpotqa_hop2_cosine_as_logits": {
+   "score_kind": "TF-IDF cosines, hop2 after oracle gold hop1, 9 candidates, single gold",
+   "n_excluded_lt2_candidates": 21,
+   "n_cal": 3689,
+   "n_test": 3695,
+   "temperature_fit": {
+    "temperature": 0.058162103589271624,
+    "nll": 1.5585899339128941,
+    "nll_at_1": 2.1151935638232744,
+    "n": 3689,
+    "n_excluded": 0,
+    "at_grid_boundary": false
+   },
+   "arms": {
+    "unscaled": {
+     "accuracy": 0.5336941813261163,
+     "auroc_margin": 0.6816048592070767,
+     "nll_known_gold": 2.1162889703130277,
+     "ece_top1": 0.4074667182763492,
+     "share_margin_gt_0.99": 0.0,
+     "threshold_budget10": 0.0007963712548922225,
+     "threshold_cost20": "inf",
+     "delta_L_budget10": -1.3069012178619754,
+     "ask_rate_budget10": 0.10040595399188092,
+     "wrong_commits_per_100_budget10": 39.59404600811908,
+     "delta_L_cost20": -8.326116373477673,
+     "ask_rate_cost20": 1.0,
+     "wrong_commits_per_100_cost20": 0.0
+    },
+    "scaled": {
+     "accuracy": 0.5336941813261163,
+     "auroc_margin": 0.6714443297282089,
+     "nll_known_gold": 1.57245836984154,
+     "ece_top1": 0.12501384322851716,
+     "share_margin_gt_0.99": 0.005953991880920162,
+     "threshold_budget10": 0.027069869738090863,
+     "threshold_cost20": "inf",
+     "delta_L_budget10": -1.3721244925575107,
+     "ask_rate_budget10": 0.10554803788903924,
+     "wrong_commits_per_100_budget10": 39.242219215155615,
+     "delta_L_cost20": -8.326116373477673,
+     "ask_rate_cost20": 1.0,
+     "wrong_commits_per_100_cost20": 0.0
+    }
+   },
+   "contrasts": {
+    "delta_L_budget10_scaled_minus_unscaled": {
+     "delta": -0.0652232746955345,
+     "ci": [
+      -0.13235453315290932,
+      0.0027131258457374465
+     ]
+    },
+    "delta_L_cost20_scaled_minus_unscaled": {
+     "delta": 0.0,
+     "ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "nll_scaled_minus_unscaled": {
+     "delta": -0.5438306004714878,
+     "ci": [
+      -0.5807523058719812,
+      -0.5056918649506031
+     ]
+    },
+    "auroc_scaled_minus_unscaled": {
+     "delta": -0.010160529478867808,
+     "ci": [
+      -0.012856384415712907,
+      -0.00775883029805162
+     ]
+    }
+   }
+  }
+ }
+}

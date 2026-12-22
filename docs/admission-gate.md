@@ -55,7 +55,17 @@ users must implement (and can leak) themselves. Source: real
 friction — the remedy was named by the library but absent.
 Complexity: two functions, no new claim type; docs state it
 changes margin scale/readability, not promised delta_L, and
-that T is fitted on calibration only.
+that T is fitted on calibration only. Verification 2026-12-22
+(`experiments/verification-2026-12-22/temperature.md`) confirmed
+exactly that split on four real sources -- large held-out
+NLL/ECE/legibility gains, no delta_L benefit, price door can
+worsen -- so it stays admitted as a calibration tool, relabelled
+with the measured numbers; the same verification added
+`policy="estimated_error"` (err-only ablation for the sequential
+damage term, which helped under strong synthetic contamination
+and not on HotpotQA) on the same stranger/removal logic: without
+it, checking whether damage earns anything required private
+internals.
 
 **B. `write_logged_scores` — admitted.**
 Stranger: anyone with cases+gold+labels in memory who wants
@@ -91,3 +101,29 @@ states the assumption but not its consequence. Source: real
 headline fragility. Complexity: rows in an existing result/
 report, point estimates labelled as such, disable-able; no
 new estimand.
+
+**E. `EscalationGate` tier capacities — admitted (2026-12-22).**
+Source: verification of the dominated-tier defect
+(`experiments/verification-2026-12-22/escalation.md`): uncapped,
+constant tier losses make one tier unreachable at every
+confidence, so the advertised third action never fires.
+Alternatives considered: confidence-band reliability (rejected —
+logged scores contain no ask outcomes, so band reliabilities
+would be invented inputs) and deprecating the tier (rejected —
+the capacity story below is a real, common constraint).
+Stranger: anyone whose cheap reviewers / cheap strong model can
+only take a share of cases, with an expensive fallback for the
+overflow. No-study-numbers: capacity is an operational share
+(reviewers per day ÷ cases per day), computable from the same
+logged scores; the library already has the concept (ask_budget,
+triage limit). Removal: without it, EscalationGate is a
+two-action gate with a dead tier and a warning; with it, all
+three actions fire exactly when the cheap tier saturates, and
+held-out loss beats every capacity-respecting two-action
+alternative in the verification scenarios. Source: a proved
+defect in the shipped model, not a study finding. Complexity:
+two optional parameters, default None (previous behaviour,
+including the dominated-tier warning); exact constrained
+threshold search replaces the quantile grid. A capacity on the
+expensive tier alone, or one that does not bind, is warned
+about rather than silently doing nothing.

@@ -330,7 +330,7 @@ def test_sequential_oracle_global_cap_and_achieved_rates():
     assert "cap" in result["oracle_note"]
     assert set(result["achieved_ask_rates"]) == {
         "never_ask", "independent", "allocated", "estimated",
-        "oracle"}
+        "estimated_error", "oracle"}
 
 
 def test_shadow_prevented_is_reliability_expectation():

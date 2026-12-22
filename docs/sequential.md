@@ -32,7 +32,24 @@ trusting the default:
 
 Compare policies on your own calibration episodes
 (`evaluate_sequential` / `compare_policies_simulated`) and choose
-from that, not from the default.
+from that, not from the default. That comparison now includes
+`policy="estimated_error"` -- the err-only ablation of estimated
+(weight = error rate alone) -- and the
+`estimated_vs_estimated_error` contrast, which isolates what the
+`(1 + damage)` factor itself buys in your setting. Verification
+2026-12-22 (`experiments/verification-2026-12-22/sequential-damage.md`,
+protocol frozen pre-run): on the library simulator the damage
+term beat err-only by a monotone dose-response in contamination
+(+0.006 at 0, −0.056 [−0.095, −0.017] at 0.6, −0.115 at 1.0,
+−0.207 at 2.0 ask-units/episode, matched ask rates) -- mostly by
+boosting non-last buckets against the last, partly offsetting
+err-only's late tilt -- yet estimated still lost to independent
+there. On HotpotQA the same ablation point-hurt (+0.012
+[−0.019, +0.044] at budget 0.15; err-only −0.324 vs independent
+carried the whole estimated win). Under strong episode-difficulty
+confounding with no causal poisoning, measured (associational)
+damage reached 0.29 and the term point-hurt (+0.036
+[−0.001, +0.075]): damage from logs is not causal damage.
 
 **Sequential gates (research-grade).** Agents commit step after
 step, and an early wrong commit can poison everything downstream.
@@ -48,7 +65,8 @@ gate (weight assumed from position), estimated gate
 steps-remaining bucket estimated from calibration as error rate x
 (1 + measured downstream damage), where damage is the excess
 probability that the next step is wrong after a wrong commit
-versus a correct one), and an oracle bound. Policies are fitted to
+versus a correct one), its err-only ablation
+(`policy="estimated_error"`), and an oracle bound. Policies are fitted to
 the same calibration budget; achieved ask rates differ (ties at
 the budget quantile, shift) and are reported alongside the losses.
 The oracle is not a matched-rate policy. In the simulator
@@ -127,10 +145,14 @@ this library's sequential loss model on real data.
 
 The condition map, as far as these tests reach: allocation pays
 when per-position error rates differ strongly and the weights are
-estimated from calibration rather than assumed from position. The
-damage term was small in one test and zero in the other, so
-downstream-damage weighting itself is still unproven on real data;
-what carried the result was error-rate weighting. Asking versus
+estimated from calibration rather than assumed from position.
+The damage factor itself (ablated 2026-12-22, see above) adds
+material value under strong synthetic contamination, nothing
+demonstrated on HotpotQA -- what carried that result was
+error-rate weighting alone -- and can hurt when measured damage
+is associational (hard episodes) rather than causal. It is
+next-step-only and capped at 2x, so it only partly offsets the
+late tilt of contaminated calibration logs. Asking versus
 never asking saved loss in the synthetic, HotpotQA (both
 retrievers) and tau-bench accounting arms at cost_ratio=20, a 15%
 ask budget and (except the noisy arm) perfectly reliable oracle

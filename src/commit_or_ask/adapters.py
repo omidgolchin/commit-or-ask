@@ -24,6 +24,7 @@ import warnings
 
 from .gate import (
     KNOWN_WRONG,
+    _decode_log_bytes,
     AdapterResult,
     Gate,
     _as_finite_float,
@@ -218,7 +219,10 @@ def from_jsonl(source, warn_truncation=True):
     """Adapt JSON-lines logs, one case per line.
 
     source: a path (str or os.PathLike), an open file, or an
-    iterable of lines/dicts. UTF-8 BOMs are tolerated. Flexible
+    iterable of lines/dicts. UTF-8 BOMs are tolerated; UTF-16/32
+    is decoded from its BOM and non-UTF-8 bytes fall back to
+    Windows-1252 with a warning (see read_logged_scores).
+    Flexible
     keys per line, any of:
         {"candidates": [{"label": "wrench", "score": 2.4}, ...],
          "gold": "wrench", "group": "shift-a"}
@@ -235,12 +239,13 @@ def from_jsonl(source, warn_truncation=True):
     raise ValueError naming the line number.
     """
     if isinstance(source, (str, os.PathLike)):
-        with open(source, encoding="utf-8-sig") as handle:
-            lines = handle.read().splitlines()
+        with open(source, "rb") as handle:
+            lines = _decode_log_bytes(
+                handle.read(), "JSONL log").splitlines()
     elif hasattr(source, "read"):
         content = source.read()
         if isinstance(content, bytes):
-            content = content.decode("utf-8-sig")
+            content = _decode_log_bytes(content, "JSONL log")
         lines = content.splitlines()
     else:
         lines = list(source)
@@ -250,7 +255,7 @@ def from_jsonl(source, warn_truncation=True):
         if isinstance(line, dict):
             records.append((line_no, line))
         elif isinstance(line, bytes):
-            line = line.decode("utf-8-sig")
+            line = _decode_log_bytes(line, "JSONL line")
             if line.strip():
                 records.append((line_no, _parse_json_line(line,
                                                            line_no)))

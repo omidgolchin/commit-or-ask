@@ -31,7 +31,8 @@ print("flagged:", sum(r["flag"] for r in flagged),
       "basis:", flagged[0]["flag_basis"])
 
 # 3. Review queue file for annotators.
-queue_path = Path(tempfile.gettempdir()) / "commit-or-ask-queue.csv"
+queue_path = (Path(tempfile.mkdtemp(prefix="commit-or-ask-"))
+              / "queue.csv")
 review_queue(cases, labels=labels, limit=50, out=str(queue_path))
 print("wrote", queue_path)
 

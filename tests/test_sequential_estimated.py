@@ -252,3 +252,34 @@ def test_estimated_before_fit_and_unknown_policy():
     gate.fit(make_shift_episodes(n=40), ask_budget=0.15)
     with pytest.raises(ValueError):
         gate.threshold("nope", 0)
+
+
+def test_estimated_error_is_err_only_ablation():
+    # Same hand-checked calibration as
+    # test_estimated_weights_hand_checked: err {1: 0.2, 0: 0.4},
+    # damage 0.75 at remaining=1. The ablation weights drop the
+    # (1 + damage) factor and nothing else changes.
+    patterns = ([(True, True)] * 6 + [(True, False)] * 2
+                + [(False, False)] * 2)
+    gate = SequentialGate().fit(two_step_episodes(patterns),
+                                ask_budget=0.2)
+    assert gate.estimated_error_weights == pytest.approx(
+        {1: 0.2, 0: 0.4})
+    assert gate.estimated_weights == pytest.approx({1: 0.35, 0: 0.4})
+    ratio = (gate.estimated_error_thresholds[1]
+             / gate.estimated_error_thresholds[0])
+    assert ratio == pytest.approx(0.2 / 0.4)
+    assert gate.fit_info[
+        "calibration_ask_rate_estimated_error"] == pytest.approx(
+            0.2, abs=0.01)
+    result = evaluate_sequential(
+        gate, two_step_episodes(patterns), n_boot=50)
+    assert "estimated_error" in result["policies"]
+    assert result["estimated_vs_estimated_error"]["ci"] is not None
+    assert result["estimated_error_vs_independent"]["ci"] is not None
+    assert gate.decide_step([5.0, -5.0], remaining=1,
+                            policy="estimated_error") == "commit"
+    # Refit/invalidation clears the ablation too.
+    gate.signal = "top1"
+    assert gate.estimated_error_thresholds == {}
+    assert gate.estimated_error_weights == {}
