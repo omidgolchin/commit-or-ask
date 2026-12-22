@@ -10,23 +10,23 @@ Translate minutes into a cost ratio, with sensitivity.
 
 ### `from_dataframe(frame, case='case_id', candidate='candidate', score='score', gold='gold', group='group')`
 
-Adapt a long-format table: one row per candidate.
+Adapt a long-format table: one row per candidate. Result carries `.case_ids`.
 
 ### `from_jsonl(source, warn_truncation=True)`
 
-Adapt JSON-lines logs, one case per line.
+Adapt JSON-lines logs, one case per line. `case_id`/`id` carried on `.case_ids`.
 
-### `from_predict_proba(estimator, X, labels=None, gold=None, groups=None)`
+### `from_predict_proba(estimator, X, labels=None, gold=None, groups=None, case_ids=None)`
 
 Adapt a scikit-learn-style estimator, duck-typed.
 
-### `from_topk(topk_cases, gold=None, groups=None, warn_truncation=True)`
+### `from_topk(topk_cases, gold=None, groups=None, warn_truncation=True, complete=False, case_ids=None)`
 
-Adapt top-k logs: per case, (label, score) pairs.
+Adapt top-k logs: per case, (label, score) pairs. `complete=True` suppresses the truncation warning for complete candidate lists.
 
-### `grouped_split(cases, gold, groups, calibration_share=0.5, seed=0, labels=None)`
+### `grouped_split(cases, gold, groups, calibration_share=0.5, seed=0, labels=None, case_ids=None)`
 
-Split calibration/test by whole groups: no group leakage.
+Split calibration/test by whole groups: no group leakage. Result names `calibration_groups`/`test_groups`; group is the split unit, not a reporting stratum.
 
 ### `rank_label_next(gate, cases, labels=None, limit=None)`
 
@@ -60,8 +60,8 @@ Result of Gate.decide: action, top choice, confidence, threshold.
 Three actions instead of two: commit / ask / escalate.
 
 - `decide(self, scores, labels=None)` — Commit, ask, or escalate for one case.
-- `evaluate(self, cases, gold)` — Loss and action rates on held-out cases, per 100 too.
-- `fit(self, cases, gold, top_k=None)` — Fit ask/escalate thresholds on calibration cases.
+- `evaluate(self, cases, gold)` — Loss and action rates on held-out cases, per 100 too; includes `dominated_tier` and degeneracy note.
+- `fit(self, cases, gold, top_k=None)` — Fit ask/escalate thresholds; warns when a tier is dominated (constant tier losses: cheaper effective price always wins, gate collapses to two actions). `dominated_tier`, `fit_rates`, `effective_ask_price`, `effective_escalate_price` attributes.
 
 ### `Gate(signal='margin', cost_ratio=20.0, score_type='logits', answer_reliability=1.0, top_k=None)`
 
@@ -69,17 +69,25 @@ A threshold on one uncertainty signal, priced by decision loss.
 
 - `clarify(self, scores, labels=None)` — The question to ask for this case: top two candidates.
 - `decide(self, scores, labels=None, cost_ratio=None, threshold_name=None)` — Commit or ask for one case; returns a Decision.
-- `decide_many(self, cases, cost_ratio=None, threshold_name=None)` — Commit or ask for each case in cases; returns Decisions.
+- `decide_many(self, cases, labels=None, cost_ratio=None, threshold_name=None)` — Commit or ask for each case; labels flat-shared or per-case.
 - `fit(self, cases, gold, cost_ratios=None, ask_budget=None, selective_risk_ceiling=None, wrong_commit_ceiling=None, top_k=None)` — Pick thresholds on calibration cases. Three doors in:
 - `flag(self, scores, labels=None, cost_ratio=None, threshold_name=None)` — Flag-only mode: would this case ask? Change nothing.
 
+### `AdapterResult(cases, gold, labels, groups, case_ids=None)`
+
+Adapter return value: unpacks as `(cases, gold, labels, groups)` and carries `.case_ids` (plus `.cases`/`.gold`/`.labels`/`.groups`).
+
+### `apply_temperature(cases, temperature)`
+
+Divide every score by temperature; returns new score lists.
+
 ### `auroc(gate, cases, gold)`
 
-Does low confidence predict a wrong top candidate?
+Does low confidence predict a wrong top candidate? Rank-based, O(n log n).
 
 ### `check_scores(cases, gold=None, score_type='logits', signal='margin', top_k=None)`
 
-Look for score problems that would silently corrupt the gate.
+Look for score problems that would silently corrupt the gate. Saturation triggers on score range or margin share (>=10% of margins > 0.99); `score_type='scores'` skips probabilities/saturation warnings.
 
 ### `clarification_question(scores, labels=None, score_type='logits')`
 
@@ -89,9 +97,9 @@ The question to ask when the gate says ask: top two candidates.
 
 One number where larger always means 'safer to commit'.
 
-### `evaluate(gate, cases, gold, cost_ratios=None, groups=None, n_boot=1000, seed=0, answer_reliability=None, threshold_names=None)`
+### `evaluate(gate, cases, gold, cost_ratios=None, groups=None, n_boot=1000, seed=0, answer_reliability=None, threshold_names=None, reliability_sensitivity=(1.0, 0.9, 0.8))`
 
-Evaluate a fitted gate on held-out test cases.
+Evaluate a fitted gate on held-out test cases. Rows flag always-ask/always-commit degeneracy; `reliability_sensitivity` re-prices the primary door at the given answer reliabilities (None disables).
 
 ### `group_report(gate, cases, gold, groups, cost_ratio=None, threshold_name=None, answer_reliability=None)`
 
@@ -105,9 +113,13 @@ Cases needed to estimate selective risk to +/- half_width.
 
 Cases per arm to detect a wrong-commit rate drop, unpaired.
 
+### `fit_temperature(cases, gold, temperatures=None)`
+
+Fit a softmax temperature on calibration cases by NLL (grid + golden-section refinement). Returns temperature, NLL, NLL at T=1, counts.
+
 ### `read_logged_scores(path)`
 
-Read logged candidate scores from a CSV file.
+Read logged candidate scores from a CSV file. Result carries `.case_ids`.
 
 ### `risk_coverage(gate, cases, gold)`
 
@@ -119,7 +131,11 @@ Has the frozen threshold gone stale on a new batch?
 
 ### `signals(scores, score_type='logits')`
 
-Uncertainty signals for one case, plus the top candidate.
+Uncertainty signals for one case, plus the top candidate. `score_type='scores'`: raw margin/top1 for similarities/raw scores.
+
+### `write_logged_scores(cases, gold, labels, path, top_k=None, groups=None, case_ids=None)`
+
+Write logged scores (CSV, or JSONL by suffix) round-tripping `read_logged_scores`, including top-k known-wrong encoding.
 
 ### `to_probabilities(scores, score_type='logits')`
 
@@ -127,13 +143,13 @@ Turn raw candidate scores into probabilities that sum to 1.
 
 ## `report`
 
-### `build_report(gate, test_cases, test_gold, cost_ratios=None, groups=None, threshold_names=None, shift=None, title='Commit-or-ask report', n_boot=1000, seed=0, context=None)`
+### `build_report(gate, test_cases, test_gold, cost_ratios=None, groups=None, threshold_names=None, shift=None, title='Commit-or-ask report', n_boot=1000, seed=0, context=None, reliability_sensitivity=(1.0, 0.9, 0.8))`
 
 Evaluate a fitted gate and render the markdown one-pager.
 
 ### `markdown_report(result, curve=None, groups=None, shift=None, title='Commit-or-ask report', sample_size_note=True, context=None)`
 
-Render an evaluate() result as a markdown one-pager.
+Render an evaluate() result as a markdown one-pager. `context`: string (one block) or list of strings (lines). States bootstrap unit/n_groups, degenerate doors, reliability sensitivity, per-group price; adaptive threshold precision.
 
 ## `sequential`
 
@@ -192,23 +208,25 @@ Log would-be decisions from a fitted gate; never act on them.
 
 ## `partial`
 
+Labels in this module (and `decide_many`/`rank_label_next`/`grouped_split`): flat shared list broadcast to every case, or per-case label lists; errors name both shapes.
+
 ### `export_review_queue(rows, path, format=None)`
 
 Write triage/review rows to CSV, JSONL, or markdown.
 
-### `flag_cases(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', below=None, share=None)`
+### `flag_cases(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', below=None, share=None, contexts=None)`
 
 Attach a confidence flag to every case; decide nothing.
 
-### `quick_report(source, gold=None, labels=None, groups=None, signal='margin', score_type='logits', cost_ratio=20.0, budget=None, split=0.5, seed=0, n_boot=1000, top_k=None, out=None)`
+### `quick_report(source, gold=None, labels=None, groups=None, signal='margin', score_type='logits', cost_ratio=20.0, budget=None, split=0.5, seed=0, n_boot=1000, top_k=None, out=None, case_ids=None, contexts=None)`
 
-One call from raw scores to a markdown report.
+One call from raw scores to a markdown report. Flat labels broadcast and validated; grouped split warns and names groups per side.
 
-### `review_queue(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', limit=None, share=None, out=None, audit=0, seed=0)`
+### `review_queue(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', limit=None, share=None, out=None, audit=0, seed=0, contexts=None)`
 
 The most uncertain cases, ready for a human to work through.
 
-### `triage(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', limit=None, share=None)`
+### `triage(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', limit=None, share=None, contexts=None)`
 
 Rank cases most-uncertain first. No gold needed, none used.
 

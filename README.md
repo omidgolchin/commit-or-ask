@@ -49,7 +49,11 @@ commit-or-ask report logged.csv --budget 0.10 --out report.md
 ```
 
 Cases are split calibration/test by group when groups are present
-(no leakage), otherwise by seeded shuffle. The threshold is fitted
+(no leakage), otherwise by seeded shuffle. Warning: `group` is
+the split unit, not a reporting stratum — a label-like group
+column (topic, length bucket) holds whole subpopulations out,
+so grouped runs warn loudly and name the groups on each side
+in the report header (and on stderr). The threshold is fitted
 on the calibration half only; the markdown report — delta_L with
 interval, asks and wrong commits per 100, risk-coverage curve,
 per-group table, sample-size note, honest limits — is measured on
@@ -89,8 +93,13 @@ The gate needs only the candidate scores your system already produces.
 It does not need the model, the features, or anything upstream. Signals:
 `margin` (p(top1) − p(top2), the default), `top1`, and `entropy`.
 Pass `score_type="probabilities"` if your scores are already
-probabilities; otherwise they are treated as logits/similarities and
-softmaxed.
+probabilities. Pass `score_type="scores"` for generic
+similarities/raw scores (cosines, retrieval scores): margin is
+the raw top1−top2 difference in the scores' own units, with no
+softmax squash and no "looks like probabilities" warning.
+Otherwise scores are treated as logits and softmaxed. Labels
+everywhere accept either a flat shared list (one per candidate,
+broadcast to every case) or per-case label lists.
 
 ## Honest limits
 
@@ -103,11 +112,17 @@ softmaxed.
   on another even when the ranking survives. Recalibrate per deployment
   context, and treat the curve plus calibration protocol as the
   transferable object, not the threshold value.
+- **A priced door can degenerate to always-ask.** At a high
+  price with a weak signal, asking everything is cheapest and
+  ΔL then prices always-asking, not signal quality. `fit()`
+  warns, `threshold_info` flags it, and the report calls it
+  out; the budget door is usually the deployable version.
 - **Asking resolves the case only as often as you tell it.**
   `answer_reliability` defaults to 1.0. If answers are noisy or
   sometimes ignored and you leave it there, ΔL overstates the
-  saving. Measure answer reliability, or at least sensitivity-check
-  ΔL at 0.9 / 0.8 before believing it.
+  saving. `evaluate()`/reports therefore include sensitivity
+  rows re-pricing the primary door at reliability 1.0/0.9/0.8
+  by default — read those before believing the headline.
 - **The bootstrap holds the threshold fixed.** Intervals reflect test
   sampling noise, not calibration noise. Small calibration sets mean
   a noisy threshold; the sample-size helpers are there for a reason.
@@ -155,8 +170,11 @@ predict = wrap_predict(predict, sink="scores.jsonl", labels=names)
   least-confident fifth — and every row states its basis so the
   flag cannot be misread as an error rate downstream.
 - **Review queue** exports the ranked cases (CSV/JSONL/markdown)
-  with top pick, runner-up, the top-two question and the
-  no-gold caveat in every record, ready to label.
+  with case_id, top pick, runner-up, the top-two question and
+  the no-gold caveat in every record, ready to label.
+  `contexts=[...]` attaches the per-case payload a reviewer
+  needs to judge (claim text, ticket body) into the export;
+  `case_ids=[...]` keeps rows joinable to source cases.
   `review_queue(..., audit=N)` appends a random audit slice:
   labelling only uncertain cases makes calibration
   unrepresentative, so label the audit slice too before
@@ -240,7 +258,11 @@ evaluation, signal comparison, shadow mode and the sequential
 module. The fitted threshold asks less, and ΔL shrinks to what
 asking honestly buys at that reliability.
 `evaluate(..., answer_reliability=...)` overrides the value for
-the loss model without refitting.
+the loss model without refitting. Sensitivity rows (primary
+door re-priced at reliability 1.0/0.9/0.8, threshold held fixed)
+ship in every `evaluate()` result and report by default;
+`reliability_sensitivity=(...)` chooses the values, `None`
+disables.
 
 ## Try it offline first, on logged scores
 
@@ -262,7 +284,8 @@ one instruction, frames of one trial). Then:
 ```python
 from commit_or_ask import Gate, evaluate, read_logged_scores
 
-cases, gold, labels, groups = read_logged_scores("logged_scores.csv")
+result = read_logged_scores("logged_scores.csv")
+cases, gold, labels, groups = result   # result.case_ids joins back
 half = len(cases) // 2
 gate = Gate(cost_ratio=20).fit(cases[:half], gold[:half],
                                cost_ratios=[5, 20, 100])
@@ -296,8 +319,14 @@ the full curve the threshold picks one point from.
 ## Adapters: bring your messy logs as they are
 
 Every adapter returns `(cases, gold, labels, groups)`, the same
-shape `read_logged_scores` returns. No pandas or scikit-learn
-imports; those adapters are duck-typed.
+shape `read_logged_scores` returns, plus `.case_ids` on the
+result (one per case, `None` where the source had no identity)
+so queues and exports join back to source cases instead of row
+order. No pandas or scikit-learn imports; those adapters are
+duck-typed. `write_logged_scores(cases, gold, labels, path,
+top_k=...)` writes the logged-scores format back out (CSV, or
+JSONL by suffix), including the known-wrong encoding when gold
+falls outside a logged top-k.
 
 ```python
 from commit_or_ask import (from_topk, from_jsonl, from_dataframe,
@@ -306,7 +335,8 @@ from commit_or_ask import (from_topk, from_jsonl, from_dataframe,
 # Top-k logs: (label, score) pairs, {label: score} dicts, or
 # {"label":..., "score":...} dicts per case. A gold label absent
 # from the top-k becomes known-wrong partial gold. Warns about
-# truncation distortion (below); warn_truncation=False silences.
+# truncation distortion (below); complete=True when the lists
+# are the full candidate set, warn_truncation=False silences.
 cases, gold, labels, groups = from_topk(logs, gold=gold_labels)
 
 # JSONL, flexible keys: candidates/topk/scores+labels per line,
@@ -350,7 +380,10 @@ by the inverted-scores check. `gate.fit_info` reports the counts.
 **Grouped split.** `grouped_split(cases, gold, groups, seed=0)`
 splits calibration/test by whole groups — instruction families,
 shifts, sites, paraphrases — so the threshold is never calibrated
-on near-duplicates of test cases. The achieved share is reported.
+on near-duplicates of test cases. The achieved share and the
+groups on each side are reported. Group is the split unit, not
+a reporting stratum: a label-like group column holds whole
+subpopulations out (CLI/quick_report warn and name the groups).
 
 **Which cases to label next.** `rank_label_next(gate, cases)`
 ranks unlabelled cases by calibration information value: near the
@@ -395,20 +428,29 @@ The functions a deployment actually needs next:
   and alarms when they drift apart. Rankings often survive shift
   while thresholds do not; the AUROC on both batches shows which
   happened.
-- **`EscalationGate`** — three actions instead of two: commit /
-  ask / escalate, with separate prices (`ask_price`,
-  `escalate_price`) and reliabilities. Escalation is the expensive
-  resolver: supervisor, safe stop, stronger model. Thresholds are
-  ordered by construction.
+- **`EscalationGate`** — commit / ask / escalate, with separate
+  prices (`ask_price`, `escalate_price`) and reliabilities.
+  Honest caveat: tier losses are constants, so whichever tier
+  is effectively cheaper (price + (1−reliability)×cost_ratio)
+  dominates the other at every confidence and the fitted gate
+  collapses to two actions. `fit()` warns, `dominated_tier`
+  names the dead tier; using all three for real needs an ask
+  capacity, confidence-dependent reliability, or a different
+  failure class for escalate — none of which this model has.
 - **`check_scores(cases, gold, ...)`** — sanity checks that run
   automatically in `fit()` and warn instead of staying silent:
   inverted (distance) scores where the lowest score is usually
   right, probabilities declared as logits or not summing to 1,
-  per-case score scales so large softmax saturates, non-finite or
-  negative-probability scores, and top-k truncated candidate lists
-  (pass `top_k=` to `check_scores`, `Gate` or `fit`; truncation
-  inflates margin/top1 and understates entropy — no signal is
-  truncation-proof).
+  saturated margins (huge per-case ranges, or ≥10% of margins
+  above 0.99 — thresholds then sit at ~1 and tie), non-finite
+  or negative-probability scores, and top-k truncated candidate
+  lists (pass `top_k=` to `check_scores`, `Gate` or `fit`;
+  truncation inflates margin/top1 and understates entropy — no
+  signal is truncation-proof). For saturated scores,
+  `fit_temperature(cal_cases, cal_gold)` chooses a temperature
+  by NLL on calibration data and `apply_temperature(cases, T)`
+  divides scores by it; refit the gate after scaling. It fixes
+  margin scale/readability, not promised ΔL.
 
 Sample-size helpers, for planning a calibration set:
 `n_for_selective_risk(risk=0.02, half_width=0.01, coverage=0.85)` says

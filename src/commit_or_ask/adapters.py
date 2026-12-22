@@ -4,13 +4,17 @@ it by hand first.
 Every adapter returns the same tuple as read_logged_scores():
 (cases, gold, labels, groups) -- score lists, gold per case
 (candidate index, None for unknown, KNOWN_WRONG for known-wrong),
-candidate labels per case, group id per case.
+candidate labels per case, group id per case. The result also
+carries .case_ids (one per case, None where the source had no
+identity) so queues/exports join back to source cases instead
+of row order; unpacking the 4-tuple keeps working.
 
 No pandas or scikit-learn imports: dataframe and estimator adapters
 are duck-typed, so they work with those libraries when present and
 cost nothing when absent.
 """
 
+import bisect
 import json
 import math
 import operator
@@ -20,9 +24,11 @@ import warnings
 
 from .gate import (
     KNOWN_WRONG,
+    AdapterResult,
     Gate,
     _as_finite_float,
     _is_missing,
+    _normalise_labels,
     _validate_cost_ratio,
     _validate_reliability,
     clarification_question,
@@ -38,6 +44,16 @@ _TOPK_WARNING = (
     "unchanged. Fit and deploy at the same k, and pass top_k to "
     "Gate/fit so the distortion is on record. "
     "(warn_truncation=False silences this.)")
+
+
+def _aligned_optional(values, n, name):
+    if values is None:
+        return [None] * n
+    values = list(values)
+    if len(values) != n:
+        raise ValueError("%s must align with cases (%d vs %d)"
+                         % (name, len(values), n))
+    return values
 
 
 def _gold_index(gold, labels, missing="known_wrong"):
@@ -144,7 +160,8 @@ def _pairs(case):
     return pairs
 
 
-def from_topk(topk_cases, gold=None, groups=None, warn_truncation=True):
+def from_topk(topk_cases, gold=None, groups=None, warn_truncation=True,
+              complete=False, case_ids=None):
     """Adapt top-k logs: per case, (label, score) pairs.
 
     topk_cases: iterable of cases; each case is a list of
@@ -162,8 +179,12 @@ def from_topk(topk_cases, gold=None, groups=None, warn_truncation=True):
     inflated and entropy understates uncertainty relative to the
     full candidate set -- no signal survives truncation unchanged.
     A UserWarning states this on each call unless
-    warn_truncation=False (use that only when the lists are in
-    fact complete, or the warning is already on record).
+    warn_truncation=False, or complete=True when the lists are
+    in fact the complete candidate set (a 3-class classifier's
+    full output adapted here is not truncated, and warning
+    about distortion that does not apply trains users to ignore
+    the warning where it matters). case_ids: one per case,
+    carried on the result's .case_ids.
     """
     topk_cases = list(topk_cases)
     gold = list(gold) if gold is not None else [None] * len(topk_cases)
@@ -185,9 +206,12 @@ def from_topk(topk_cases, gold=None, groups=None, warn_truncation=True):
         cases.append(_finite_scores(
             [score for _, score in pairs], "case %d" % i))
         gold_out.append(_gold_index(g, case_labels))
-    if warn_truncation:
+    if warn_truncation and not complete:
         warnings.warn(_TOPK_WARNING, UserWarning, stacklevel=2)
-    return cases, gold_out, labels, groups
+    return AdapterResult(
+        cases, gold_out, labels, groups,
+        case_ids=_aligned_optional(case_ids, len(cases),
+                                   "case_ids"))
 
 
 def from_jsonl(source, warn_truncation=True):
@@ -205,6 +229,7 @@ def from_jsonl(source, warn_truncation=True):
     Gold may be under gold/answer/correct/label_true, as a label,
     an index, null (unknown) or "!wrong"; a gold label absent from
     the candidates becomes KNOWN_WRONG. Group under group/batch.
+    Case identity under case_id/id is carried on .case_ids.
     Lines using a topk/top_k key trigger the truncation warning
     (see from_topk) unless warn_truncation=False. Malformed lines
     raise ValueError naming the line number.
@@ -233,7 +258,7 @@ def from_jsonl(source, warn_truncation=True):
             records.append((line_no, _parse_json_line(
                 str(line).lstrip("\ufeff"), line_no)))
 
-    cases, gold, labels, groups = [], [], [], []
+    cases, gold, labels, groups, case_ids = [], [], [], [], []
     saw_topk = False
     for line_no, record in records:
         if not isinstance(record, dict):
@@ -248,6 +273,9 @@ def from_jsonl(source, warn_truncation=True):
         group = record.get("group", record.get("batch"))
         if _is_missing(group):
             group = None
+        case_id = record.get("case_id", record.get("id"))
+        if _is_missing(case_id):
+            case_id = None
         if "scores" in record:
             scores = _finite_scores(record["scores"],
                                     "line %d" % line_no)
@@ -287,9 +315,11 @@ def from_jsonl(source, warn_truncation=True):
         except ValueError as exc:
             raise ValueError("line %d: %s" % (line_no, exc))
         groups.append(group)
+        case_ids.append(case_id)
     if saw_topk and warn_truncation:
         warnings.warn(_TOPK_WARNING, UserWarning, stacklevel=2)
-    return cases, gold, labels, groups
+    return AdapterResult(cases, gold, labels, groups,
+                         case_ids=case_ids)
 
 
 def _parse_json_line(line, line_no):
@@ -325,6 +355,7 @@ def from_dataframe(frame, case="case_id", candidate="candidate",
     anything exposing to_dict("records") or columns + __getitem__,
     and with a plain list of row dicts.
 
+    The case column's values are carried on .case_ids.
     Missing gold/group cells (None, blank, NaN) are ignored row by
     row, so a NaN on one row cannot erase a label recorded on
     another; conflicting gold/group values within a case and
@@ -373,11 +404,12 @@ def from_dataframe(frame, case="case_id", candidate="candidate",
         labels.append(entry["labels"])
         groups.append(entry["group"])
         gold_out.append(_gold_index(entry["gold"], entry["labels"]))
-    return cases, gold_out, labels, groups
+    return AdapterResult(cases, gold_out, labels, groups,
+                         case_ids=order)
 
 
 def from_predict_proba(estimator, X, labels=None, gold=None,
-                       groups=None):
+                       groups=None, case_ids=None):
     """Adapt a scikit-learn-style estimator, duck-typed.
 
     Calls estimator.predict_proba(X); labels default to
@@ -441,14 +473,17 @@ def from_predict_proba(estimator, X, labels=None, gold=None,
             "distribution (truncated probabilities?)" % off_sum,
             UserWarning, stacklevel=2)
     gold_out = [_gold_index(g, labels, missing="error") for g in gold]
-    return cases, gold_out, [list(labels) for _ in rows], groups
+    return AdapterResult(
+        cases, gold_out, [list(labels) for _ in rows], groups,
+        case_ids=_aligned_optional(case_ids, len(rows),
+                                   "case_ids"))
 
 
 # -- grouped split ---------------------------------------------------------
 
 
 def grouped_split(cases, gold, groups, calibration_share=0.5, seed=0,
-                  labels=None):
+                  labels=None, case_ids=None):
     """Split calibration/test by whole groups: no group leakage.
 
     Cases sharing a group (instruction family, shift, site,
@@ -459,9 +494,25 @@ def grouped_split(cases, gold, groups, calibration_share=0.5, seed=0,
     calibration_share of cases; the achieved share is reported.
     Whole groups cannot always hit the share exactly -- read
     calibration_share in the result, not the requested value.
-    Returns {"calibration": {...}, "test": {...},
-             "calibration_share": achieved} where each side holds
-    cases/gold/groups (and labels, if given) plus source indices.
+
+    Warning on semantics: group is the split unit, not a
+    reporting stratum. Passing a label-like column (topic,
+    length bucket, intent family) holds whole subpopulations
+    out -- calibration and test become different populations.
+    The result names the groups on each side
+    (calibration_groups/test_groups) so that is visible, and
+    CLI/quick_report state it in the report header.
+
+    labels: flat shared list or per-case lists. case_ids: one
+    per case, carried to each side. Returns
+    {"calibration": {...}, "test": {...},
+     "calibration_share": achieved, "calibration_groups": [...],
+     "test_groups": [...]} where each side holds
+    cases/gold/groups (and labels/case_ids, if given) plus
+    source indices. Runs in O(n + G log G) per improvement
+    round for G groups; the previous swap search was O(G^2)
+    per round with list-membership scans and took seconds at
+    n=1,000 mostly-unique groups.
     """
     cases, gold, groups = list(cases), list(gold), list(groups)
     if not (len(cases) == len(gold) == len(groups)) or not cases:
@@ -471,9 +522,9 @@ def grouped_split(cases, gold, groups, calibration_share=0.5, seed=0,
     if not 0.0 < calibration_share < 1.0:
         raise ValueError("calibration_share must be in (0, 1)")
     if labels is not None:
-        labels = list(labels)
-        if len(labels) != len(cases):
-            raise ValueError("labels must align with cases")
+        labels = _normalise_labels(labels, cases)
+    case_ids = _aligned_optional(case_ids, len(cases), "case_ids") \
+        if case_ids is not None else None
 
     by_group = {}
     for i, group in enumerate(groups):
@@ -490,78 +541,140 @@ def grouped_split(cases, gold, groups, calibration_share=0.5, seed=0,
     # Greedy by closeness: take a group when it moves the
     # calibration count closer to the target (overshooting a
     # little beats undershooting a lot), never taking every case.
-    cal_groups = []
+    cal_set = set()
     cal_n = 0
     for group in group_ids:
         if cal_n + sizes[group] >= len(cases):
             continue
         if abs(cal_n + sizes[group] - target) < abs(cal_n - target) \
                 or cal_n == 0:
-            cal_groups.append(group)
+            cal_set.add(group)
             cal_n += sizes[group]
-    if not cal_groups or cal_n == len(cases):
+    if not cal_set or cal_n == len(cases):
         # One giant group dominates: smallest group becomes test.
         smallest = min(group_ids, key=lambda g: sizes[g])
-        cal_groups = [g for g in group_ids if g != smallest]
-        cal_n = sum(sizes[g] for g in cal_groups)
-    # Local improvement: single-group adds, removals and swaps
-    # that move the achieved share closer to the target, keeping
-    # both sides non-empty. Deterministic given the seeded order.
-    improved = True
-    while improved:
-        improved = False
+        cal_set = set(g for g in group_ids if g != smallest)
+        cal_n = sum(sizes[g] for g in cal_set)
+    # Local improvement: best single-group add/remove/swap that
+    # moves the achieved share closer to the target, keeping both
+    # sides non-empty. Deterministic given the seeded order.
+    # Swaps are found by size, not by enumerating pairs: a swap
+    # changes cal_n by (size_in - size_out), so for each out
+    # group only in-groups with size near (target - cal_n +
+    # size_out) can be optimal -- bisect the sorted in-sizes.
+    while True:
         current = abs(cal_n - target)
-        moves = []
-        for group in group_ids:
-            if group in cal_groups:
-                if len(cal_groups) > 1:
-                    moves.append((abs(cal_n - sizes[group] - target),
-                                  ("remove", group, None)))
-            elif cal_n + sizes[group] < len(cases):
-                moves.append((abs(cal_n + sizes[group] - target),
-                              ("add", group, None)))
-        for out_group in list(cal_groups):
-            for in_group in group_ids:
-                if in_group in cal_groups:
+        if current < 1e-9:
+            break
+        best = None  # (new_diff, kind, first, second)
+
+        def consider(new_n, kind, first, second=None):
+            nonlocal best
+            if 0 < new_n < len(cases):
+                diff = abs(new_n - target)
+                if best is None or diff < best[0] - 1e-12:
+                    best = (diff, kind, first, second)
+
+        test_groups = [g for g in group_ids if g not in cal_set]
+        for group in test_groups:
+            consider(cal_n + sizes[group], "add", group)
+        if len(cal_set) > 1:
+            for group in group_ids:
+                if group in cal_set:
+                    consider(cal_n - sizes[group], "remove", group)
+        if test_groups and cal_set:
+            in_by_size = sorted(test_groups,
+                                key=lambda g: sizes[g])
+            in_sizes = [sizes[g] for g in in_by_size]
+            needed = target - cal_n  # ideal size_in - size_out
+            for out_group in group_ids:
+                if out_group not in cal_set:
                     continue
-                new_n = cal_n - sizes[out_group] + sizes[in_group]
-                if 0 < new_n < len(cases):
-                    moves.append((abs(new_n - target),
-                                  ("swap", out_group, in_group)))
-        moves.sort(key=lambda move: move[0])
-        if moves and moves[0][0] < current - 1e-9:
-            _, (kind, first, second) = moves[0]
-            if kind == "remove":
-                cal_groups.remove(first)
-                cal_n -= sizes[first]
-            elif kind == "add":
-                cal_groups.append(first)
-                cal_n += sizes[first]
-            else:
-                cal_groups.remove(first)
-                cal_groups.append(second)
-                cal_n += sizes[second] - sizes[first]
-            improved = True
-    cal_idx = [i for group in cal_groups for i in by_group[group]]
-    cal_set = set(cal_idx)
-    test_idx = [i for i in range(len(cases)) if i not in cal_set]
+                ideal_in = needed + sizes[out_group]
+                pos = bisect.bisect_left(in_sizes, ideal_in)
+                for candidate in (pos - 1, pos, pos + 1):
+                    if 0 <= candidate < len(in_by_size):
+                        in_group = in_by_size[candidate]
+                        consider(cal_n - sizes[out_group]
+                                 + sizes[in_group],
+                                 "swap", out_group, in_group)
+        if best is None or best[0] >= current - 1e-9:
+            break
+        _, kind, first, second = best
+        if kind == "remove":
+            cal_set.discard(first)
+            cal_n -= sizes[first]
+        elif kind == "add":
+            cal_set.add(first)
+            cal_n += sizes[first]
+        else:
+            cal_set.discard(first)
+            cal_set.add(second)
+            cal_n += sizes[second] - sizes[first]
+    cal_idx = [i for group in group_ids if group in cal_set
+               for i in by_group[group]]
+    cal_index_set = set(cal_idx)
+    test_idx = [i for i in range(len(cases))
+                if i not in cal_index_set]
 
     def side(indices):
+        ordered = sorted(indices)
         out = {
-            "indices": sorted(indices),
-            "cases": [cases[i] for i in sorted(indices)],
-            "gold": [gold[i] for i in sorted(indices)],
-            "groups": [groups[i] for i in sorted(indices)],
+            "indices": ordered,
+            "cases": [cases[i] for i in ordered],
+            "gold": [gold[i] for i in ordered],
+            "groups": [groups[i] for i in ordered],
         }
         if labels is not None:
-            out["labels"] = [labels[i] for i in sorted(indices)]
+            out["labels"] = [labels[i] for i in ordered]
+        if case_ids is not None:
+            out["case_ids"] = [case_ids[i] for i in ordered]
         return out
 
     return {
         "calibration": side(cal_idx),
         "test": side(test_idx),
         "calibration_share": len(cal_idx) / len(cases),
+        "calibration_groups": sorted(
+            (g for g in group_ids if g in cal_set), key=str),
+        "test_groups": sorted(
+            (g for g in group_ids if g not in cal_set), key=str),
     }
+
+
+def _describe_grouped_split(parts):
+    """Loud header text for a grouped split: warning + group names.
+
+    group is the split unit, not a reporting stratum -- the
+    trap is a label-like group column (topic, length bucket)
+    silently holding whole subpopulations out. Naming the
+    groups on each side makes that visible in the report a
+    reader forwards.
+    """
+    def names(groups):
+        shown = [str(g) for g in groups[:12]]
+        if len(groups) > 12:
+            shown.append("... (+%d more)" % (len(groups) - 12))
+        return ", ".join(shown)
+
+    cal_groups = parts["calibration_groups"]
+    test_groups = parts["test_groups"]
+    text = (
+        "WARNING: group is the split unit, not a reporting "
+        "stratum: whole groups are held out, so calibration "
+        "and test contain different groups. Calibration "
+        "groups (%d): %s. Test groups (%d): %s."
+        % (len(cal_groups), names(cal_groups),
+           len(test_groups), names(test_groups)))
+    if len(cal_groups) + len(test_groups) <= 10:
+        text += (
+            " Only %d groups in total: if group is a label or "
+            "stratum (topic, length bucket, family) rather "
+            "than a batch/cluster id, calibration and test are "
+            "different subpopulations and the rates below "
+            "measure that shift, not ordinary held-out "
+            "performance." % (len(cal_groups) + len(test_groups)))
+    return text
 
 
 # -- which cases to label next ----------------------------------------------
@@ -598,11 +711,10 @@ def rank_label_next(gate, cases, labels=None, limit=None):
                              "or None, got %d" % limit)
     cases = list(cases)
     if labels is not None:
-        labels = list(labels)
-        if len(labels) != len(cases):
-            raise ValueError("labels must align with cases "
-                             "(%d labels, %d cases)"
-                             % (len(labels), len(cases)))
+        # Flat shared labels broadcast; per-case lists as before.
+        labels = _normalise_labels(labels, cases)
+        if all(entry is None for entry in labels):
+            labels = None
     if not cases:
         return []
     confs = [confidence(scores, gate.signal, gate.score_type)

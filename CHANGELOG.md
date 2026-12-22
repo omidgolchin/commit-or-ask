@@ -1,5 +1,58 @@
 # Changelog
 
+## Unreleased
+- Real-data fixes (2026-12-22, from BANKING77 / AG News / FEVER
+  runs in `experiments/real-data-2026-12-22/`; version stays
+  0.5.0 until release):
+  - Performance: rank-based AUROC O(n log n) everywhere (gate,
+    compare_signals bootstrap via counted resamples); threshold
+    search (price/budget/ceiling, compare, escalation grid) is
+    a sorted-prefix sweep instead of rescanning per candidate;
+    bootstrap delta_L/ask-rate use per-unit aggregates;
+    `grouped_split` swap search bisects by group size instead
+    of O(G^2) pair enumeration with list scans.
+  - Labels: flat shared label list accepted (broadcast) in
+    triage/flag_cases/review_queue/quick_report (and
+    decide_many/rank_label_next/grouped_split), per-case lists
+    kept; errors name both shapes; quick_report validates flat
+    labels instead of silently ignoring them.
+  - case_id preservation: adapters and `read_logged_scores`
+    return an `AdapterResult` (still unpacks as the 4-tuple)
+    carrying `.case_ids`; CLI triage/review queues carry the
+    input case_id into exports. `review_queue`/`triage`/
+    `flag_cases`/`quick_report` accept per-case `contexts`
+    reviewer payload, included in CSV/JSONL/markdown exports.
+  - Degeneracy warnings: priced thresholds that always-ask or
+    always-commit on calibration are flagged in
+    `threshold_info` (`cost_ratio=N` entries) and warned at
+    fit; evaluate rows and markdown call out degenerate doors.
+    `EscalationGate` warns at fit that one tier is dominated
+    (constant tier losses: the cheaper effective price always
+    wins), exposes `dominated_tier`/`fit_rates`/effective
+    prices, and documents the price-ordering consequence.
+  - `markdown_report(context=...)`: a string is one block, a
+    list is lines; other types raise instead of rendering a
+    string character-per-line.
+  - Report honesty: bootstrap unit and n_groups stated in
+    markdown (with a few-clusters caveat); thresholds printed
+    with adaptive precision so distinct cuts never render
+    identically; per-group table states its price.
+  - CLI/quick_report grouped split warns loudly that group is
+    the split unit (not a reporting stratum) and names the
+    groups on each side, in stderr (CLI) and the report header.
+  - `check_scores` saturation also triggers on margin share
+    (>=10% of margins > 0.99), not only score range > 50;
+    `from_topk(complete=True)` suppresses the truncation
+    warning for complete candidate lists.
+  - New, admission-gated in `docs/admission-gate.md`:
+    `fit_temperature`/`apply_temperature` (NLL temperature for
+    saturated scores), `write_logged_scores` (writer
+    round-tripping `read_logged_scores`, incl. top-k
+    known-wrong encoding), `score_type="scores"` (generic
+    similarities/raw scores: raw margin, no probabilities
+    warning), and answer-reliability sensitivity rows in
+    `evaluate`/`build_report`/markdown (default 1.0/0.9/0.8).
+
 ## 0.5.0
 - External-review fixes (2026-12-21): `evaluate`/`build_report`
   default to the cost ratios the gate was fitted for; CLI

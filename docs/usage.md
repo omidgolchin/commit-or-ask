@@ -20,7 +20,12 @@ commit-or-ask report logged.csv --cost-ratio 20 --out report.md
 
 Read the report's delta_L (loss saved vs always committing, with
 interval), asks and wrong commits per 100, the random-gate control,
-and the signal AUROC. If AUROC is near 0.5 or the gate does not beat
+the signal AUROC, the answer-reliability sensitivity rows, and
+any degenerate-door callout (a door asking 100/100 prices
+always-asking, not signal quality). If a group column is
+present, the split holds whole groups out — group is the split
+unit, not a reporting stratum — and the header warns and names
+the groups on each side; check that is what you meant. If AUROC is near 0.5 or the gate does not beat
 the random control, the signal does not support a gate on your data —
 that is a finding, not a failure of the tool.
 
@@ -28,7 +33,10 @@ that is a finding, not a failure of the tool.
 - `triage(cases, labels=..., limit=50)` -- most uncertain first.
 - `flag_cases(cases, share=0.2)` or `below=X` -- flag, act on
   nothing; basis stated on every row.
-- `review_queue(cases, out="queue.csv")` -- annotator-ready file.
+- `review_queue(cases, labels=names, case_ids=ids,
+  contexts=texts, out="queue.csv")` -- annotator-ready file;
+  labels may be a flat shared list or per-case lists, case_id
+  and context payload travel into the export.
 - `uncertainty_curve(cases)` -- flag-share cuts, no threshold.
 - `quick_report("logged.csv")` -- full report with gold, triage
   report without; never an invented delta_L.
@@ -53,10 +61,25 @@ budget/target rows; `--budget` / `--risk-ceiling` /
   ask as little as possible while meeting an error ceiling on
   calibration data. Check `gate.threshold_info` before deploying.
 
+## Score types and saturated scores
+`score_type="logits"` (softmax), `"probabilities"`, or
+`"scores"` for generic similarities/raw scores (cosines:
+raw top1-top2 margin, no probabilities warning, thresholds in
+raw units). If `check_scores` warns margins are saturated
+(>=10% above 0.99, or huge score ranges), fit a temperature on
+calibration data -- `fit_temperature` / `apply_temperature` --
+then refit the gate on scaled scores. To write logged scores
+for the CLI, `write_logged_scores(cases, gold, labels, path,
+top_k=...)` round-trips `read_logged_scores`, including
+known-wrong gold outside a logged top-k.
+
 ## Calibration discipline
 Fit thresholds on calibration data only; evaluate on held-out data.
 Split by group (instruction family, shift, site) with `grouped_split`
-when cases come in related batches. The API helps -- it refuses to
+when cases come in related batches. Group is the split unit,
+not a reporting stratum: label-like groups hold whole
+subpopulations out, and CLI/quick_report say so loudly with
+the group names per side. The API helps -- it refuses to
 evaluate a cost ratio the gate was not fitted for, refitting clears
 old thresholds, and changing gate settings invalidates them -- but
 it cannot enforce the split: nothing stops `fit()` on test data.
@@ -82,5 +105,8 @@ in `docs/sequential.md`, evidence in `experiments/`.
 ## Limits
 See "Honest limits" in the README before believing a number:
 the gate is only as good as the signal's ranking of errors,
-thresholds do not transfer under shift, and asking resolves a
-case only as often as `answer_reliability` says it does.
+thresholds do not transfer under shift, asking resolves a
+case only as often as `answer_reliability` says it does (read
+the sensitivity rows), a priced door can degenerate to
+always-ask, and `EscalationGate`'s cheaper tier dominates the
+other (two effective actions; `dominated_tier` names it).

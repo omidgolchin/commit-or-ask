@@ -6,6 +6,7 @@ renders an evaluate() result dict you already have.
 """
 
 from .gate import (
+    _format_number,
     evaluate,
     group_report,
     n_for_selective_risk,
@@ -47,6 +48,41 @@ def _fmt(value, digits=3):
     return "%.*f" % (digits, value)
 
 
+def _context_lines(context):
+    """Validate/normalise markdown_report context.
+
+    A string is one block (rendered as-is, line breaks kept);
+    a list/tuple is one line per element. Anything else is an
+    error -- iterating a string character-per-line was the
+    silent failure this guards (context="one line" rendering
+    o/n/e/... down the page).
+    """
+    if context is None:
+        return []
+    if isinstance(context, str):
+        return [_escape_md_preserving_lines(context)] \
+            if context else []
+    if isinstance(context, (list, tuple)):
+        lines = []
+        for entry in context:
+            if not isinstance(entry, str):
+                raise TypeError(
+                    "context lines must be strings, got %r; pass "
+                    "context as a single string (one block) or a "
+                    "list of strings (one line each)" % (entry,))
+            lines.append(_escape_md(entry))
+        return lines
+    raise TypeError(
+        "context must be a string (one block) or a list of "
+        "strings (one line each), got %s"
+        % type(context).__name__)
+
+
+def _escape_md_preserving_lines(value):
+    return "\n".join(_escape_md(line)
+                     for line in str(value).splitlines())
+
+
 def _curve_rows(curve, coverages=(0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.0)):
     rows = []
     for target in coverages:
@@ -68,15 +104,22 @@ def markdown_report(result, curve=None, groups=None, shift=None,
 
     curve: risk_coverage() output, optional. groups: group_report()
     output, optional. shift: shift_check() output, optional.
-    context: optional list of plain-language lines stating how the
+    context: optional plain-language context stating how the
     numbers were produced (calibration size, split, signal, score
     type, chosen cost ratio and doors); rendered under the title.
-    Budget/target rows state the cost ratio they are priced at.
+    A string is one block; a list of strings is one line each;
+    anything else raises TypeError. Budget/target rows state the
+    cost ratio they are priced at. Thresholds are printed with
+    enough digits that distinct cuts never render identically.
+    The bootstrap unit (cases vs whole groups, and how many
+    groups) is stated, as are degenerate always-ask/always-
+    commit doors and the answer-reliability sensitivity rows
+    evaluate() computed.
     """
     lines = ["# %s" % _escape_md(title), ""]
-    for line in context or []:
-        lines.append(_escape_md(line))
-    if context:
+    context_lines = _context_lines(context)
+    lines.extend(context_lines)
+    if context_lines:
         lines.append("")
     lines.append(
         "Test cases: %d known-gold of %d total "
@@ -90,6 +133,31 @@ def markdown_report(result, curve=None, groups=None, shift=None,
            100.0 * result["error_rate_always_commit"],
            _fmt(result.get("auroc")), result["answer_reliability"]))
     bootstrap = result.get("bootstrap") or {}
+    if bootstrap:
+        if not bootstrap.get("n_boot"):
+            lines.append(
+                "Bootstrap: n_boot=0, so no intervals are shown; "
+                "delta_L values are point estimates only.")
+        elif bootstrap.get("unit") == "group":
+            n_groups = bootstrap.get("n_groups")
+            lines.append(
+                "Bootstrap: %d resamples of whole groups "
+                "(%s groups among known-gold test cases), "
+                "threshold held fixed. Intervals reflect group-"
+                "level sampling noise.%s"
+                % (bootstrap["n_boot"], n_groups,
+                   (" With only %s groups the interval itself is "
+                    "unreliable -- few clusters, wide interval; "
+                    "read it as a warning, not a measurement."
+                    % n_groups)
+                   if isinstance(n_groups, int) and n_groups < 10
+                   else ""))
+        else:
+            lines.append(
+                "Bootstrap: %d resamples of single cases, "
+                "threshold held fixed. Intervals reflect test "
+                "sampling noise, not calibration noise."
+                % bootstrap["n_boot"])
     if bootstrap.get("single_group_fallback"):
         lines.append(
             "Bootstrap note: only one distinct group among "
@@ -111,13 +179,20 @@ def markdown_report(result, curve=None, groups=None, shift=None,
                  "loss | random-gate loss | delta_L [95% CI] |")
     lines.append("|---|---|---|---|---|---|---|---|---|")
 
+    all_thresholds = [
+        summary["threshold"]
+        for summary in list(result["by_cost_ratio"].values())
+        + list((result.get("by_threshold") or {}).values())]
+
     def row(name, summary):
         ci = summary.get("delta_L_ci")
         ci_text = (" [%s, %s]" % (_fmt(ci[0]), _fmt(ci[1]))
                    if ci else "")
         return ("| %s | %s | %.1f | %.1f | %s | %s | %s | %s | "
                 "%s%s |"
-                % (name, _fmt(summary["threshold"]),
+                % (name,
+                   _format_number(summary["threshold"],
+                                  all_thresholds),
                    summary["asks_per_100"],
                    summary["wrong_commits_per_100"],
                    _fmt(summary["selective_risk"]),
@@ -137,6 +212,39 @@ def markdown_report(result, curve=None, groups=None, shift=None,
             label = "%s (priced at cost ratio %g)" % (name, priced)
         lines.append(row(_escape_md(label), summary))
     lines.append("")
+    for ratio in sorted(result["by_cost_ratio"]):
+        summary = result["by_cost_ratio"][ratio]
+        if summary.get("degeneracy"):
+            lines.append("**Degenerate door:** %s"
+                         % _escape_md(summary["degeneracy"]))
+            lines.append("")
+    for name in sorted(result.get("by_threshold") or {}):
+        summary = result["by_threshold"][name]
+        if summary.get("degeneracy"):
+            lines.append("**Degenerate door:** %s"
+                         % _escape_md(summary["degeneracy"]))
+            lines.append("")
+    sensitivity = result.get("reliability_sensitivity") or []
+    if len(sensitivity) > 1:
+        lines.append("Answer-reliability sensitivity (primary "
+                     "door, cost ratio %g, threshold held fixed "
+                     "at the fitted value; point estimates, no "
+                     "interval). The headline delta_L assumes "
+                     "reliability %.2f; if answers resolve less "
+                     "often, the saving shrinks and can flip sign:"
+                     % (sensitivity[0].get("cost_ratio", 0),
+                        result["answer_reliability"]))
+        lines.append("")
+        lines.append("| answer reliability | asks /100 | wrong "
+                     "commits /100 | delta_L |")
+        lines.append("|---|---|---|---|")
+        for entry in sensitivity:
+            lines.append("| %.2f | %.1f | %.1f | %s |"
+                         % (entry["answer_reliability"],
+                            entry["asks_per_100"],
+                            entry["wrong_commits_per_100"],
+                            _fmt(entry["delta_L"])))
+        lines.append("")
     lines.append("Loss is in units of one ask. Negative delta_L: "
                  "the gate saves that much per case. The random "
                  "gate asks at the same rate with no signal; "
@@ -167,17 +275,33 @@ def markdown_report(result, curve=None, groups=None, shift=None,
     if groups:
         lines.append("## Per group")
         lines.append("")
+        prices = sorted(set(
+            summary.get("priced_at_cost_ratio")
+            for summary in groups.values()
+            if summary.get("priced_at_cost_ratio") is not None))
+        if len(prices) == 1:
+            lines.append(
+                "Per-group rows are priced at cost ratio %g "
+                "(the primary door), whatever grid the table "
+                "above shows." % prices[0])
+            lines.append("")
         lines.append("| group | n | asks /100 | wrong commits /100 "
-                     "| selective risk | delta_L |")
-        lines.append("|---|---|---|---|---|---|")
+                     "| selective risk | delta_L%s |"
+                     % (" | priced at cost ratio"
+                        if len(prices) > 1 else ""))
+        lines.append("|---|---|---|---|---|---|%s|"
+                     % ("---|" if len(prices) > 1 else ""))
         for name in sorted(groups, key=lambda g: str(g)):
             summary = groups[name]
-            lines.append("| %s | %d | %s | %s | %s | %s |"
+            lines.append("| %s | %d | %s | %s | %s | %s%s |"
                          % (_escape_md(name), summary["n"],
                             _fmt(summary["asks_per_100"], 1),
                             _fmt(summary["wrong_commits_per_100"], 1),
                             _fmt(summary["selective_risk"]),
-                            _fmt(summary["delta_L"])))
+                            _fmt(summary["delta_L"]),
+                            (" | %g" % summary[
+                                "priced_at_cost_ratio"]
+                             if len(prices) > 1 else "")))
         lines.append("")
 
     if shift is not None:
@@ -221,17 +345,27 @@ def markdown_report(result, curve=None, groups=None, shift=None,
 def build_report(gate, test_cases, test_gold, cost_ratios=None,
                  groups=None, threshold_names=None, shift=None,
                  title="Commit-or-ask report", n_boot=1000, seed=0,
-                 context=None):
+                 context=None,
+                 reliability_sensitivity=(1.0, 0.9, 0.8)):
     """Evaluate a fitted gate and render the markdown one-pager.
 
     Includes the risk-coverage curve, per-group table when groups
     are given, and shift status when a shift_check() result is
     passed. Returns the markdown string.
+
+    Note groups does double duty, now stated in the report:
+    it adds the per-group table (priced at the primary cost
+    ratio, stated there) AND switches the delta_L bootstrap to
+    whole-group resampling (unit and n_groups stated in the
+    report header). context: string (one block) or list of
+    strings (lines); see markdown_report.
     """
-    result = evaluate(gate, test_cases, test_gold,
-                      cost_ratios=cost_ratios, groups=groups,
-                      threshold_names=threshold_names,
-                      n_boot=n_boot, seed=seed)
+    result = evaluate(
+        gate, test_cases, test_gold,
+        cost_ratios=cost_ratios, groups=groups,
+        threshold_names=threshold_names,
+        n_boot=n_boot, seed=seed,
+        reliability_sensitivity=reliability_sensitivity)
     curve = risk_coverage(gate, test_cases, test_gold)
     group_table = None
     if groups is not None and any(g is not None for g in groups):

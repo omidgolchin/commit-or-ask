@@ -11,6 +11,10 @@ from .adapters import (
 )
 from .gate import (
     KNOWN_WRONG,
+    AdapterResult,
+    apply_temperature,
+    fit_temperature,
+    write_logged_scores,
     Decision,
     EscalationGate,
     Gate,
@@ -56,6 +60,7 @@ __version__ = "0.5.0"
 
 __all__ = [
     "KNOWN_WRONG",
+    "AdapterResult",
     "Decision",
     "Episode",
     "SequentialGate",
@@ -70,6 +75,7 @@ __all__ = [
     "Step",
     "EscalationGate",
     "Gate",
+    "apply_temperature",
     "auroc",
     "build_report",
     "cost_worksheet",
@@ -80,6 +86,7 @@ __all__ = [
     "evaluate_sequential",
     "confidence",
     "evaluate",
+    "fit_temperature",
     "from_dataframe",
     "from_jsonl",
     "from_predict_proba",
@@ -98,5 +105,6 @@ __all__ = [
     "shift_check",
     "simulate_policy",
     "signals",
+    "write_logged_scores",
     "to_probabilities",
 ]

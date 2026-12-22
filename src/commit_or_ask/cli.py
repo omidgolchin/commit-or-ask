@@ -18,6 +18,11 @@ or a .jsonl file in any shape from_jsonl accepts. Cases are split
 calibration/test by group when groups are present (no leakage),
 otherwise by seeded shuffle. The threshold is fitted on the
 calibration half only; the report is measured on the test half.
+group is the split unit, not a reporting stratum: a label-like
+group column (topic, length bucket) holds whole subpopulations
+out, so grouped runs warn loudly (stderr and report header)
+and name the groups on each side. triage queues carry the
+input case_id so rows join back to source cases.
 
 Door combination rules (consistent with Gate.fit): --cost-ratio
 always sets the price (default 20) and its row always appears in
@@ -37,8 +42,8 @@ import random
 import sys
 import warnings
 
-from .adapters import from_jsonl, grouped_split
-from .gate import Gate, read_logged_scores
+from .adapters import _describe_grouped_split, from_jsonl, grouped_split
+from .gate import Gate, _format_number, read_logged_scores
 from .report import build_report
 from .partial import quick_report, review_queue, uncertainty_curve
 
@@ -51,17 +56,21 @@ def _load(path):
     return read_logged_scores(path), "CSV"
 
 
-def _split(cases, gold, labels, groups, share, seed):
+def _split(cases, gold, labels, groups, share, seed,
+           case_ids=None):
     """Returns (calibration, test, split_description)."""
     if groups and any(g is not None for g in groups) \
             and len(set(groups)) >= 2:
         split = grouped_split(cases, gold, groups,
                               calibration_share=share, seed=seed,
-                              labels=labels)
+                              labels=labels, case_ids=case_ids)
+        warning = _describe_grouped_split(split)
+        print("warning: %s" % warning, file=sys.stderr)
         description = (
             "grouped split by group id (no group on both sides), "
             "requested calibration share %.2f, achieved %.2f, "
-            "seed %d" % (share, split["calibration_share"], seed))
+            "seed %d. %s"
+            % (share, split["calibration_share"], seed, warning))
         return split["calibration"], split["test"], description
     order = list(range(len(cases)))
     random.Random(seed).shuffle(order)
@@ -75,6 +84,8 @@ def _split(cases, gold, labels, groups, share, seed):
             "gold": [gold[i] for i in indices],
             "labels": [labels[i] for i in indices],
             "groups": [groups[i] for i in indices],
+            "case_ids": ([case_ids[i] for i in indices]
+                         if case_ids is not None else None),
         }
 
     description = ("seeded shuffle split (no usable groups), "
@@ -84,20 +95,23 @@ def _split(cases, gold, labels, groups, share, seed):
 
 
 def _run(args):
-    (cases, gold, labels, groups), input_format = _load(args.path)
+    result, input_format = _load(args.path)
+    cases, gold, labels, groups = result
+    case_ids = result.case_ids
     known = sum(1 for g in gold if g is not None)
     if known < 10 or len(cases) < 20:
         # Partial use: no priced estimate is honest here, but the
         # ranking is. Same command, degraded output, stated plainly.
         return quick_report(
-            (cases, gold, labels, groups), signal=args.signal,
+            result, signal=args.signal,
             score_type=args.score_type, cost_ratio=args.cost_ratio,
             budget=args.budget, top_k=args.top_k)
     if len(cases) < 4:
         raise ValueError("need at least 4 logged cases to split "
                          "calibration/test, got %d" % len(cases))
     calibration, test, split_description = _split(
-        cases, gold, labels, groups, args.split, args.seed)
+        cases, gold, labels, groups, args.split, args.seed,
+        case_ids=case_ids)
     gate = Gate(signal=args.signal, cost_ratio=args.cost_ratio,
                 score_type=args.score_type,
                 answer_reliability=args.answer_reliability,
@@ -165,8 +179,10 @@ def _run(args):
 
 
 def _run_triage(args):
-    (cases, gold, labels, groups), _fmt = _load(args.path)
+    result, _fmt = _load(args.path)
+    cases, gold, labels, groups = result
     rows = review_queue(cases, labels=labels, groups=groups,
+                        case_ids=result.case_ids,
                         signal=args.signal,
                         score_type=args.score_type,
                         limit=args.limit, share=args.share,
@@ -178,12 +194,17 @@ def _run_triage(args):
              "",
              "| rank | case | top pick | runner-up | confidence |",
              "|---|---|---|---|---|"]
+    confidences = [row["confidence"] for row in rows]
     for row in rows:
-        lines.append("| %d | %d | %s | %s | %.3f |" % (
-            row["rank"], row["index"],
+        case = row.get("case_id")
+        if case is None:
+            case = row["index"]
+        lines.append("| %d | %s | %s | %s | %s |" % (
+            row["rank"],
+            str(case).replace("|", "\\|"),
             str(row["label"]).replace("|", "\\|"),
             str(row["runner_up_label"]).replace("|", "\\|"),
-            row["confidence"]))
+            _format_number(row["confidence"], confidences)))
     return "\n".join(lines)
 
 
@@ -200,17 +221,20 @@ def _run_curve(args):
              "| flag share | confidence cut | flagged | mean "
              "confidence flagged | unflagged |",
              "|---|---|---|---|---|"]
+    cuts = [point["threshold"] for point in curve["points"]]
     for point in curve["points"]:
-        lines.append("| %.0f%% | %.3f | %d (%.1f%%) | %.3f | %s |"
-                     % (100 * point["share"], point["threshold"],
+        lines.append("| %.0f%% | %s | %d (%.1f%%) | %s | %s |"
+                     % (100 * point["share"],
+                        _format_number(point["threshold"], cuts),
                         point["flagged"],
                         100 * point["flagged_share"],
-                        point["mean_confidence_flagged"],
-                        ("%.3f" % point["mean_confidence_unflagged"]
-                         if point["mean_confidence_unflagged"]
-                         is not None else "n/a")))
+                        _format_number(
+                            point["mean_confidence_flagged"]),
+                        _format_number(
+                            point["mean_confidence_unflagged"])))
+    quantile_values = list(curve["quantiles"].values())
     lines += ["", "Confidence quantiles: " + ", ".join(
-        "%d%%=%.3f" % (100 * q, v)
+        "%d%%=%s" % (100 * q, _format_number(v, quantile_values))
         for q, v in sorted(curve["quantiles"].items())) + "."]
     return "\n".join(lines)
 
@@ -259,7 +283,7 @@ def main(argv=None):
         cmd.add_argument("--signal", default="margin",
                          choices=["margin", "top1", "entropy"])
         cmd.add_argument("--score-type", default="logits",
-                         choices=["logits", "probabilities"])
+                         choices=["logits", "probabilities", "scores"])
         cmd.add_argument("--answer-reliability", type=_finite_float,
                          default=1.0)
         cmd.add_argument("--top-k", type=int, default=None,
@@ -288,14 +312,14 @@ def main(argv=None):
     tri.add_argument("--signal", default="margin",
                      choices=["margin", "top1", "entropy"])
     tri.add_argument("--score-type", default="logits",
-                     choices=["logits", "probabilities"])
+                     choices=["logits", "probabilities", "scores"])
     cur = sub.add_parser(
         "curve", help="threshold-free flag-share cuts (no gold)")
     cur.add_argument("path", help="logged scores .csv or .jsonl")
     cur.add_argument("--signal", default="margin",
                      choices=["margin", "top1", "entropy"])
     cur.add_argument("--score-type", default="logits",
-                     choices=["logits", "probabilities"])
+                     choices=["logits", "probabilities", "scores"])
     args = parser.parse_args(argv)
     if args.command in ("triage", "curve"):
         if getattr(args, "share", None) is not None and not \

@@ -1,0 +1,760 @@
+{
+ "date": "2026-12-22",
+ "library_version": "0.5.0",
+ "data": {
+  "train.csv": {
+   "url": "https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/train.csv",
+   "bytes": 839073,
+   "sha256": "b06e26ac675513959a63135f11b94ea7786ed02da65db93a5650d8838cbc664b"
+  },
+  "test.csv": {
+   "url": "https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/test.csv",
+   "bytes": 239961,
+   "sha256": "d12d6e3bc4c3103966ae786dc435913c0c563dfa328f5a3646d0e62cfeeb474d"
+  },
+  "categories.json": {
+   "url": "https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/categories.json",
+   "bytes": 2036,
+   "sha256": "53261da888122daf2d120d925458631d9619e15d82e56052e7a42e535ce32b63"
+  },
+  "LICENSE": {
+   "url": "https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/LICENSE",
+   "bytes": 18650,
+   "sha256": "7e7170e3cebf88a9f60c7b8421418323c09304da1af4d5e90f4da1dc1c8a2661"
+  }
+ },
+ "n": {
+  "train": 10003,
+  "model": 8005,
+  "cal": 1998,
+  "test": 3080
+ },
+ "accuracy": {
+  "cal": 0.8153153153153153,
+  "test": 0.7883116883116883,
+  "top5_test": 0.9383116883116883
+ },
+ "auroc_margin": 0.8790898742685035,
+ "eval_by_cost_ratio": {
+  "5.0": {
+   "threshold": 0.9675210200227179,
+   "gate_loss": 0.5314935064935065,
+   "always_commit_loss": 1.0584415584415583,
+   "always_ask_loss": 1.0,
+   "random_gate_loss": 1.0358239163433969,
+   "delta_L": -0.5269480519480518,
+   "ask_rate": 0.38701298701298703,
+   "asks_per_100": 38.701298701298704,
+   "coverage": 0.612987012987013,
+   "wrong_commit_rate": 0.028896103896103895,
+   "wrong_commits_per_100": 2.8896103896103895,
+   "selective_risk": 0.047139830508474576,
+   "delta_L_ci": [
+    -0.5896103896103897,
+    -0.4662337662337662
+   ]
+  },
+  "20.0": {
+   "threshold": 0.9994627395216455,
+   "gate_loss": 0.6762987012987013,
+   "always_commit_loss": 4.233766233766233,
+   "always_ask_loss": 1.0,
+   "random_gate_loss": 2.2357606679035245,
+   "delta_L": -3.557467532467532,
+   "ask_rate": 0.6178571428571429,
+   "asks_per_100": 61.78571428571429,
+   "coverage": 0.3821428571428571,
+   "wrong_commit_rate": 0.002922077922077922,
+   "wrong_commits_per_100": 0.2922077922077922,
+   "selective_risk": 0.0076465590484282074,
+   "delta_L_ci": [
+    -3.85,
+    -3.2837662337662343
+   ]
+  },
+  "100.0": {
+   "threshold": 0.9999788052598266,
+   "gate_loss": 0.8798701298701299,
+   "always_commit_loss": 21.16883116883117,
+   "always_ask_loss": 1.0,
+   "random_gate_loss": 6.042207792207792,
+   "delta_L": -20.288961038961038,
+   "ask_rate": 0.75,
+   "asks_per_100": 75.0,
+   "coverage": 0.25,
+   "wrong_commit_rate": 0.0012987012987012987,
+   "wrong_commits_per_100": 0.12987012987012986,
+   "selective_risk": 0.005194805194805195,
+   "delta_L_ci": [
+    -21.801948051948052,
+    -18.899025974025975
+   ]
+  }
+ },
+ "eval_by_threshold": {
+  "ask_budget=0.1": {
+   "threshold": 0.3420435698979086,
+   "gate_loss": 2.8,
+   "always_commit_loss": 4.233766233766233,
+   "always_ask_loss": 1.0,
+   "random_gate_loss": 3.8515938606847695,
+   "delta_L": -1.4337662337662334,
+   "ask_rate": 0.11818181818181818,
+   "asks_per_100": 11.818181818181818,
+   "coverage": 0.8818181818181818,
+   "wrong_commit_rate": 0.1340909090909091,
+   "wrong_commits_per_100": 13.409090909090908,
+   "selective_risk": 0.15206185567010308,
+   "delta_L_ci": [
+    -1.6181818181818177,
+    -1.2493506493506499
+   ],
+   "priced_at_cost_ratio": 20.0,
+   "target_kind": "ask_budget",
+   "target": 0.1
+  },
+  "selective_risk<=0.05": {
+   "threshold": 0.9705718575619112,
+   "gate_loss": 0.9451298701298702,
+   "always_commit_loss": 4.233766233766233,
+   "always_ask_loss": 1.0,
+   "random_gate_loss": 2.962308146399055,
+   "delta_L": -3.288636363636363,
+   "ask_rate": 0.3931818181818182,
+   "asks_per_100": 39.31818181818182,
+   "coverage": 0.6068181818181818,
+   "wrong_commit_rate": 0.027597402597402596,
+   "wrong_commits_per_100": 2.75974025974026,
+   "selective_risk": 0.0454788657035848,
+   "delta_L_ci": [
+    -3.551298701298701,
+    -3.019805194805195
+   ],
+   "priced_at_cost_ratio": 20.0,
+   "target_kind": "selective_risk_ceiling",
+   "target": 0.05
+  },
+  "wrong_commit<=0.02": {
+   "threshold": 0.9940137134882162,
+   "gate_loss": 0.7376623376623377,
+   "always_commit_loss": 4.233766233766233,
+   "always_ask_loss": 1.0,
+   "random_gate_loss": 2.6462809917355363,
+   "delta_L": -3.4961038961038957,
+   "ask_rate": 0.4909090909090909,
+   "asks_per_100": 49.09090909090909,
+   "coverage": 0.509090909090909,
+   "wrong_commit_rate": 0.012337662337662338,
+   "wrong_commits_per_100": 1.2337662337662338,
+   "selective_risk": 0.02423469387755102,
+   "delta_L_ci": [
+    -3.7727272727272734,
+    -3.2295454545454545
+   ],
+   "priced_at_cost_ratio": 20.0,
+   "target_kind": "wrong_commit_ceiling",
+   "target": 0.02
+  }
+ },
+ "signal_gates": {
+  "margin": {
+   "thr": 0.9995,
+   "auroc": 0.8791,
+   "delta_L": -3.5575,
+   "ask_rate": 0.6179
+  },
+  "top1": {
+   "thr": 0.9996,
+   "auroc": 0.8815,
+   "delta_L": -3.5364,
+   "ask_rate": 0.613
+  },
+  "entropy": {
+   "thr": 0.9994,
+   "auroc": 0.8817,
+   "delta_L": -3.5393,
+   "ask_rate": 0.6295
+  }
+ },
+ "shift": {
+  "test_all": {
+   "n": 3080,
+   "alarm": true,
+   "reasons": [
+    "ask rate drifted: 57.9 per 100 on calibration (interval 55.9-60.1), 61.8 per 100 on the new batch (interval 60.1-63.4); intervals do not overlap"
+   ],
+   "caveats": [],
+   "cal_ask/100": 57.91,
+   "new_ask/100": 61.79,
+   "cal_auroc": 0.8659,
+   "new_auroc": 0.8791,
+   "new_delta_L": -3.5575
+  },
+  "test_short": {
+   "n": 265,
+   "alarm": true,
+   "reasons": [
+    "ask rate drifted: 57.9 per 100 on calibration (interval 55.9-60.1), 92.8 per 100 on the new batch (interval 89.1-95.8); intervals do not overlap"
+   ],
+   "caveats": [],
+   "cal_ask/100": 57.91,
+   "new_ask/100": 92.83,
+   "cal_auroc": 0.8659,
+   "new_auroc": 0.8541,
+   "new_delta_L": -4.2038
+  },
+  "test_long": {
+   "n": 1175,
+   "alarm": true,
+   "reasons": [
+    "ask rate drifted: 57.9 per 100 on calibration (interval 55.9-60.1), 44.2 per 100 on the new batch (interval 42.1-47.2); intervals do not overlap"
+   ],
+   "caveats": [],
+   "cal_ask/100": 57.91,
+   "new_ask/100": 44.17,
+   "cal_auroc": 0.8659,
+   "new_auroc": 0.9031,
+   "new_delta_L": -2.9285
+  },
+  "test_card_family": {
+   "n": 1080,
+   "alarm": true,
+   "reasons": [
+    "ask rate drifted: 57.9 per 100 on calibration (interval 55.9-60.1), 69.7 per 100 on the new batch (interval 67.1-72.3); intervals do not overlap",
+    "delta_L drifted: -3.015 (interval -3.301 to -2.683) on calibration, -4.469 (interval -4.946 to -3.996) on the new batch; intervals do not overlap"
+   ],
+   "caveats": [],
+   "cal_ask/100": 57.91,
+   "new_ask/100": 69.72,
+   "cal_auroc": 0.8659,
+   "new_auroc": 0.8598,
+   "new_delta_L": -4.4694
+  }
+ },
+ "groups": {
+  "length": {
+   "long>10": {
+    "n": 1175,
+    "err": 0.1728,
+    "ask/100": 44.17,
+    "wrong/100": 0.43,
+    "delta_L": -2.9285
+   },
+   "medium6-10": {
+    "n": 1640,
+    "err": 0.2323,
+    "ask/100": 69.39,
+    "wrong/100": 0.24,
+    "delta_L": -3.9037
+   },
+   "short<=5": {
+    "n": 265,
+    "err": 0.2566,
+    "ask/100": 92.83,
+    "wrong/100": 0.0,
+    "delta_L": -4.2038
+   }
+  },
+  "family": {
+   "account": {
+    "n": 40,
+    "err": 0.125,
+    "ask/100": 40.0,
+    "wrong/100": 0.0,
+    "delta_L": -2.1
+   },
+   "card": {
+    "n": 1080,
+    "err": 0.262,
+    "ask/100": 69.72,
+    "wrong/100": 0.37,
+    "delta_L": -4.4694
+   },
+   "cash/atm": {
+    "n": 360,
+    "err": 0.1694,
+    "ask/100": 53.89,
+    "wrong/100": 0.0,
+    "delta_L": -2.85
+   },
+   "exchange": {
+    "n": 120,
+    "err": 0.1917,
+    "ask/100": 64.17,
+    "wrong/100": 0.0,
+    "delta_L": -3.1917
+   },
+   "other": {
+    "n": 680,
+    "err": 0.1912,
+    "ask/100": 54.71,
+    "wrong/100": 0.29,
+    "delta_L": -3.2176
+   },
+   "pin": {
+    "n": 80,
+    "err": 0.1625,
+    "ask/100": 51.25,
+    "wrong/100": 0.0,
+    "delta_L": -2.7375
+   },
+   "refund": {
+    "n": 40,
+    "err": 0.075,
+    "ask/100": 45.0,
+    "wrong/100": 0.0,
+    "delta_L": -1.05
+   },
+   "top-up": {
+    "n": 240,
+    "err": 0.1667,
+    "ask/100": 63.33,
+    "wrong/100": 0.83,
+    "delta_L": -2.5333
+   },
+   "transfer/payment": {
+    "n": 440,
+    "err": 0.2136,
+    "ask/100": 63.64,
+    "wrong/100": 0.23,
+    "delta_L": -3.5909
+   }
+  }
+ },
+ "topk": {
+  "known_wrong": 190,
+  "delta_L_top5": -3.5532467532467527,
+  "ask_top5": 0.6155844155844156,
+  "transfer_ask": 0.615909090909091
+ },
+ "cli": {
+  "evaluate": {
+   "exit": 0,
+   "secs": 11.38,
+   "stdout_chars": 3263,
+   "stderr": "warning: largest per-case score range is 112; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+   "head": "# Commit-or-ask report /  / Input: logged candidate scores (CSV), 5078 cases. Calibration: 2539 cases; test: 2539 cases. Split: seeded shuffle split (no usable groups), requested calibration share 0.50, seed 0."
+  },
+  "report": {
+   "exit": 0,
+   "secs": 5.49,
+   "stdout_chars": 112,
+   "stderr": "warning: largest per-case score range is 112; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+   "head": "wrote /home/hatch/workspace/commit-or-ask/experiments/real-data-2026-12-22/banking77/data/outputs/cli_report.md"
+  },
+  "triage": {
+   "exit": 0,
+   "secs": 1.19,
+   "stdout_chars": 136,
+   "stderr": "",
+   "head": "wrote 50 review-queue rows to /home/hatch/workspace/commit-or-ask/experiments/real-data-2026-12-22/banking77/data/outputs/cli_queue.csv"
+  },
+  "curve": {
+   "exit": 0,
+   "secs": 1.52,
+   "stdout_chars": 561,
+   "stderr": "",
+   "head": "# Uncertainty curve (threshold-free, no gold) /  / 5078 cases, signal margin. Cuts are workload shares, not calibrated error rates."
+  }
+ },
+ "csv_sizes": {
+  "logged_full77_500.csv": 2625897,
+  "logged_top10_pooled.csv": 3225772,
+  "logged_top10_grouped.csv": 3665362
+ },
+ "margin_quantiles": {
+  "0.05": 0.1353422976991726,
+  "0.25": 0.7723951773274838,
+  "0.5": 0.9950337104257944,
+  "0.75": 0.999978353734918,
+  "0.95": 0.9999999998227963
+ },
+ "frac_margin_gt_099": 0.5422077922077922,
+ "frac_margin_eq_1": 0.012012987012987014,
+ "features": [
+  {
+   "feature": "signals / confidence / to_probabilities",
+   "status": "worked",
+   "detail": "case0 signals={'choice': 1, 'margin': 0.3132, 'top1': 0.5275, 'entropy': 0.2892}; confidences={'margin': 0.3132, 'top1': 0.5275, 'entropy': 0.7108}; test margin quantiles 5/25/50/75/95%=[0.1353, 0.7724, 0.995, 1.0, 1.0]; 54.2% of cases margin>0.99 (NB saturation)",
+   "seconds": 0.58,
+   "warnings": []
+  },
+  {
+   "feature": "clarification_question",
+   "status": "worked",
+   "detail": "most-uncertain test case 2198 \"i tried to make a transfer to a beneficiary and it didn't go through\" gold=beneficiary_not_allowed -> {'question': 'failed_transfer or beneficiary_not_allowed?', 'options': [{'index': 57, 'label': 'failed_transfer', 'prob': 0.5004874049567752}, {'index': 54, 'label': 'beneficiary_not_allowed', 'prob': 0.4994673436724781}], 'margin': 0.001020061284297158}",
+   "seconds": 0.59,
+   "warnings": []
+  },
+  {
+   "feature": "Gate.fit all doors (price 5/20/100 + budget + 2 targets)",
+   "status": "worked (warned)",
+   "detail": "thresholds={100.0: 1.0, 20.0: 0.9995, 5.0: 0.9675} named={'ask_budget=0.1': 0.342, 'selective_risk<=0.05': 0.9706, 'wrong_commit<=0.02': 0.994} threshold_info={\"ask_budget=0.1\": {\"threshold\": 0.3420435698979086, \"gate_loss\": 2.542042042042042, \"always_commit_loss\": 3.6936936936936937, \"always_ask_loss\": 1.0, \"random_gate_loss\": 3.4254028803578356, \"delta_L\": -1.1516516516516515, \"ask_rate\": 0.0995995995995996, \"asks_per_100\": 9.95995995995996, \"coverage\": 0.9004004004004004, \"wrong_commit_rate\": 0.12212212212212212, \"wrong_commits_per_100\": 12.212212212212211, \"selective_risk\": 0.1356309060589216, \"kind\": \"ask_budget\", \"target\": 0.1, \"feasible\": true, \"only_always_ask\": false, \"achieved_ask_rate\": 0.0995995995995996, \"achieved_selective_risk\": 0.135 warnings=[{'level': 'warning', 'code': 'score_scale_saturated', 'message': 'largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.'}] | warnings: UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+   "seconds": 5.63,
+   "warnings": [
+    "UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units."
+   ]
+  },
+  {
+   "feature": "Gate.decide / decide_many / flag / clarify",
+   "status": "worked",
+   "detail": "decide(case0)=Decision(action='ask', choice=1, confidence=0.3132418929885642, threshold=0.9994627395216455, label='card_linking'); decide_many ask_rate=0.6179 (1903/3080); flag() on first 200: 92 flagged, return type dict",
+   "seconds": 1.78,
+   "warnings": []
+  },
+  {
+   "feature": "evaluate (all doors, bootstrap 1000)",
+   "status": "worked",
+   "detail": "n=3080 err=0.2117 auroc=0.8791 by_cost={\"5.0\": {\"delta_L\": -0.5269480519480518, \"delta_L_ci\": [-0.5896103896103897, -0.4662337662337662], \"ask_rate\": 0.38701298701298703, \"wrong_commits_per_100\": 2.8896103896103895, \"selective_risk\": 0.047139830508474576, \"random_gate_loss\": 1.0358239163433969, \"gate_loss\": 0.5314935064935065}, \"20.0\": {\"delta_L\": -3.557467532467532, \"delta_L_ci\": [-3.85, -3.2837662337662343], \"ask_rate\": 0.6178571428571429, \"wrong_commits_per_100\": 0.2922077922077922, \"selective_risk\": 0.0076465590484282074, \"random_gate_loss\": 2.2357606679035245, \"gate_loss\": 0.6762987012987013}, \"100.0\": {\"delta_L\": -20.288961038961038, \"delta_L_ci\": [-21.801948051948052, -18.899025974025975], \"ask_rate\": 0.75, \"wrong_commits_per_100\": 0.12987012987012986, \"selective_risk\": 0.005194805194805195, \"random_gate_loss\": 6.042207792207792, \"gate_loss\": 0.8798701298701299}} by_threshold={\"ask_budget=0.1\": {\"delta_L\": -1.4337662337662334, \"ask_rate\": 0.11818181818181818, \"wrong_commits_per_100\": 13.409090909090908, \"selective_risk\": 0.15206185567010308}, \"selective_risk<=0.05\": {\"delta_L\": -3.288636363636363, \"ask_rate\": 0.3931818181818182, \"wrong_commits_per_100\": 2.75974025974026, \"selective_risk\": 0.0454788657035848}, \"wrong_commit<=0.02\": {\"delta_L\": -3.4961038961038957, \"ask_rate\": 0.4909090909090909, \"wrong_commits_per_100\": 1.2337662337662338, \"selective_risk\": 0.02423469387755102}}",
+   "seconds": 51.0,
+   "warnings": []
+  },
+  {
+   "feature": "Gate per signal margin/top1/entropy",
+   "status": "worked (warned)",
+   "detail": "{\"margin\": {\"thr\": 0.9995, \"auroc\": 0.8791, \"delta_L\": -3.5575, \"ask_rate\": 0.6179}, \"top1\": {\"thr\": 0.9996, \"auroc\": 0.8815, \"delta_L\": -3.5364, \"ask_rate\": 0.613}, \"entropy\": {\"thr\": 0.9994, \"auroc\": 0.8817, \"delta_L\": -3.5393, \"ask_rate\": 0.6295}} | warnings: UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units. ;; UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units. ;; UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+   "seconds": 15.31,
+   "warnings": [
+    "UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+    "UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+    "UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units."
+   ]
+  },
+  {
+   "feature": "evaluate answer_reliability override",
+   "status": "worked",
+   "detail": "answer_reliability=0.8 override (threshold fitted at 1.0): delta_L=-1.0860 vs -3.5575 at 1.0",
+   "seconds": 1.71,
+   "warnings": []
+  },
+  {
+   "feature": "build_report / markdown_report",
+   "status": "worked",
+   "detail": "build_report 2704 chars -> data/outputs/library_report.md; markdown_report 2825 chars; head: # BANKING77 NB gate /  / Test cases: 3080 known-gold of 3080 total (0 unknown excluded, 0 known-wrong). Always-commit error rate: 21.2 per 100. Signal AUROC as error detector: 0.879 (0.5 is chance). Answer reliability assumed: 1.00. / ",
+   "seconds": 6.58,
+   "warnings": []
+  },
+  {
+   "feature": "risk_coverage / auroc",
+   "status": "worked",
+   "detail": "points=3080 selective_risk@cov {0.8: 0.108, 0.9: 0.1587, 0.95: 0.1863, 1.0: 0.2117}; auroc()=0.8791",
+   "seconds": 2.61,
+   "warnings": []
+  },
+  {
+   "feature": "triage (limit=50)",
+   "status": "worked",
+   "detail": "top50 error rate (gold checked after, not used by triage)=0.720 vs base 0.212; row keys=['case_id', 'caveat', 'choice', 'confidence', 'entropy', 'group', 'index', 'label', 'labels', 'margin', 'question', 'rank', 'runner_up', 'runner_up_label', 'runner_up_prob', 'score_type', 'scores', 'signal', 'top1', 'top1_prob']; top row={'index': 2198, 'label': 'failed_transfer', 'runner_up_label': 'beneficiary_not_allowed', 'confidence': 0.001020061284297158, 'question': 'failed_transfer or beneficiary_not_allowed?'}",
+   "seconds": 3.38,
+   "warnings": []
+  },
+  {
+   "feature": "flag_cases share + below",
+   "status": "worked",
+   "detail": "share=0.10 flagged 308 (flagged_share=0.1000, basis='least confident share of this batch (requested 0.1, ties included; relative cut, not an error rate)'); below=gate-thr 0.9995 flagged 1903",
+   "seconds": 5.3,
+   "warnings": []
+  },
+  {
+   "feature": "review_queue + export csv/jsonl/md + audit",
+   "status": "worked",
+   "detail": "rows=70 (50 uncertain + 20 audit); export bytes={'csv': 278591, 'jsonl': 285083, 'md': 8591} (77 scores+labels repeated per row)",
+   "seconds": 7.01,
+   "warnings": []
+  },
+  {
+   "feature": "uncertainty_curve",
+   "status": "worked",
+   "detail": "n=3080 points=[{'share': 0.05, 'threshold': 0.1353, 'flagged': 154, 'flagged_share': 0.05, 'mean_confidence_flagged': 0.0622, 'mean_confidence_unflagged': 0.8692}, {'share': 0.1, 'threshold': 0.2838, 'flagged': 308, 'flagged_share': 0.1, 'mean_confidence_flagged': 0.1343, 'mean_confidence_unflagged': 0.9061}, {'share': 0.2, 'threshold': 0.6348, 'flagged': 616, 'flagged_share': 0.2, 'mean_confidence_flagged': 0.2952, 'mean_confidence_unflagged': 0.9623}, {'share': 0.3, 'threshold': 0.8847, 'flagged': 924, 'flagged_share': 0.3, 'mean_confidence_flagged': 0.4547, 'mean_confidence_unflagged': 0.9893}, {'share': 0.5, 'threshold': 0.995, 'flagged': 1540, 'flagged_share': 0.5, 'mean_confidence_flagged': 0.6583, 'mean_confidence_unflagged': 0.9995}] quantiles={0.05: 0.1353, 0.1: 0.2838, 0.25: 0.7724, 0.5: 0.995, 0.75: 1.0, 0.9: 1.0, 0.95: 1.0}",
+   "seconds": 2.4,
+   "warnings": []
+  },
+  {
+   "feature": "quick_report with / without gold",
+   "status": "worked",
+   "detail": "with gold 3057 chars head='# Commit-or-ask report'; without gold 4121 chars head='# Triage report (no gold -- ranking only)'; nogold mentions delta_L=True",
+   "seconds": 9.99,
+   "warnings": []
+  },
+  {
+   "feature": "wrap_predict (gate flag, jsonl sink, read back)",
+   "status": "worked",
+   "detail": "100 calls, returns unchanged=True, summary={'n_logged': 100, 'log_errors': 0, 'mean_confidence': 0.8903357663197373, 'flagged': 45, 'flagged_share': 0.45}, sink 350561 bytes/100 lines, from_jsonl reads back 100 cases gold={None}",
+   "seconds": 0.95,
+   "warnings": []
+  },
+  {
+   "feature": "ShadowGate observe/record_outcome/summary (n=3080)",
+   "status": "worked",
+   "detail": "{\"n_observed\": 3080, \"n_with_outcomes\": 3080, \"would_ask\": 1903, \"would_ask_rate\": 0.6178571428571429, \"would_asks_per_100\": 61.785714285714285, \"wrong_commits_prevented\": 643.0, \"wrong_commits_prevented_count\": 643, \"asks_wasted_on_correct\": 1260, \"wrong_commits_remaining\": 9, \"shadow_loss_per_case\": 0.6762987012987013, \"actual_loss_per_case\": 4.233766233766234, \"delta_L\": -3.5574675324675327, \"cost_ratio\": 20.0, \"answer_reliability\": 1.0}",
+   "seconds": 1.12,
+   "warnings": []
+  },
+  {
+   "feature": "EscalationGate fit/decide/evaluate",
+   "status": "worked (warned)",
+   "detail": "equal-reliability config: ask_thr=0.9994 escalate_thr=-inf escalate_rate=0.0000 (escalate dominated, no warning) eval_delta_L=-3.5536 first5=['ask', 'commit', 'ask', 'ask', 'ask'] | ask-reliability=0.7 config: ask_thr=0.9306 escalate_thr=0.9306 commit=0.668 ask=0.000 escalate=0.332 delta_L=-1.7532 | warnings: UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units. ;; UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+   "seconds": 4.76,
+   "warnings": [
+    "UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+    "UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units."
+   ]
+  },
+  {
+   "feature": "compare_signals (+custom gap13, n_boot=50; default 1000 extrapolates ~20x the AUROC-bootstrap cost)",
+   "status": "worked",
+   "detail": "ranked=['margin', 'entropy', 'top1', 'gap13'] recommended=None tied=['margin', 'top1'] signals={\"margin\": {\"threshold\": 0.9995, \"auroc\": 0.8791, \"auroc_ci\": [0.8683428043869283, 0.8890670361697872], \"delta_L\": -3.5575, \"delta_L_ci\": [-3.8308441558441557, -3.322077922077922], \"ask_rate\": 0.6179, \"delta_L_advantage_over_runner_up\": -0.0182, \"advantage_ci\": [-0.03441558441558441, -0.00909090909090909]}, \"top1\": {\"threshold\": 0.9996, \"auroc\": 0.8815, \"auroc_ci\": [0.871591943256139, 0.8914464696866732], \"delta_L\": -3.5364, \"delta_L_ci\": [-3.8051948051948052, -3.3126623376623376], \"ask_rate\": 0.613}, \"entropy\": {\"threshold\": 0.9994, \"auroc\": 0.8817, \"auroc_ci\": [0.8691828691868174, 0.8922744202363092], \"delta_L\": -3.5393, \"delta_L_ci\": [-3.8165584415584415, -3.3042207792207794], \"ask_rate\": 0.6295}, \"gap13\": {\"threshold\": 0.9996, \"auroc\": 0.8823, \"auroc_ci\": [0.872112450655438, 0.8923027124027736], \"delta_L\": -3.5305, \"delta_L_ci\": [-3.7996753246753245, -3.3045454545454547], \"ask_rate\": 0.6188}} note=recommended only when the paired delta_L interval against every other signal excludes zero; otherwise the tied signals c",
+   "seconds": 59.22,
+   "warnings": []
+  },
+  {
+   "feature": "shift_check cal vs test / short / long / card-family",
+   "status": "worked",
+   "detail": "{\"test_all\": {\"n\": 3080, \"alarm\": true, \"reasons\": [\"ask rate drifted: 57.9 per 100 on calibration (interval 55.9-60.1), 61.8 per 100 on the new batch (interval 60.1-63.4); intervals do not overlap\"], \"caveats\": [], \"cal_ask/100\": 57.91, \"new_ask/100\": 61.79, \"cal_auroc\": 0.8659, \"new_auroc\": 0.8791, \"new_delta_L\": -3.5575}, \"test_short\": {\"n\": 265, \"alarm\": true, \"reasons\": [\"ask rate drifted: 57.9 per 100 on calibration (interval 55.9-60.1), 92.8 per 100 on the new batch (interval 89.1-95.8); intervals do not overlap\"], \"caveats\": [], \"cal_ask/100\": 57.91, \"new_ask/100\": 92.83, \"cal_auroc\": 0.8659, \"new_auroc\": 0.8541, \"new_delta_L\": -4.2038}, \"test_long\": {\"n\": 1175, \"alarm\": true, \"reasons\": [\"ask rate drifted: 57.9 per 100 on calibration (interval 55.9-60.1), 44.2 per 100 on the new batch (interval 42.1-47.2); intervals do not overlap\"], \"caveats\": [], \"cal_ask/100\": 57.91, \"new_ask/100\": 44.17, \"cal_auroc\": 0.8659, \"new_auroc\": 0.9031, \"new_delta_L\": -2.9285}, \"test_card_family\": {\"n\": 1080, \"alarm\": true, \"reasons\": [\"ask rate drifted: 57.9 per 100 on calibration (interval 55.9-60.1), 69.7 per 100 on the new batch (interval 67.1-72.3); intervals do not overlap\", \"delta_L drifted: -3.015 (interval -3.301 to -2.683) on calibration, -4.469 (interval -4.946 to -3.996) on the new batch; intervals do not overlap\"], \"caveats\": [], \"cal_ask/100\": 57.91, \"new_ask/100\": 69.72, \"cal_auroc\": 0.8659, \"new_auroc\": 0.8598, \"new_delta_L\": -4.4694}}",
+   "seconds": 23.59,
+   "warnings": []
+  },
+  {
+   "feature": "group_report by length + intent family",
+   "status": "worked",
+   "detail": "{\"length\": {\"long>10\": {\"n\": 1175, \"err\": 0.1728, \"ask/100\": 44.17, \"wrong/100\": 0.43, \"delta_L\": -2.9285}, \"medium6-10\": {\"n\": 1640, \"err\": 0.2323, \"ask/100\": 69.39, \"wrong/100\": 0.24, \"delta_L\": -3.9037}, \"short<=5\": {\"n\": 265, \"err\": 0.2566, \"ask/100\": 92.83, \"wrong/100\": 0.0, \"delta_L\": -4.2038}}, \"family\": {\"account\": {\"n\": 40, \"err\": 0.125, \"ask/100\": 40.0, \"wrong/100\": 0.0, \"delta_L\": -2.1}, \"card\": {\"n\": 1080, \"err\": 0.262, \"ask/100\": 69.72, \"wrong/100\": 0.37, \"delta_L\": -4.4694}, \"cash/atm\": {\"n\": 360, \"err\": 0.1694, \"ask/100\": 53.89, \"wrong/100\": 0.0, \"delta_L\": -2.85}, \"exchange\": {\"n\": 120, \"err\": 0.1917, \"ask/100\": 64.17, \"wrong/100\": 0.0, \"delta_L\": -3.1917}, \"other\": {\"n\": 680, \"err\": 0.1912, \"ask/100\": 54.71, \"wrong/100\": 0.29, \"delta_L\": -3.2176}, \"pin\": {\"n\": 80, \"err\": 0.1625, \"ask/100\": 51.25, \"wrong/100\": 0.0, \"delta_L\": -2.7375}, \"refund\": {\"n\": 40, \"err\": 0.075, \"ask/100\": 45.0, \"wrong/100\": 0.0, \"delta_L\": -1.05}, \"top-up\": {\"n\": 240, \"err\": 0.1667, \"ask/100\": 63.33, \"wrong/100\": 0.83, \"delta_L\": -2.5333}, \"transfer/payment\": {\"n\": 440, \"err\": 0.2136, \"ask/100\": 63.64, \"wrong/100\": 0.23, \"delta_L\": -3.5909}}}",
+   "seconds": 2.22,
+   "warnings": []
+  },
+  {
+   "feature": "check_scores clean + 5 corrupted variants",
+   "status": "worked",
+   "detail": "clean=[{'level': 'warning', 'code': 'score_scale_saturated', 'message': 'largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.'}] | as_probabilities=[{'level': 'warning', 'code': 'negative_probabilities', 'message': '3080 cases contain negative probabilities (first at case 0); they are clipped to zero before renormalising, which changes the margins. Check the score type.'}, {'level': 'warning', 'code': 'probabilities_not_summing', 'message': \"score_type='probabilities' but 3080 rows do not sum to 1 (first at case 0, summing to -6630.362); they will be renormalised, which inflates margin/top1 relative to the untruncated distribution. Check the score type, or pass top_k if these are truncated top-k lists.\"}] | inverted=[{'level': 'warning', 'code': 'inverted_scores', 'message': 'lowest score is right 80% of the time, highest only 0%: these look like distances (lower = better). Negate the scores before fitting, or the gate will commit exactly when it should ask.'}, {'level': 'warning', 'code': 'score_scale_saturated', 'message': 'largest per-case score range is 117; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.'}] | constant=[{'level': 'warning', 'code': 'looks_like_probabilities', 'message': \"all scores lie in [0, 1] but score_type is 'logits'; if these are probabilities, pass score_type='probabilities' or softmax will squash every margin toward zero.\"}, {'level': 'warning', 'code': 'constant_scores', 'message': 'every case has identical candidate scores; there is no ranking for the gate to read.'}] | nan=[{'level': 'warning', 'code': 'non_finite_scores', 'message': '50 of 50 cases contain non-finite scores (first at case 0); fitting rejects these. Fix or drop those cases first.'}] | top_k=5=[{'level': 'warning', 'code': 'score_scale_saturated', 'message': 'largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.'}, {'level': 'warning', 'code': 'top_k_truncated', 'message': \"top-5 truncated candidate lists: margin is computed after renormalising over the logged subset, so it is inflated relative to the full distribution (the missing tail's mass is redistributed to the logged candidates); entropy would understate uncertainty instead. No signal here survives truncation unchanged. Thresholds fitted on these lists are comparable only to other lists truncated the same way.\"}]",
+   "seconds": 1.78,
+   "warnings": []
+  },
+  {
+   "feature": "n_for_* / cost_worksheet",
+   "status": "worked (warned)",
+   "detail": "n_for_selective_risk()={'committed_cases': 753, 'total_cases': 886}; n_for_wrong_commit_reduction()={'cases_per_arm_unpaired': 749}; cost_worksheet(4min,0.33min)={\"wrong_commit_minutes\": 4.0, \"ask_minutes\": 0.3333333333333333, \"cost_ratio\": 12.0, \"reading\": \"one wrong commit costs as much as 12.0 asks\", \"sensitivity\": [{\"cost_ratio\": 3.0, \"threshold\": 0.7693403141087715, \"asks_per_100\": 20.42042042042042, \"wrong_commits_per_100\": 7.057057057057057, \"delta_L\": -0.13813813813813813}, {\"cost_ratio\": 6.0, \"threshold\": 0.9706619277251902, \"asks_per_100\": 35.985985985985984, \"wrong_commits_per_100\": 3.1531531531531534, \"delta_L\": -0.5590590590590591}, {\"cost_r | warnings: UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+   "seconds": 10.22,
+   "warnings": [
+    "UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units."
+   ]
+  },
+  {
+   "feature": "rank_label_next",
+   "status": "worked",
+   "detail": "top20 near-threshold error rate=0.050 (base 0.212); first={'index': 2107, 'confidence': 0.9994617763725503, 'distance_to_threshold': 9.631490952566324e-07, 'value': 0.9999957662490742, 'question': 'reverted_card_payment? or card_payment_not_recognised?'}",
+   "seconds": 3.07,
+   "warnings": []
+  },
+  {
+   "feature": "adapter from_topk (k=5) + refit + threshold transfer",
+   "status": "worked (warned)",
+   "detail": "top5: gold outside top5 -> KNOWN_WRONG 190/3080; refit-on-top5 delta_L=-3.5532 ask=0.6156; full-77 threshold applied to top5 lists ask_rate=0.6159 (vs 0.6179 full) | warnings: UserWarning: top-k truncated candidate lists: signals are computed after renormalising over the logged subset, so margin/top1 are inflated relative to the full distribution and entropy understates uncertainty -- no signal survives truncation unchanged. Fit and deploy at the same k, and pass top_k to Gate/fit so the distortion is on record. (warn_truncation=False silences this.) ;; UserWarning: largest per-case score range is 97; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units. ;; UserWarning: top-5 truncated candidate lists: margin is computed after renormalising over the logged subset, so it is inflated relative to the full distribution (the missing tail's mass is redistributed to the logged candidates); entropy would understate uncertainty instead. No signal here survives truncation unchanged. Thresholds fitted on these lists are comparable only to other lists truncated the same way.",
+   "seconds": 4.1,
+   "warnings": [
+    "UserWarning: top-k truncated candidate lists: signals are computed after renormalising over the logged subset, so margin/top1 are inflated relative to the full distribution and entropy understates uncertainty -- no signal survives truncation unchanged. Fit and deploy at the same k, and pass top_k to Gate/fit so the distortion is on record. (warn_truncation=False silences this.)",
+    "UserWarning: largest per-case score range is 97; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+    "UserWarning: top-5 truncated candidate lists: margin is computed after renormalising over the logged subset, so it is inflated relative to the full distribution (the missing tail's mass is redistributed to the logged candidates); entropy would understate uncertainty instead. No signal here survives truncation unchanged. Thresholds fitted on these lists are comparable only to other lists truncated the same way."
+   ]
+  },
+  {
+   "feature": "adapter from_jsonl (top10 file)",
+   "status": "worked (warned)",
+   "detail": "wrote 1740194 bytes; read 3080 cases x 10 cands, known_wrong=120, groups=['long>10', 'medium6-10', 'short<=5'] | warnings: UserWarning: top-k truncated candidate lists: signals are computed after renormalising over the logged subset, so margin/top1 are inflated relative to the full distribution and entropy understates uncertainty -- no signal survives truncation unchanged. Fit and deploy at the same k, and pass top_k to Gate/fit so the distortion is on record. (warn_truncation=False silences this.)",
+   "seconds": 1.29,
+   "warnings": [
+    "UserWarning: top-k truncated candidate lists: signals are computed after renormalising over the logged subset, so margin/top1 are inflated relative to the full distribution and entropy understates uncertainty -- no signal survives truncation unchanged. Fit and deploy at the same k, and pass top_k to Gate/fit so the distortion is on record. (warn_truncation=False silences this.)"
+   ]
+  },
+  {
+   "feature": "adapter read_logged_scores (CSV roundtrip + sizes)",
+   "status": "worked",
+   "detail": "full-77 CSV for 500 cases=2625897 bytes (=> ~16.2 MB for 3080 test cases); read back 500 cases; pooled top10 cal+test=3225772 bytes; grouped top10=3665362 bytes",
+   "seconds": 3.02,
+   "warnings": []
+  },
+  {
+   "feature": "adapter from_dataframe (list of dicts)",
+   "status": "worked",
+   "detail": "list-of-dicts 15400 rows -> 200 cases x 77, gold0=0 (pandas not installed; duck-typed path only)",
+   "seconds": 0.11,
+   "warnings": []
+  },
+  {
+   "feature": "adapter from_predict_proba (duck-typed NB)",
+   "status": "worked",
+   "detail": "duck estimator (classes_ + predict_proba): 500 cases, probabilities gate delta_L=-3.4040 ask=0.5960 auroc=0.8743 (500-case subset; margin identical to logits up to renormalisation)",
+   "seconds": 8.14,
+   "warnings": []
+  },
+  {
+   "feature": "adapter grouped_split (by intent family)",
+   "status": "worked",
+   "detail": "by intent family: calibration n=1520 families=['cash/atm', 'exchange', 'other', 'pin', 'refund', 'top-up']; test n=1560 families=['account', 'card', 'transfer/payment']; achieved share=0.494 (requested 0.5; whole families held out, so test intents are unseen in calibration)",
+   "seconds": 0.04,
+   "warnings": []
+  },
+  {
+   "feature": "CLI evaluate/report/triage/curve (top10 pooled CSV)",
+   "status": "worked",
+   "detail": "{\"evaluate\": {\"exit\": 0, \"secs\": 11.38, \"stdout_chars\": 3263, \"stderr\": \"warning: largest per-case score range is 112; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.\", \"head\": \"# Commit-or-ask report /  / Input: logged candidate scores (CSV), 5078 cases. Calibration: 2539 cases; test: 2539 cases. Split: seeded shuffle split (no usable groups), requested calibration share 0.50, seed 0.\"}, \"report\": {\"exit\": 0, \"secs\": 5.49, \"stdout_chars\": 112, \"stderr\": \"warning: largest per-case score range is 112; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.\", \"head\": \"wrote /home/hatch/workspace/commit-or-ask/experiments/real-data-2026-12-22/banking77/data/outputs/cli_report.md\"}, \"triage\": {\"exit\": 0, \"secs\": 1.19, \"stdout_chars\": 136, \"stderr\": \"\", \"head\": \"wrote 50 review-queue rows to /home/hatch/workspace/commit-or-ask/experiments/real-data-2026-12-22/banking77/data/outputs/cli_queue.csv\"}, \"curve\": {\"exit\": 0, \"secs\": 1.52, \"stdout_chars\": 561, \"stderr\": \"\", \"head\": \"# Uncertainty curve (threshold-free, no gold) /  / 5078 cases, signal margin. Cuts are workload shares, not calibrated error rates.\"}}",
+   "seconds": 19.59,
+   "warnings": []
+  },
+  {
+   "feature": "CLI with group=length-bucket (grouped-split trap)",
+   "status": "worked",
+   "detail": "group column = length bucket: exit=0 secs=8.7; report header: # Commit-or-ask report / Input: logged candidate scores (CSV), 5078 cases. Calibration: 2675 cases; test: 2403 cases. Split: grouped split by group id (no group on both sides), requested calibration share 0.50, achieved 0.53, seed 0. / Signal: margin. Score type: logits. Answer reliability: 1.00. / Doors fitted on calibration: price: cost ratio 20 (one wrong commit = 20 asks); budget: ask on at most 10.0% of calibration cases. / Chosen cost ratio 20 is reported below alongside the reference grid (5/20/100). Budget/target rows are priced at cost ratio 20; their thresholds come from the budget/ceiling, not from minimising loss at that price. Thresholds were fitted on the calibration cases only; all rates below are measured on the test cases. / Test cases: 2403 known-gold of 2403 total (0 unknown excluded, 72 known-wrong). Always-commit error rate: 18.4 per 100. Signal AUROC as error detector: 0.879 (0.5 is chance). Answer reliability assumed: 1.00. / ## Gate vs always committing / | setting | threshold | asks /100 | wrong commits /100 | selective risk | gate loss | always-commit loss | random-gate loss | delta_L [95% CI] | | stderr=",
+   "seconds": 8.7,
+   "warnings": []
+  },
+  {
+   "feature": "PROBE flat labels list passed to triage (Gate.decide shape)",
+   "status": "friction",
+   "detail": "ValueError: labels must align with cases (77 vs 10)",
+   "seconds": 0.0,
+   "warnings": []
+  },
+  {
+   "feature": "PROBE gold as label strings to Gate.fit",
+   "status": "friction",
+   "detail": "ValueError: gold must be a candidate index, None (unknown) or 'wrong' (known-wrong), got 'verify_my_identity'; map labels to indices first (the adapters do this) | warnings: UserWarning: largest per-case score range is 115; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+   "seconds": 0.01,
+   "warnings": [
+    "UserWarning: largest per-case score range is 115; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units."
+   ]
+  },
+  {
+   "feature": "PROBE decide before fit",
+   "status": "friction",
+   "detail": "RuntimeError: gate is not fitted for cost_ratio=20.0; call fit() first (thresholds come from calibration data, not test data); fitted ratios: none",
+   "seconds": 0.0,
+   "warnings": []
+  },
+  {
+   "feature": "PROBE evaluate unfitted cost ratio",
+   "status": "friction",
+   "detail": "RuntimeError: gate is not fitted for cost_ratio=7.0; fit it on calibration data with that ratio in the grid; fitted ratios: [5.0, 20.0, 100.0]",
+   "seconds": 0.08,
+   "warnings": []
+  },
+  {
+   "feature": "PROBE flag_cases with no cut",
+   "status": "friction",
+   "detail": "ValueError: state the flag cut: below=<confidence> or share=<workload share, e.g. 0.2>; there is no default, because a default threshold is still a threshold",
+   "seconds": 0.0,
+   "warnings": []
+  },
+  {
+   "feature": "PROBE near-infeasible selective_risk_ceiling=0.001",
+   "status": "friction",
+   "detail": "{\"selective_risk<=0.001\": {\"threshold\": 0.999999907126355, \"gate_loss\": 0.8588588588588588, \"always_commit_loss\": 3.6936936936936937, \"always_ask_loss\": 1.0, \"random_gate_loss\": 1.3801910018126236, \"delta_L\": -2.834834834834835, \"ask_rate\": 0.8588588588588588, \"asks_per_100\": 85.88588588588588, \"coverage\": 0.14114114114114115, \"wrong_commit_rate\": 0.0, \"wrong_commits_per_100\": 0.0, \"selective_risk\": 0.0, \"kind\": \"selective_risk_ceiling\", \"target\": 0.001, \"feasible\": true, \"only_always_ask\": false, \"achieved_ask_rate\": 0.8588588588588588, \"achieved_selective_risk\": 0.0, \"achieved_wrong_commit_rate\": 0.0, \"priced_at_cost_ratio\": 20.0}} | warnings: UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+   "seconds": 5.61,
+   "warnings": [
+    "UserWarning: largest per-case score range is 153; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units."
+   ]
+  },
+  {
+   "feature": "PROBE entropy confidence sign / threshold reading",
+   "status": "friction",
+   "detail": "confidence(entropy)=0.7108 for case0, fitted entropy threshold=0.9994 (confidence=1-normalised entropy, in [0,1]; larger=safer, opposite sign to raw entropy)",
+   "seconds": 0.0,
+   "warnings": []
+  },
+  {
+   "feature": "PROBE console script on PATH",
+   "status": "friction",
+   "detail": "which commit-or-ask -> None (not installed in this env; used python -m commit_or_ask.cli with PYTHONPATH=src)",
+   "seconds": 0.0,
+   "warnings": []
+  },
+  {
+   "feature": "PROBE quick_report with groups=length (split semantics)",
+   "status": "friction",
+   "detail": "# Commit-or-ask report /  / Input: score lists, 3080 cases (3080 with known gold). Calibration: 1640; test: 1440. Split: grouped split (no group on both sides), achieved calibration share 0.53. / Signal: margin. Score type: logits. Thresholds fitted on calibration only; rates measured on test. / Doors: cost ratio 20 (reference grid 5/20/100 shown). Answer reliability assumed 1.0. / warning: largest per-case score range is 58; softmax saturates at this scale and every margin looks like certainty. Divide scores by a temperature or check the units.",
+   "seconds": 7.29,
+   "warnings": []
+  },
+  {
+   "feature": "SequentialGate / evaluate_sequential / simulate_policy",
+   "status": "N/A (justified)",
+   "detail": "BANKING77 is single-turn intent classification: no episodes, steps, or error propagation exist in the data. Fabricating episodes by chunking queries would test synthetic structure, not this dataset.",
+   "seconds": 0,
+   "warnings": []
+  }
+ ],
+ "checks": [
+  {
+   "check": "probabilities sum to 1",
+   "pass": true,
+   "detail": "sum=1.000000000000"
+  },
+  {
+   "check": "margin == p1-p2",
+   "pass": true,
+   "detail": "margin=0.313242"
+  },
+  {
+   "check": "evaluate delta_L == manual",
+   "pass": true,
+   "detail": "manual=-3.557468 lib=-3.557468"
+  },
+  {
+   "check": "decide_many ask_rate == evaluate ask_rate",
+   "pass": true,
+   "detail": "0.617857 vs 0.617857"
+  },
+  {
+   "check": "auroc == manual rank AUROC",
+   "pass": true,
+   "detail": "manual=0.879090 lib=0.879090"
+  },
+  {
+   "check": "triage sorted ascending",
+   "pass": true,
+   "detail": "first=0.0010 last=0.0337"
+  },
+  {
+   "check": "review_queue audit slice",
+   "pass": true,
+   "detail": "rows=70"
+  },
+  {
+   "check": "shadow delta_L == evaluate delta_L",
+   "pass": true,
+   "detail": "shadow=-3.557468 eval=-3.557468"
+  },
+  {
+   "check": "compare margin delta_L == evaluate margin delta_L",
+   "pass": true,
+   "detail": "compare=-3.557468 eval=-3.557468"
+  },
+  {
+   "check": "read_logged_scores roundtrip scores",
+   "pass": true,
+   "detail": "case0 gold idx=0"
+  }
+ ],
+ "output_files": {
+  "data/LICENSE": 18650,
+  "data/categories.json": 2036,
+  "data/logged_full77_500.csv": 2625897,
+  "data/logged_top10.jsonl": 1740194,
+  "data/logged_top10_grouped.csv": 3665362,
+  "data/logged_top10_pooled.csv": 3225772,
+  "data/outputs/cli_curve.txt": 571,
+  "data/outputs/cli_evaluate.txt": 3441,
+  "data/outputs/cli_queue.csv": 38115,
+  "data/outputs/cli_report.md": 3086,
+  "data/outputs/cli_report.txt": 290,
+  "data/outputs/cli_triage.txt": 146,
+  "data/outputs/library_report.md": 2704,
+  "data/outputs/markdown_report.md": 2825,
+  "data/outputs/quick_report_gold.md": 3057,
+  "data/outputs/quick_report_nogold.md": 4121,
+  "data/outputs/review_queue.csv": 278591,
+  "data/outputs/review_queue.jsonl": 285083,
+  "data/outputs/review_queue.md": 8591,
+  "data/outputs/wrapped_scores.jsonl": 350561,
+  "data/test.csv": 239961,
+  "data/train.csv": 839073
+ }
+}

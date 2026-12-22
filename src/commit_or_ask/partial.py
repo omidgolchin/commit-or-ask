@@ -43,11 +43,19 @@ import os
 import random
 import warnings
 
-from .adapters import from_dataframe, from_jsonl, from_topk, grouped_split
+from .adapters import (
+    _describe_grouped_split,
+    from_dataframe,
+    from_jsonl,
+    from_topk,
+    grouped_split,
+)
 from .gate import (
     Gate,
     _as_finite_float,
     _as_list,
+    _format_number,
+    _normalise_labels,
     _validate_signal,
     _validate_score_type,
     _validate_unit_interval,
@@ -84,26 +92,35 @@ def _validate_limit(limit, name="limit"):
     return out
 
 
-def _aligned(cases, labels, groups, case_ids):
+def _aligned(cases, labels, groups, case_ids, contexts=None):
     cases = list(cases)
     if not cases:
         raise ValueError("need at least one case")
     n = len(cases)
+    # Labels: flat shared list broadcast, or per-case lists.
+    labels = _normalise_labels(labels, cases)
     out = {}
-    for name, values in (("labels", labels), ("groups", groups),
-                         ("case_ids", case_ids)):
+    for name, values in (("groups", groups),
+                         ("case_ids", case_ids),
+                         ("contexts", contexts)):
         if values is None:
             out[name] = [None] * n
+        elif isinstance(values, (str, bytes)):
+            raise ValueError(
+                "%s must be one entry per case (%d entries), "
+                "not a single string" % (name, n))
         else:
             values = list(values)
             if len(values) != n:
                 raise ValueError("%s must align with cases "
                                  "(%d vs %d)" % (name, len(values), n))
             out[name] = values
-    return cases, out["labels"], out["groups"], out["case_ids"]
+    return (cases, labels, out["groups"], out["case_ids"],
+            out["contexts"])
 
 
-def _row(index, scores, labels, group, case_id, signal, score_type):
+def _row(index, scores, labels, group, case_id, signal, score_type,
+         context=None):
     values = _as_list(scores)
     if labels is not None and len(labels) != len(values):
         raise ValueError("labels for case %d must align with scores "
@@ -147,16 +164,21 @@ def _row(index, scores, labels, group, case_id, signal, score_type):
                    "signal predicts errors here"),
         "scores": values,
         "labels": list(labels) if labels is not None else None,
+        # Reviewer payload (claim text, ticket body, ...): what a
+        # human needs to judge the question. Carried through
+        # exports; the library never reads it.
+        "context": context,
     }
 
 
-def _rows(cases, labels, groups, case_ids, signal, score_type):
+def _rows(cases, labels, groups, case_ids, signal, score_type,
+          contexts=None):
     _validate_signal(signal)
     _validate_score_type(score_type)
-    cases, labels, groups, case_ids = _aligned(
-        cases, labels, groups, case_ids)
+    cases, labels, groups, case_ids, contexts = _aligned(
+        cases, labels, groups, case_ids, contexts)
     return [_row(i, scores, labels[i], groups[i], case_ids[i],
-                 signal, score_type)
+                 signal, score_type, context=contexts[i])
             for i, scores in enumerate(cases)]
 
 
@@ -174,12 +196,17 @@ def _ranked(rows):
 
 def triage(cases, labels=None, groups=None, case_ids=None,
            signal="margin", score_type="logits", limit=None,
-           share=None):
+           share=None, contexts=None):
     """Rank cases most-uncertain first. No gold needed, none used.
 
+    labels: flat shared list (one per candidate, broadcast to
+    every case) or per-case label lists. contexts: optional
+    per-case reviewer payload (text/dict), carried on rows and
+    into exports, never read by the library.
     Returns row dicts (rank, index, case_id, group, choice/label,
     runner_up, confidence, margin/top1/entropy, top-two question,
-    scores) sorted by ascending confidence. limit caps the rows;
+    scores, context) sorted by ascending confidence. limit caps
+    the rows;
     share (0-1) keeps the least confident share of cases
     (ceil(share * n)); pass at most one.
 
@@ -195,7 +222,7 @@ def triage(cases, labels=None, groups=None, case_ids=None,
         if limit is not None:
             raise ValueError("pass limit or share, not both")
     ranked = _ranked(_rows(cases, labels, groups, case_ids,
-                           signal, score_type))
+                           signal, score_type, contexts=contexts))
     if share is not None:
         limit = math.ceil(share * len(ranked))
     return ranked[:limit] if limit is not None else ranked
@@ -206,7 +233,7 @@ def triage(cases, labels=None, groups=None, case_ids=None,
 
 def flag_cases(cases, labels=None, groups=None, case_ids=None,
                signal="margin", score_type="logits", below=None,
-               share=None):
+               share=None, contexts=None):
     """Attach a confidence flag to every case; decide nothing.
 
     Rows come back in original order with flag (bool), plus the
@@ -233,7 +260,8 @@ def flag_cases(cases, labels=None, groups=None, case_ids=None,
             "share=<workload share, e.g. 0.2>; there is no "
             "default, because a default threshold is still a "
             "threshold")
-    rows = _rows(cases, labels, groups, case_ids, signal, score_type)
+    rows = _rows(cases, labels, groups, case_ids, signal,
+                 score_type, contexts=contexts)
     if below is not None:
         threshold = _as_finite_float(below, "below")
         basis = ("confidence < %g (caller-stated cut; not "
@@ -270,18 +298,27 @@ _QUEUE_FIELDS = ("rank", "index", "case_id", "group", "label",
                  "runner_up_label", "confidence", "margin", "top1",
                  "entropy", "top1_prob", "runner_up_prob",
                  "question", "slice", "signal", "score_type",
-                 "caveat")
+                 "caveat", "context")
 
 
 def review_queue(cases, labels=None, groups=None, case_ids=None,
                  signal="margin", score_type="logits", limit=None,
-                 share=None, out=None, audit=0, seed=0):
+                 share=None, out=None, audit=0, seed=0,
+                 contexts=None):
     """The most uncertain cases, ready for a human to work through.
 
     Same ranking as triage(); defaults to the 50 most uncertain
     (or all, if fewer). With out=path, also writes the queue via
     export_review_queue (format from the suffix: .csv/.jsonl/.md)
     and still returns the rows.
+
+    labels: flat shared list or per-case lists. case_ids: one
+    per case, carried into exports so rows join back to source
+    cases. contexts: optional per-case payload for the human
+    reviewer (the claim/evidence, ticket text, image path --
+    whatever answering the question requires); included in
+    CSV/JSONL/markdown exports. Without it the queue asks
+    "REFUTES or NOT ENOUGH INFO?" with nothing to judge.
 
     audit=N appends N randomly chosen cases from outside the
     queue, marked slice="audit" (queue rows are slice="uncertain").
@@ -296,13 +333,14 @@ def review_queue(cases, labels=None, groups=None, case_ids=None,
         limit = 50
     rows = triage(cases, labels=labels, groups=groups,
                   case_ids=case_ids, signal=signal,
-                  score_type=score_type, limit=limit, share=share)
+                  score_type=score_type, limit=limit, share=share,
+                  contexts=contexts)
     for row in rows:
         row["slice"] = "uncertain"
     if audit:
         rest = triage(cases, labels=labels, groups=groups,
                       case_ids=case_ids, signal=signal,
-                      score_type=score_type)
+                      score_type=score_type, contexts=contexts)
         chosen = {r["index"] for r in rows}
         pool = [r for r in rest if r["index"] not in chosen]
         rng = random.Random(seed)
@@ -318,9 +356,13 @@ def export_review_queue(rows, path, format=None):
     """Write triage/review rows to CSV, JSONL, or markdown.
 
     Format from `format` ("csv"/"jsonl"/"md") or the path suffix.
-    CSV/JSONL carry the queue fields plus scores/labels so the
-    file can be labelled and fed back; markdown is the readable
-    table for a meeting. Returns the path written.
+    CSV/JSONL carry the queue fields (including case_id and the
+    reviewer context payload) plus scores/labels so the file
+    can be labelled and fed back; markdown is the readable
+    table for a meeting, with a context column when any row
+    carries one. Confidences print with enough digits that
+    distinct values never render identically. Returns the path
+    written.
     """
     rows = list(rows)
     if format is None:
@@ -345,6 +387,11 @@ def export_review_queue(rows, path, format=None):
                 flat = dict(row)
                 flat["scores"] = json.dumps(row.get("scores"))
                 flat["labels"] = json.dumps(row.get("labels"))
+                context = row.get("context")
+                flat["context"] = (
+                    context if context is None
+                    or isinstance(context, str)
+                    else json.dumps(context, default=str))
                 writer.writerow(flat)
     elif format == "jsonl":
         with open(path, "w", encoding="utf-8") as fh:
@@ -357,6 +404,9 @@ def export_review_queue(rows, path, format=None):
         def esc(value):
             return (str(value).replace("|", "\\|")
                     .replace("\n", " "))
+        has_context = any(row.get("context") is not None
+                          for row in rows)
+        confidences = [row.get("confidence") for row in rows]
         lines = ["# Review queue (most uncertain first)",
                  "",
                  "Ranked by signal confidence only -- no gold was "
@@ -364,18 +414,26 @@ def export_review_queue(rows, path, format=None):
                  "identify errors.",
                  "",
                  "| rank | case | top pick | runner-up | "
-                 "confidence | question |",
-                 "|---|---|---|---|---|---|"]
+                 "confidence | question |%s"
+                 % (" context |" if has_context else ""),
+                 "|---|---|---|---|---|---|%s"
+                 % ("---|" if has_context else "")]
         for row in rows:
             case = row.get("case_id")
             if case is None:
                 case = row.get("index")
+            context = row.get("context")
+            if context is not None and not isinstance(context, str):
+                context = json.dumps(context, default=str)
             lines.append(
-                "| %s | %s | %s | %s | %.3f | %s |" % (
+                "| %s | %s | %s | %s | %s | %s |%s" % (
                     row.get("rank"), esc(case), esc(row.get("label")),
                     esc(row.get("runner_up_label")),
-                    row.get("confidence", float("nan")),
-                    esc(row.get("question"))))
+                    _format_number(row.get("confidence"),
+                                   confidences),
+                    esc(row.get("question")),
+                    (" %s |" % esc(context)
+                     if has_context else "")))
         with open(path, "w", encoding="utf-8") as fh:
             fh.write("\n".join(lines) + "\n")
     return path
@@ -452,8 +510,15 @@ def _is_number(value):
                                 "int32")
 
 
-def _coerce_source(source, gold, labels, groups):
-    """Raw input -> (cases, gold, labels, groups, description).
+def _coerce_source(source, gold, labels, groups, case_ids=None):
+    """Raw input -> (cases, gold, labels, groups, case_ids, desc).
+
+    Labels are normalised here (flat shared list broadcast to
+    per-case, per-case lists validated) so a flat labels list
+    is never silently ignored or misaligned downstream; an
+    invalid shape errors with both shapes named. case_ids come
+    from the source (CSV/JSONL/table/adapter result) unless
+    explicitly passed.
 
     Accepts: a .csv/.jsonl path; an adapter tuple
     (cases, gold, labels, groups); a list of score lists; top-k
@@ -465,26 +530,37 @@ def _coerce_source(source, gold, labels, groups):
     if isinstance(source, (str, os.PathLike)):
         path = str(source)
         if path.endswith((".jsonl", ".ndjson")):
-            cases, file_gold, file_labels, file_groups = \
-                from_jsonl(path)
+            result = from_jsonl(path)
             desc = "JSONL log"
         else:
-            cases, file_gold, file_labels, file_groups = \
-                read_logged_scores(path)
+            result = read_logged_scores(path)
             desc = "logged-scores CSV"
+        cases = result.cases
         return (cases,
-                list(gold) if gold is not None else file_gold,
-                list(labels) if labels is not None else file_labels,
-                list(groups) if groups is not None else file_groups,
+                list(gold) if gold is not None else result.gold,
+                _normalise_labels(
+                    labels if labels is not None else result.labels,
+                    cases),
+                list(groups) if groups is not None
+                else result.groups,
+                list(case_ids) if case_ids is not None
+                else result.case_ids,
                 desc)
     if isinstance(source, tuple) and len(source) == 4:
         cases, src_gold, src_labels, src_groups = source
-        return (list(cases),
+        cases = list(cases)
+        src_case_ids = getattr(source, "case_ids", None)
+        return (cases,
                 list(gold) if gold is not None else list(src_gold),
-                list(labels) if labels is not None
-                else list(src_labels),
+                _normalise_labels(
+                    labels if labels is not None else src_labels,
+                    cases),
                 list(groups) if groups is not None
                 else list(src_groups),
+                list(case_ids) if case_ids is not None
+                else (list(src_case_ids)
+                      if src_case_ids is not None
+                      else [None] * len(cases)),
                 "adapter tuple")
     items = list(source)
     if not items:
@@ -495,12 +571,17 @@ def _coerce_source(source, gold, labels, groups):
     # -- list(df) gives column names, so check the original first).
     if isinstance(first, dict) and {"case_id", "candidate",
                                     "score"} <= set(first):
-        cases, src_gold, src_labels, src_groups = \
-            from_dataframe(items)
+        result = from_dataframe(items)
+        cases = result.cases
         return (cases,
-                list(gold) if gold is not None else src_gold,
-                list(labels) if labels is not None else src_labels,
-                list(groups) if groups is not None else src_groups,
+                list(gold) if gold is not None else result.gold,
+                _normalise_labels(
+                    labels if labels is not None else result.labels,
+                    cases),
+                list(groups) if groups is not None
+                else result.groups,
+                list(case_ids) if case_ids is not None
+                else result.case_ids,
                 "long-format table")
     # Score lists (or numpy rows): first case is numbers.
     first_case = first.tolist() if hasattr(first, "tolist") else first
@@ -511,22 +592,29 @@ def _coerce_source(source, gold, labels, groups):
         n = len(cases)
         return (cases,
                 list(gold) if gold is not None else [None] * n,
-                list(labels) if labels is not None else [None] * n,
+                _normalise_labels(labels, cases),
                 list(groups) if groups is not None else [None] * n,
+                list(case_ids) if case_ids is not None
+                else [None] * n,
                 "score lists")
     # Anything else shaped like top-k logs.
     with warnings.catch_warnings():
         # Truncation warning is real; quick_report surfaces it in
         # the report text instead of stderr, so capture here.
         warnings.simplefilter("ignore")
-        cases, src_gold, src_labels, src_groups = from_topk(
-            items, gold=gold, groups=groups,
-            warn_truncation=False)
-    return (cases, src_gold,
-            list(labels) if labels is not None else src_labels,
-            src_groups, "top-k logs (candidate lists may be "
-                        "truncated; signals renormalised over the "
-                        "logged subset)")
+        result = from_topk(items, gold=gold, groups=groups,
+                           warn_truncation=False)
+    cases = result.cases
+    return (cases, result.gold,
+            _normalise_labels(
+                labels if labels is not None else result.labels,
+                cases),
+            result.groups,
+            list(case_ids) if case_ids is not None
+            else result.case_ids,
+            "top-k logs (candidate lists may be "
+            "truncated; signals renormalised over the "
+            "logged subset)")
 
 
 def _known(gold_entry):
@@ -537,12 +625,21 @@ def _known(gold_entry):
 def quick_report(source, gold=None, labels=None, groups=None,
                  signal="margin", score_type="logits",
                  cost_ratio=20.0, budget=None, split=0.5, seed=0,
-                 n_boot=1000, top_k=None, out=None):
+                 n_boot=1000, top_k=None, out=None, case_ids=None,
+                 contexts=None):
     """One call from raw scores to a markdown report.
 
     source: CSV/JSONL path, list of score lists, top-k logs,
     long-format table, or an adapter tuple. gold/labels/groups
-    may be passed alongside raw score lists.
+    may be passed alongside raw score lists. labels: flat shared
+    list (broadcast, validated -- never silently ignored) or
+    per-case lists. case_ids/contexts: per-case identity and
+    reviewer payload, carried into the no-gold queue table.
+
+    Grouped-split warning: when groups exist the split holds
+    whole groups out (group is the split unit, not a reporting
+    stratum); the report header warns about this loudly and
+    names the groups on each side.
 
     With enough known gold (>= 10 known cases and both split
     halves labelled) this does the full discipline for you:
@@ -557,18 +654,26 @@ def quick_report(source, gold=None, labels=None, groups=None,
     """
     if hasattr(source, "to_dict") or hasattr(source, "columns"):
         source = from_dataframe(source)
-    cases, gold, labels, groups, desc = _coerce_source(
-        source, gold, labels, groups)
+    cases, gold, labels, groups, case_ids, desc = _coerce_source(
+        source, gold, labels, groups, case_ids=case_ids)
+    if contexts is not None:
+        contexts = list(contexts)
+        if len(contexts) != len(cases):
+            raise ValueError("contexts must align with cases "
+                             "(%d vs %d)"
+                             % (len(contexts), len(cases)))
     n = len(cases)
     known = sum(1 for g in gold if _known(g))
     if known >= 10 and n >= 20:
         text = _quick_report_with_gold(
             cases, gold, labels, groups, desc, signal, score_type,
-            cost_ratio, budget, split, seed, n_boot, top_k)
+            cost_ratio, budget, split, seed, n_boot, top_k,
+            case_ids=case_ids, contexts=contexts)
     else:
         text = _quick_report_no_gold(
             cases, gold, labels, groups, desc, signal, score_type,
-            known, budget, top_k)
+            known, budget, top_k, case_ids=case_ids,
+            contexts=contexts)
     if out is not None:
         with open(out, "w", encoding="utf-8") as fh:
             fh.write(text)
@@ -577,16 +682,18 @@ def quick_report(source, gold=None, labels=None, groups=None,
 
 def _quick_report_with_gold(cases, gold, labels, groups, desc,
                             signal, score_type, cost_ratio, budget,
-                            split, seed, n_boot, top_k):
+                            split, seed, n_boot, top_k,
+                            case_ids=None, contexts=None):
     if groups and any(g is not None for g in groups) \
             and len(set(groups)) >= 2:
         parts = grouped_split(cases, gold, groups,
                               calibration_share=split, seed=seed,
-                              labels=labels)
+                              labels=labels, case_ids=case_ids)
         cal, test = parts["calibration"], parts["test"]
         split_desc = ("grouped split (no group on both sides), "
-                      "achieved calibration share %.2f"
-                      % parts["calibration_share"])
+                      "achieved calibration share %.2f. %s"
+                      % (parts["calibration_share"],
+                         _describe_grouped_split(parts)))
     else:
         order = list(range(len(cases)))
         random.Random(seed).shuffle(order)
@@ -606,7 +713,8 @@ def _quick_report_with_gold(cases, gold, labels, groups, desc,
         known = sum(1 for g in gold if _known(g))
         return _quick_report_no_gold(
             cases, gold, labels, groups, desc, signal, score_type,
-            known, budget, top_k,
+            known, budget, top_k, case_ids=case_ids,
+            contexts=contexts,
             reason="known gold fell entirely on one side of the "
                    "split, so no held-out estimate is possible")
     gate = Gate(signal=signal, cost_ratio=cost_ratio,
@@ -634,6 +742,16 @@ def _quick_report_with_gold(cases, gold, labels, groups, desc,
            ("; ask budget %g" % budget) if budget is not None
            else ""),
     ]
+    shared_labels = None
+    if labels and labels[0] is not None and all(
+            entry == labels[0] for entry in labels):
+        shared_labels = labels[0]
+    if shared_labels:
+        shown = [str(label) for label in shared_labels[:12]]
+        if len(shared_labels) > 12:
+            shown.append("... (+%d more)"
+                         % (len(shared_labels) - 12))
+        context.append("Candidates: %s." % ", ".join(shown))
     known_total = sum(1 for g in gold if _known(g))
     if known_total < 100:
         context.append(
@@ -644,8 +762,12 @@ def _quick_report_with_gold(cases, gold, labels, groups, desc,
             "on. Label more cases -- a review queue plus a "
             "random audit slice, not uncertain cases alone."
             % known_total)
+    # Degeneracy warnings are called out in the report body;
+    # repeating them in the header would double-report.
     context += ["warning: %s" % note["message"]
-                for note in gate.warnings]
+                for note in gate.warnings
+                if not note["code"].startswith(
+                    "priced_threshold_")]
     test_groups = test["groups"]
     if not any(g is not None for g in test_groups):
         test_groups = None
@@ -658,10 +780,12 @@ def _quick_report_with_gold(cases, gold, labels, groups, desc,
 
 def _quick_report_no_gold(cases, gold, labels, groups, desc,
                           signal, score_type, known, budget, top_k,
-                          reason=None):
+                          reason=None, case_ids=None,
+                          contexts=None):
     curve = uncertainty_curve(cases, signal=signal,
                               score_type=score_type)
     queue = review_queue(cases, labels=labels, groups=groups,
+                         case_ids=case_ids, contexts=contexts,
                          signal=signal, score_type=score_type,
                          limit=20)
     notes = check_scores(cases, None, score_type, signal,
@@ -697,32 +821,47 @@ def _quick_report_no_gold(cases, gold, labels, groups, desc,
               "| flag share | confidence cut | flagged | "
               "mean confidence flagged | unflagged |",
               "|---|---|---|---|---|"]
+    cuts = [point["threshold"] for point in curve["points"]]
     for point in curve["points"]:
         lines.append(
             "| %.0f%% | %s | %d (%.1f%%) | %s | %s |" % (
                 100 * point["share"],
-                ("%.3f" % point["threshold"]
-                 if point["threshold"] is not None else "n/a"),
+                _format_number(point["threshold"], cuts),
                 point["flagged"], 100 * point["flagged_share"],
-                ("%.3f" % point["mean_confidence_flagged"]
-                 if point["mean_confidence_flagged"] is not None
-                 else "n/a"),
-                ("%.3f" % point["mean_confidence_unflagged"]
-                 if point["mean_confidence_unflagged"] is not None
-                 else "n/a")))
+                _format_number(point["mean_confidence_flagged"]),
+                _format_number(
+                    point["mean_confidence_unflagged"])))
+    quantile_values = list(curve["quantiles"].values())
+    has_context = any(row.get("context") is not None
+                      for row in queue)
+    confidences = [row["confidence"] for row in queue]
     lines += ["", "Confidence quantiles: " + ", ".join(
-        "%d%%=%.3f" % (100 * q, v)
+        "%d%%=%s" % (100 * q,
+                     _format_number(v, quantile_values))
         for q, v in sorted(curve["quantiles"].items())) + ".",
         "", "## Most uncertain cases (review these first)", "",
         "| rank | case | top pick | runner-up | confidence | "
-        "question |", "|---|---|---|---|---|---|"]
+        "question |%s" % (" context |" if has_context else ""),
+        "|---|---|---|---|---|---|%s"
+        % ("---|" if has_context else "")]
     for row in queue:
-        lines.append("| %d | %d | %s | %s | %.3f | %s |" % (
-            row["rank"], row["index"],
-            str(row["label"]).replace("|", "\\|"),
-            str(row["runner_up_label"]).replace("|", "\\|"),
-            row["confidence"],
-            str(row["question"]).replace("|", "\\|")))
+        case = row.get("case_id")
+        if case is None:
+            case = row["index"]
+        context = row.get("context")
+        if context is not None and not isinstance(context, str):
+            context = json.dumps(context, default=str)
+
+        def esc(value):
+            return (str(value).replace("|", "\\|")
+                    .replace("\n", " "))
+
+        lines.append("| %d | %s | %s | %s | %s | %s |%s" % (
+            row["rank"], esc(case), esc(row["label"]),
+            esc(row["runner_up_label"]),
+            _format_number(row["confidence"], confidences),
+            esc(row["question"]),
+            (" %s |" % esc(context) if has_context else "")))
     lines += ["", "## Next step", "",
               "Label some of the queue (review_queue(out=..., "
               "audit=N) adds a random audit slice -- labelling "

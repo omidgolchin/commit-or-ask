@@ -37,3 +37,57 @@ finding. They add no new claim type: rankings/flags are labelled
 as suspicion/workload, never error rates, and the priced gate
 remains the only delta_L surface. Complexity cost is one module
 reusing gate signals/adapters/report.
+
+## Real-data additions (2026-12-22)
+
+Source for all four: friction found running the whole library on
+real BANKING77 / AG News / FEVER scores
+(`experiments/real-data-2026-12-22/`), not a study result. Each
+was checked against the four tests before building; verdicts:
+
+**A. `fit_temperature` / `apply_temperature` — admitted.**
+Stranger: anyone whose check_scores warning says "divide scores
+by a temperature" (saturated Naive Bayes margins on BANKING77
+and FEVER) currently has no tool in the library to do it with.
+No-study-numbers: NLL over candidate scores + gold, computable
+on any calibration set. Removal: the warning becomes advice
+users must implement (and can leak) themselves. Source: real
+friction — the remedy was named by the library but absent.
+Complexity: two functions, no new claim type; docs state it
+changes margin scale/readability, not promised delta_L, and
+that T is fitted on calibration only.
+
+**B. `write_logged_scores` — admitted.**
+Stranger: anyone with cases+gold+labels in memory who wants
+the logged-scores file the CLI/readers consume; before, only
+readers existed and the top-k `!wrong` encoding had to be
+hand-written (120/3080 BANKING77 cases at k=10). No-study-
+numbers: format writer, round-trips `read_logged_scores`.
+Removal: hand-rolled CSVs that silently turn known-wrong into
+unknown. Source: real friction. Complexity: one function
+mirroring an existing format; no new format invented (CSV,
+plus JSONL by suffix in the shape `from_jsonl` already reads).
+
+**C. `score_type="scores"` — admitted.**
+Stranger: anyone gating cosine similarities / retrieval scores
+— legitimately in [0, 1], not probabilities, not logits.
+Before, every fit warned "looks like probabilities" (9 times
+in one AG News run) and softmax squashed the margin to ~0.01
+thresholds nobody could read. No-study-numbers: raw top1-top2
+difference in the scores' own units. Removal: warning fatigue
+plus illegible thresholds for a whole score family. Source:
+real false positive. Complexity: one enum value reusing the
+signal machinery; entropy's softmax basis is documented as
+the exception.
+
+**D. Answer-reliability sensitivity rows in evaluate/report —
+admitted.**
+Stranger: anyone reading a headline delta_L priced at
+reliability 1.0. On real data the assumption dominated the
+headline (BANKING77 delta_L -3.56 at 1.0 vs -1.09 at 0.8;
+AG News flipped sign). No-study-numbers: re-pricing the same
+frozen threshold at stated reliabilities. Removal: the report
+states the assumption but not its consequence. Source: real
+headline fragility. Complexity: rows in an existing result/
+report, point estimates labelled as such, disable-able; no
+new estimand.

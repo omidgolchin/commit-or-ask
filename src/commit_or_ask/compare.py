@@ -22,6 +22,8 @@ measured advantage.
 import random
 
 from .gate import (
+    _auroc_rows,
+    _best_threshold_rows,
     _check_aligned,
     _normalise_gold,
     _validate_cost_ratio,
@@ -33,40 +35,27 @@ from .gate import (
 )
 
 
-def _confidences(cases, signal, score_type, custom):
-    if custom is not None:
-        # Custom signal: callable(scores) -> confidence, larger = safer.
-        out = []
-        for scores in cases:
-            value = float(custom(scores))
-            if value != value or value in (float("inf"),
-                                           float("-inf")):
+def _rows(cases, gold, signal, score_type, custom):
+    rows = []
+    for scores, g in zip(cases, gold):
+        sig = signals(scores, score_type)
+        if custom is not None:
+            conf = float(custom(scores))
+            if conf != conf or conf in (float("inf"),
+                                         float("-inf")):
                 raise ValueError(
                     "custom signal %r returned a non-finite "
                     "confidence" % (signal,))
-            out.append(value)
-        return out
-    out = []
-    for scores in cases:
-        sig = signals(scores, score_type)
-        if signal == "margin":
-            out.append(sig["margin"])
+        elif signal == "margin":
+            conf = sig["margin"]
         elif signal == "top1":
-            out.append(sig["top1"])
+            conf = sig["top1"]
         elif signal == "entropy":
-            out.append(1.0 - sig["entropy"])
+            conf = 1.0 - sig["entropy"]
         else:
             raise ValueError("unknown signal %r" % (signal,))
-    return out
-
-
-def _rows(cases, gold, signal, score_type, custom):
-    confs = _confidences(cases, signal, score_type, custom)
-    rows = []
-    for scores, conf, g in zip(cases, confs, gold):
-        choice = signals(scores, score_type)["choice"]
         gold_index = _normalise_gold(g, len(list(scores)))
-        correct = _correctness(choice, gold_index)
+        correct = _correctness(sig["choice"], gold_index)
         if correct is not None:
             rows.append((conf, correct))
     if not rows:
@@ -75,17 +64,8 @@ def _rows(cases, gold, signal, score_type, custom):
 
 
 def _best_threshold(rows, cost_ratio, answer_reliability):
-    ask = 1.0 + (1.0 - answer_reliability) * cost_ratio
-    candidates = sorted(set(c for c, _ in rows))
-    candidates = [candidates[0] - 1e-9] + candidates + [float("inf")]
-    best_t, best_loss = None, None
-    for t in candidates:
-        loss = sum(
-            ask if conf < t else (0.0 if correct else cost_ratio)
-            for conf, correct in rows) / len(rows)
-        if best_loss is None or loss < best_loss - 1e-12:
-            best_t, best_loss = t, loss
-    return best_t
+    return _best_threshold_rows(rows, cost_ratio,
+                                answer_reliability)
 
 
 def _case_losses(rows, threshold, cost_ratio, answer_reliability):
@@ -101,18 +81,7 @@ def _case_losses(rows, threshold, cost_ratio, answer_reliability):
 
 
 def _auroc(rows):
-    wrong = [c for c, ok in rows if not ok]
-    right = [c for c, ok in rows if ok]
-    if not wrong or not right:
-        return None
-    score = 0.0
-    for w in wrong:
-        for r in right:
-            if w < r:
-                score += 1.0
-            elif w == r:
-                score += 0.5
-    return score / (len(wrong) * len(right))
+    return _auroc_rows(rows)
 
 
 def _bootstrap_mean_ci(values, n_boot, seed):
@@ -121,31 +90,205 @@ def _bootstrap_mean_ci(values, n_boot, seed):
         return None
     rng = random.Random(seed)
     n = len(values)
-    means = []
-    for _ in range(n_boot):
-        means.append(sum(rng.choices(values, k=n)) / n)
+    # One batched draw, chunked: same sequence as per-resample
+    # choices(), less overhead.
+    draws = rng.choices(values, k=n * n_boot)
+    means = [sum(draws[start:start + n]) / n
+             for start in range(0, len(draws), n)]
     means.sort()
     return (means[int(0.025 * n_boot)],
             means[min(n_boot - 1, int(0.975 * n_boot))])
 
 
 def _bootstrap_auroc_ci(rows, n_boot, seed):
+    """Bootstrap AUROC interval, O(n) per resample after one sort.
+
+    Resampling is counted, not materialised: rows are sorted by
+    confidence once, each resample is a multiplicity per sorted
+    row, and the weighted Mann-Whitney statistic is swept over
+    tie groups in a single pass. The pairwise AUROC this
+    replaces was O(n_wrong * n_right) per resample -- at
+    n=3,800 the default n_boot=1000 extrapolated to ~19 minutes
+    for four signals.
+    """
     n_boot = _validate_n_boot(n_boot)
     if n_boot == 0:
         return None
+    ordered = sorted(rows, key=lambda row: row[0])
+    n = len(ordered)
+    wrong_flag = [not correct for _, correct in ordered]
+    # Tie groups over sorted rows: (start, end) index ranges.
+    groups = []
+    i = 0
+    while i < n:
+        j = i
+        while j < n and ordered[j][0] == ordered[i][0]:
+            j += 1
+        groups.append((i, j))
+        i = j
     rng = random.Random(seed)
-    n = len(rows)
+    # Batched index draws (same sequence as per-resample draws).
+    draws = rng.choices(range(n), k=n * n_boot)
     values = []
-    for _ in range(n_boot):
-        sample = [rows[rng.randrange(n)] for _ in range(n)]
-        value = _auroc(sample)
-        if value is not None:
-            values.append(value)
+    for start in range(0, len(draws), n):
+        counts = {}
+        for index in draws[start:start + n]:
+            counts[index] = counts.get(index, 0) + 1
+        # Sweep ascending accumulating pairs (wrong, right) with
+        # wrong conf > right conf, ties half; AUROC is one
+        # minus that share of all pairs.
+        score_below = 0.0
+        right_below = 0
+        total_wrong = 0
+        total_right = 0
+        for group_start, group_end in groups:
+            wrong_in_group = 0
+            right_in_group = 0
+            for k in range(group_start, group_end):
+                count = counts.get(k, 0)
+                if count:
+                    if wrong_flag[k]:
+                        wrong_in_group += count
+                    else:
+                        right_in_group += count
+            score_below += wrong_in_group * (
+                right_below + 0.5 * right_in_group)
+            right_below += right_in_group
+            total_wrong += wrong_in_group
+            total_right += right_in_group
+        if total_wrong and total_right:
+            values.append(
+                1.0 - score_below / (total_wrong * total_right))
     if len(values) < 20:
         return None
     values.sort()
     m = len(values)
     return (values[int(0.025 * m)], values[min(m - 1, int(0.975 * m))])
+
+
+def _percentile_ci(values, n_boot):
+    if not values:
+        return None
+    values = sorted(values)
+    return (values[int(0.025 * n_boot)],
+            values[min(n_boot - 1, int(0.975 * n_boot))])
+
+
+def _mean_cis_multi(value_lists, n_boot, seed):
+    """Mean CIs for several value lists, one shared draw sequence.
+
+    Identical to bootstrapping each list separately with the
+    same seed (the index sequence is the same); drawing once
+    instead of per list removes the dominant cost at scale.
+    """
+    n_boot = _validate_n_boot(n_boot)
+    if n_boot == 0 or not value_lists:
+        return [None] * len(value_lists)
+    n = len(value_lists[0])
+    means = [[] for _ in value_lists]
+    rng = random.Random(seed)
+    block = max(1, 200000 // n)
+    done = 0
+    while done < n_boot:
+        take = min(block, n_boot - done)
+        indices = rng.choices(range(n), k=n * take)
+        chunks = [indices[start:start + n]
+                  for start in range(0, len(indices), n)]
+        for list_index, values in enumerate(value_lists):
+            get = values.__getitem__
+            means[list_index].extend(
+                sum(map(get, chunk)) / n for chunk in chunks)
+        done += take
+    return [_percentile_ci(job_means, n_boot)
+            for job_means in means]
+
+
+def _signal_bootstraps(data, n_boot, seed):
+    """(auroc_ci, delta_L_ci) per signal, shared resamples.
+
+    data: [(test_rows, case_losses), ...], all over the same
+    test cases in the same order. AUROC and delta_L intervals
+    for every signal come from one shared index sequence (the
+    same cases resampled for each signal -- paired, and drawn
+    once instead of per signal). Resamples are counted once
+    per boot and swept per signal over its tie groups.
+    """
+    n_boot = _validate_n_boot(n_boot)
+    if n_boot == 0 or not data:
+        return [(None, None)] * len(data)
+    n = len(data[0][0])
+    prepared = []
+    for rows, losses in data:
+        ordered = sorted(range(n), key=lambda i: rows[i][0])
+        # Flat sorted arrays + tie-group end positions, swept
+        # in one pass per resample (no per-group generator sums:
+        # most groups are singletons at continuous confidences).
+        group_ends = set()
+        for position in range(n):
+            if position + 1 == n or rows[ordered[position + 1]][0] \
+                    != rows[ordered[position]][0]:
+                group_ends.add(position)
+        prepared.append((
+            ordered,
+            [not rows[index][1] for index in ordered],
+            group_ends,
+            losses,
+        ))
+    auroc_values = [[] for _ in data]
+    delta_means = [[] for _ in data]
+    rng = random.Random(seed)
+    block = max(1, 200000 // n)
+    done = 0
+    while done < n_boot:
+        take = min(block, n_boot - done)
+        indices = rng.choices(range(n), k=n * take)
+        chunks = [indices[start:start + n]
+                  for start in range(0, len(indices), n)]
+        for chunk in chunks:
+            counts = {}
+            for index in chunk:
+                counts[index] = counts.get(index, 0) + 1
+            get_count = counts.get
+            for signal_index, (ordered, wrong_flag, group_ends,
+                               losses) in enumerate(prepared):
+                score_below = 0.0
+                right_below = 0
+                total_wrong = 0
+                total_right = 0
+                wrong_in_group = 0
+                right_in_group = 0
+                for position, index in enumerate(ordered):
+                    count = get_count(index, 0)
+                    if count:
+                        if wrong_flag[position]:
+                            wrong_in_group += count
+                        else:
+                            right_in_group += count
+                    if position in group_ends:
+                        score_below += wrong_in_group * (
+                            right_below + 0.5 * right_in_group)
+                        right_below += right_in_group
+                        total_wrong += wrong_in_group
+                        total_right += right_in_group
+                        wrong_in_group = 0
+                        right_in_group = 0
+                if total_wrong and total_right:
+                    auroc_values[signal_index].append(
+                        1.0 - score_below
+                        / (total_wrong * total_right))
+                delta_means[signal_index].append(
+                    sum(map(losses.__getitem__, chunk)) / n)
+        done += take
+    out = []
+    for values, means in zip(auroc_values, delta_means):
+        auroc_ci = None
+        if len(values) >= 20:
+            values = sorted(values)
+            m = len(values)
+            auroc_ci = (values[int(0.025 * m)],
+                        values[min(m - 1, int(0.975 * m))])
+        out.append((auroc_ci, _percentile_ci(means, n_boot)))
+    return out
 
 
 def compare_signals(calibration_cases, calibration_gold,
@@ -193,6 +336,7 @@ def compare_signals(calibration_cases, calibration_gold,
     names = ["margin", "top1", "entropy"] + list(custom_signals)
     per_signal = {}
     losses = {}
+    bootstrap_data = []
     for name in names:
         custom = custom_signals.get(name)
         cal_rows = _rows(calibration_cases, calibration_gold,
@@ -204,16 +348,22 @@ def compare_signals(calibration_cases, calibration_gold,
         case_losses = _case_losses(test_rows, threshold, cost_ratio,
                                    answer_reliability)
         losses[name] = case_losses
+        bootstrap_data.append((test_rows, case_losses))
         per_signal[name] = {
             "threshold": threshold,
             "auroc": _auroc(test_rows),
-            "auroc_ci": _bootstrap_auroc_ci(test_rows, n_boot, seed),
             "delta_L": sum(case_losses) / len(case_losses),
-            "delta_L_ci": _bootstrap_mean_ci(case_losses, n_boot, seed),
             "ask_rate": sum(1 for c, _ in test_rows if c < threshold)
                         / len(test_rows),
             "n_test": len(test_rows),
         }
+    # One shared (paired) resample sequence for every signal's
+    # AUROC and delta_L intervals, drawn once.
+    for name, (auroc_ci, delta_ci) in zip(
+            names, _signal_bootstraps(bootstrap_data, n_boot,
+                                      seed)):
+        per_signal[name]["auroc_ci"] = auroc_ci
+        per_signal[name]["delta_L_ci"] = delta_ci
 
     ranked = sorted(names, key=lambda s: per_signal[s]["delta_L"])
     best = ranked[0]
@@ -221,11 +371,15 @@ def compare_signals(calibration_cases, calibration_gold,
     # beating the runner-up on point estimate does not imply the
     # interval against a third signal (different variance) also
     # excludes zero.
+    diff_lists = []
+    for other in ranked[1:]:
+        diff_lists.append([a - b for a, b in zip(losses[best],
+                                                 losses[other])])
+    advantage_cis = _mean_cis_multi(diff_lists, n_boot, seed + 1)
     advantage_vs = {}
     tied = [best]
-    for other in ranked[1:]:
-        diffs = [a - b for a, b in zip(losses[best], losses[other])]
-        ci = _bootstrap_mean_ci(diffs, n_boot, seed + 1)
+    for other, diffs, ci in zip(ranked[1:], diff_lists,
+                                advantage_cis):
         advantage_vs[other] = {
             "delta_L_advantage": sum(diffs) / len(diffs),
             "ci": ci,
