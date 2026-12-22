@@ -112,7 +112,6 @@ class ShadowGate:
 
     @property
     def log(self):
-        """Logged would-be decisions with outcomes recorded so far."""
         """Deep copy of the log; mutating it cannot corrupt state."""
         return copy.deepcopy(self._log)
 

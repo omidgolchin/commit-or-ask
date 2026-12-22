@@ -18,8 +18,9 @@ trusting the default:
   allocation wins and estimated weights can lose: on this
   library's own simulator, estimated − allocated was
   +0.90 [0.61, 1.20] at test seed 2 (+0.98 and +0.72 at seeds
-  3–4), and estimated − independent was +0.21 [0.05, 0.40] —
-  estimated was worse than both there. Mechanism: calibration
+  3–4), and estimated − independent was +0.21 [0.050, 0.392] —
+  estimated was worse than allocated at all three seeds, and no
+  better than independent. Mechanism: calibration
   error rates rise downstream (always-commit logs accumulate
   contamination) while measured damage is near-flat, so estimated
   weights tilt late instead of early. Reproduce:

@@ -166,7 +166,7 @@ predict = wrap_predict(predict, sink="scores.jsonl", labels=names)
 - **`quick_report(source)`** takes a CSV/JSONL path, score lists,
   top-k logs, a long-format table or an adapter tuple. With
   enough gold it does the full split-fit-evaluate discipline;
-  without, it reports triage and what labelling would unlock --
+  without, it reports triage and what labelling would unlock —
   it never invents a delta_L. The CLI mirrors this:
   `commit-or-ask triage logged.csv --out queue.csv`,
   `commit-or-ask curve logged.csv`, and `evaluate` on a log with
@@ -447,7 +447,7 @@ winner: a signal is recommended only when its paired delta_L
 advantage over every other signal excludes zero; otherwise the
 tied signals are named. Selection-bias caveat: the best signal is
 picked on the same test data the intervals use, so its delta_L is
-optimistic and the intervals do not account for that selection --
+optimistic and the intervals do not account for that selection —
 confirm a recommendation on fresh data.
 
 **Shadow mode.** `ShadowGate(fitted_gate)` logs what the gate would
@@ -457,7 +457,7 @@ as still unknown, duplicate case_ids are an error) and
 `summary()` reports would-ask rate, wrong commits it would have
 prevented — as a reliability expectation,
 `answer_reliability` x the raw count, which is reported alongside
--- asks it would have wasted, and delta_L versus what actually
+— asks it would have wasted, and delta_L versus what actually
 happened. The rollout step between logged-data curves and a live
 gate.
 

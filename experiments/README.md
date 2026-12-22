@@ -24,3 +24,37 @@ tau-bench repository, located via `TAUBENCH_TRAJECTORIES_DIR`).
 
 Sign convention: policy − comparator loss difference; negative
 is good.
+
+## How to rerun
+
+The library itself has no dependencies; the experiment scripts do.
+Install the library first (`pip install ..` from this folder), then:
+
+- **Synthetic** (`run_sequential.py`,
+  `run_sequential_matched_control.py`): standard library only.
+  `python run_sequential.py` from this folder.
+- **HotpotQA** (`hotpotqa/run_hotpotqa.py`): needs `pyarrow`.
+  Download the HotpotQA validation split (CC BY-SA, dataset
+  `hotpotqa/hotpot_qa`, distractor setting) as parquet to
+  `hotpotqa/data/validation.parquet`, then
+  `python hotpotqa/run_hotpotqa.py`.
+  `hotpotqa/verify_independent.py` additionally needs `numpy`.
+- **Estimated-weight** (`sequential-three/run_exp1.py`): needs
+  `pyarrow` and the same `hotpotqa/data/validation.parquet`.
+  Run from `sequential-three/`: `python run_exp1.py`.
+  `verify_exp1.py` is standard library only.
+- **tau-bench observational** (`sequential-three/run_exp2.py`):
+  standard library only. Set `TAUBENCH_TRAJECTORIES_DIR` to a
+  checkout of the public tau-bench repository's historical
+  trajectories directory, then `python run_exp2.py` from
+  `sequential-three/`.
+- **MiniLM** (`sequential-three/run_exp3.py`): needs `pyarrow`,
+  `numpy`, `onnxruntime` and `tokenizers`, the HotpotQA parquet
+  above, and a local MiniLM ONNX model directory pointed to by
+  the `MINILM_MODEL_DIR` environment variable (containing the
+  model and tokenizer files). Then `python run_exp3.py` from
+  `sequential-three/`. Embedding caches are regenerated.
+
+Frozen protocols in each folder state seeds, splits and estimands;
+reports state which output files are claimed and which are
+superseded.

@@ -367,7 +367,6 @@ class SequentialGate:
     # -- fitting ----------------------------------------------------------
 
     def fit(self, episodes, ask_budget=0.15, top_k=None):
-        """Fit per-policy thresholds on calibration episodes at ask_budget."""
         """Fit all policies to ask_budget on calibration episodes.
 
         Refit clears previous thresholds/weights first; a failed

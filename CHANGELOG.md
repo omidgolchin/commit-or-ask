@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 - External-review fixes (2026-12-21): `evaluate`/`build_report`
   default to the cost ratios the gate was fitted for; CLI
   `--version`; packaging metadata (SPDX licence, project URLs,
@@ -10,8 +10,10 @@
   experiment scripts/protocols/reports/results committed under
   `experiments/`; persona panel labelled as written design
   personas, not user research; API reference regenerated complete.
+  Re-review fixes folded in before release: hidden docstrings
+  restored, sequential interval corrected, experiments rerun
+  steps documented.
 
-## 0.5.0
 - Partial/low-friction use (`partial` module): no-gold `triage`,
   flag-only `flag_cases`/`Gate.flag`, `review_queue` +
   `export_review_queue` (CSV/JSONL/markdown), threshold-free

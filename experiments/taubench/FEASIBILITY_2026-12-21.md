@@ -1,5 +1,13 @@
 # τ-bench sequential commit-or-ask — feasibility (2026-12-21)
 
+> Note added 2026-12-21 (after the observational run): the
+> $0 / CPU-only constraints below were this project's compute
+> budget (no paid APIs, CPU only), not properties of τ-bench.
+> The observational run that followed (`../sequential-three/
+> REPORT_2_taubench.md`) compared estimated vs independent
+> allocation, not the allocated vs independent estimand framed
+> in §5 below. The original text is unchanged.
+
 Feasibility research only, under a $0 / CPU-only / ≤200 MB-download
 constraint set. No experiment was run and no paid API used (one
 shallow clone of the original τ-bench repo, 66 MB on disk, inspected

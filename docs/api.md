@@ -46,6 +46,10 @@ Compare margin / top1 / entropy (+ custom) on held-out data.
 
 ## `gate`
 
+### `KNOWN_WRONG`
+
+Gold sentinel (`"wrong"`): the top pick is known wrong but the correct candidate is unknown (or not among the logged candidates). Counted as a wrong commit if committed; excluded from threshold fitting where the correct choice is needed. `None` gold means unknown and is excluded.
+
 ### `Decision(action: str, choice: int, confidence: float, threshold: float, label: object = None) -> None`
 
 Result of Gate.decide: action, top choice, confidence, threshold.
@@ -143,7 +147,7 @@ A sequence of Steps forming one multi-step episode.
 Budget-allocated thresholds across episode steps.
 
 - `decide_step(self, scores, remaining, policy='estimated')` — 'commit' or 'ask' for one step with `remaining` steps after it.
-- `fit(self, episodes, ask_budget=0.15, top_k=None)` — Fit per-policy thresholds on calibration episodes at ask_budget.
+- `fit(self, episodes, ask_budget=0.15, top_k=None)` — Fit all policies to ask_budget on calibration episodes. Refit clears previous thresholds/weights first; a failed fit leaves the gate unfitted.
 - `threshold(self, policy, remaining)` — Confidence threshold for policy at steps-remaining bucket.
 
 ### `Step(scores: list, gold: object = None, labels: list = None) -> None`
@@ -181,7 +185,8 @@ Run one policy interactively over latent episodes.
 
 Log would-be decisions from a fitted gate; never act on them.
 
-- `observe(self, scores, labels=None, case_id=None)` — Record what the gate would do for this case. Returns the
+- `observe(self, scores, labels=None, case_id=None)` — Record what the gate would do for this case. Returns the would-be Decision; the caller decides whether to ignore it (shadow mode) — this class never acts.
+- `log` (property) — Deep copy of the log; mutating it cannot corrupt state.
 - `record_outcome(self, gold, case_id=None, index=None)` — Attach the eventual outcome to a logged case.
 - `summary(self)` — Would-be performance versus what actually happened.
 
