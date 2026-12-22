@@ -51,9 +51,13 @@ probability that the next step is wrong after a wrong commit
 versus a correct one), and an oracle bound. Policies are fitted to
 the same calibration budget; achieved ask rates differ (ties at
 the budget quantile, shift) and are reported alongside the losses.
-The oracle is a global cap -- round(budget x known-gold steps)
-asks spent on wrong steps first -- not a matched-rate policy: it
-asks less than the budget when fewer steps are wrong.
+The oracle is not a matched-rate policy. In the simulator
+(`compare_policies_simulated`) it gets a per-episode cap of
+round(budget x steps) asks spent on wrong steps first, which
+rounds to 1 ask per 5-step episode for any budget from 0.10 to
+0.29 -- so its achieved ask rate (about 0.17) can exceed the
+budget. It asks less than the cap when fewer steps are wrong.
+No simulator oracle number is cited below.
 `decide_step(scores, remaining)` returns the action string
 "commit"/"ask" (unlike `Gate.decide`, which returns a `Decision`).
 `evaluate_sequential` reports episode loss differences with

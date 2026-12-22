@@ -55,7 +55,8 @@ interval, asks and wrong commits per 100, risk-coverage curve,
 per-group table, sample-size note, honest limits — is measured on
 the test half, and its header states the calibration/test sizes,
 the split, the signal and score type, and the doors fitted. Try it
-on the bundled synthetic log:
+on the bundled synthetic log (in the repository, not in the
+installed package):
 `commit-or-ask evaluate examples/logged_scores.csv --budget 0.10`.
 
 Door combination rules: `--cost-ratio` always sets the price

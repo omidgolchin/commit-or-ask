@@ -68,7 +68,7 @@ if __name__ == "__main__":
     show("answer_reliability 0.85", results["reliability_0.85"])
 
     out = os.path.join(os.path.dirname(__file__),
-                       "sequential_results.json")
+                       "sequential_results_rerun.json")
     with open(out, "w") as f:
         json.dump(results, f, indent=2, default=str)
     print("\nwrote", out)

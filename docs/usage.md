@@ -78,3 +78,9 @@ while position-allocated wins where damage compounds by position
 +0.90 [0.61, 1.20]). Compare policies on your calibration
 episodes before choosing; full condition map, results and limits
 in `docs/sequential.md`, evidence in `experiments/`.
+
+## Limits
+See "Honest limits" in the README before believing a number:
+the gate is only as good as the signal's ranking of errors,
+thresholds do not transfer under shift, and asking resolves a
+case only as often as `answer_reliability` says it does.

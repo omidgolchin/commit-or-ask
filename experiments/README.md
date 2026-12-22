@@ -10,6 +10,12 @@ tau-bench repository, located via `TAUBENCH_TRAJECTORIES_DIR`).
 
 - Root: synthetic sequential allocation (protocol, addenda,
   `run_sequential.py`, matched-calibration control, results).
+  The stored `sequential_results.json` predates 0.5.0 (it has no
+  "estimated" fields); every cited arm reruns exactly under 0.5.0
+  except the uncited `reliability_0.85` arm (stored allocated -
+  independent -0.38 [-0.61, -0.15]; reruns as -0.28 [-0.64, +0.07]).
+  `run_sequential.py` now writes `sequential_results_rerun.json`
+  so a rerun does not overwrite the committed record.
   `sequential_results_v1.json` is the superseded first run,
   retained per the addendum and not claimed.
 - `hotpotqa/`: two-hop retrieval, position allocation (failed).
@@ -42,7 +48,9 @@ Install the library first (`pip install ..` from this folder), then:
 - **Estimated-weight** (`sequential-three/run_exp1.py`): needs
   `pyarrow` and the same `hotpotqa/data/validation.parquet`.
   Run from `sequential-three/`: `python run_exp1.py`.
-  `verify_exp1.py` is standard library only.
+  `verify_exp1.py` is standard library only, but reads
+  `exp1_per_episode.json` (git-ignored), so run `run_exp1.py`
+  first to generate it.
 - **tau-bench observational** (`sequential-three/run_exp2.py`):
   standard library only. Set `TAUBENCH_TRAJECTORIES_DIR` to a
   checkout of the public tau-bench repository's historical

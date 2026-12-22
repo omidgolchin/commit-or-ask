@@ -48,7 +48,7 @@ Compare margin / top1 / entropy (+ custom) on held-out data.
 
 ### `KNOWN_WRONG`
 
-Gold sentinel (`"wrong"`): the top pick is known wrong but the correct candidate is unknown (or not among the logged candidates). Counted as a wrong commit if committed; excluded from threshold fitting where the correct choice is needed. `None` gold means unknown and is excluded.
+Gold sentinel (`"wrong"`): the top pick is known wrong but the correct candidate is unknown (or not among the logged candidates). Counted as a wrong commit if committed. Statistically valid wherever only top-choice correctness matters -- threshold fitting, delta_L, AUROC, risk coverage, group and shift reports; it cannot say which candidate should have won, and it is skipped by the inverted-scores check. `None` gold means unknown and is excluded.
 
 ### `Decision(action: str, choice: int, confidence: float, threshold: float, label: object = None) -> None`
 

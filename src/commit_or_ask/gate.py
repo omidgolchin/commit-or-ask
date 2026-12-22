@@ -762,6 +762,9 @@ def evaluate(gate, cases, gold, cost_ratios=None,
     ratios = [_validate_cost_ratio(r, "cost_ratios entry")
               for r in (cost_ratios or [])]
     if not ratios and not threshold_names:
+        if not gate.thresholds and not gate.named_thresholds:
+            raise RuntimeError("gate is not fitted; call fit() on "
+                               "calibration data first")
         raise ValueError("pass at least one cost ratio or "
                          "threshold name to evaluate")
     reliability = (gate.answer_reliability if answer_reliability is None
