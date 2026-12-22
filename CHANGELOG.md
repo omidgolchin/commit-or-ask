@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 - Real-data fixes (2026-12-22, from BANKING77 / AG News / FEVER
-  runs in `experiments/real-data-2026-12-22/`; version stays
-  0.5.0 until release):
+  runs in `experiments/real-data-2026-12-22/`, folded into
+  0.5.0 before its PyPI release):
   - Performance: rank-based AUROC O(n log n) everywhere (gate,
     compare_signals bootstrap via counted resamples); threshold
     search (price/budget/ceiling, compare, escalation grid) is
@@ -53,7 +53,6 @@
     warning), and answer-reliability sensitivity rows in
     `evaluate`/`build_report`/markdown (default 1.0/0.9/0.8).
 
-## 0.5.0
 - External-review fixes (2026-12-21): `evaluate`/`build_report`
   default to the cost ratios the gate was fitted for; CLI
   `--version`; packaging metadata (SPDX licence, project URLs,
