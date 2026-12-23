@@ -364,3 +364,14 @@ exact-set rate), reliability sensitivity rows.
 Rank committed sets most-uncertain first, no gold; rows name the
 set, weakest member, strongest excluded and boundary question.
 Ranking only, not a wrong-set probability.
+
+## Conflicting, stale, gamed doors
+
+### `fuse_sources(sources, weights=None, fusion='mean_prob', score_types=None)`
+Fuse >=2 sources over same cases/candidates (mean_prob/geometric/rank/primary) -> FusionResult(cases, disagreement, source_choices, warnings). `apply_disagreement(cases, disagreement, strength=1.0)` shrinks toward uniform for Gate/evaluate/triage. `disagreement_report(fused, gold=None, bins=5)` error by disagreement bin. Guide: `docs/multisource.md`.
+
+### `age_report(cases, gold, ages, bins=5, ...)` / `age_weighted_cases(cases, ages, half_life, score_type='probabilities')` / `stale_triage(...)` / `decay_weight(age, half_life)` / `markdown_age_report(report)`
+Age-binned error/margin/overconfidence + per-bin recalibration when gold suffices; age discount toward uniform; staleness x uncertainty ranking. Diagnostic-first: weighting hurts if no drift. Guide: `docs/staleness.md`.
+
+### `anomaly_flags(cases, labels=None, reference_cases=None, ...)` / `triage_anomalies(...)` / `markdown_anomaly_report(result, limit=50)`
+Perfect-margin (reference quantile, log space), exact/near-duplicate and repeated-pattern flags with reasons; bounded comparisons. Detection-only suspicion, never a security claim. Guide: `docs/anomaly.md`.

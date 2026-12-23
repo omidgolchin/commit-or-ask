@@ -153,3 +153,11 @@ dominates the other (two effective actions; `dominated_tier`
 names it — cap the cheaper tier with `ask_capacity`/
 `escalate_capacity` if its throughput really is limited, which
 is what makes all three actions reachable).
+
+## Conflicting sources, stale context, gamed patterns
+Two sources over the same candidates: `fuse_sources` +
+`apply_disagreement`, then gate as usual (`docs/multisource.md`).
+Aging context: run `age_report` first; only use
+`age_weighted_cases`/`stale_triage` when error rises with age
+(`docs/staleness.md`). Suspicious score rows: `anomaly_flags` /
+`triage_anomalies`, detection-only (`docs/anomaly.md`).

@@ -1,0 +1,4376 @@
+{
+  "kind": "labelled simulation on real scores (not a real time-split)",
+  "source": "BANKING77 logged_top10_pooled.csv (experiments/real-data-2026-12-22), softmax probabilities from NB logits, top-10",
+  "n_cal": 1998,
+  "n_test": 3080,
+  "replicates": 20,
+  "seed_base": 20261222,
+  "age_distribution_days": "Uniform(0, 120), independent of scores and gold",
+  "drift": "gold redrawn uniform over 10 candidates with prob q(age)=0.6*(1-exp(-age/45d))",
+  "half_lives_days": [
+    15.0,
+    30.0,
+    60.0
+  ],
+  "aggregate": {
+    "A_age_labelled_cal_drift": {
+      "plain": {
+        "auroc": {
+          "mean": 0.6556008310872102,
+          "sd": 0.008937034255981073
+        },
+        "error_rate": {
+          "mean": 0.4837987012987013,
+          "sd": 0.006251381326436393
+        },
+        "delta_L_cost20": {
+          "mean": -8.675974025974027,
+          "sd": 0.12502762652872784
+        },
+        "ask_rate_cost20": {
+          "mean": 1.0,
+          "sd": 0.0
+        },
+        "delta_L_budget10": {
+          "mean": -1.6616883116883117,
+          "sd": 0.039328129377126014
+        },
+        "ask_rate_budget10": {
+          "mean": 0.11785714285714285,
+          "sd": 0.0
+        },
+        "always_ask_cost20_replicates": 20,
+        "always_ask_budget10_replicates": 0
+      },
+      "age_weighted_hl15": {
+        "auroc": {
+          "mean": 0.6604706384041522,
+          "sd": 0.013066062501976648
+        },
+        "error_rate": {
+          "mean": 0.4837987012987013,
+          "sd": 0.006251381326436393
+        },
+        "delta_L_cost20": {
+          "mean": -8.672337662337663,
+          "sd": 0.13164818375294018
+        },
+        "ask_rate_cost20": {
+          "mean": 0.99,
+          "sd": 0.008364706163563619
+        },
+        "delta_L_budget10": {
+          "mean": -1.4339285714285714,
+          "sd": 0.085919131401142
+        },
+        "ask_rate_budget10": {
+          "mean": 0.1112012987012987,
+          "sd": 0.00785496769742468
+        },
+        "always_ask_cost20_replicates": 1,
+        "always_ask_budget10_replicates": 0
+      },
+      "age_weighted_hl30": {
+        "auroc": {
+          "mean": 0.6803176244053857,
+          "sd": 0.012772095747895241
+        },
+        "error_rate": {
+          "mean": 0.4837987012987013,
+          "sd": 0.006251381326436393
+        },
+        "delta_L_cost20": {
+          "mean": -8.675422077922077,
+          "sd": 0.12641885879332856
+        },
+        "ask_rate_cost20": {
+          "mean": 0.9898376623376623,
+          "sd": 0.007229404826637594
+        },
+        "delta_L_budget10": {
+          "mean": -1.6418344155844156,
+          "sd": 0.08030782402251539
+        },
+        "ask_rate_budget10": {
+          "mean": 0.11563311688311688,
+          "sd": 0.005086092262448149
+        },
+        "always_ask_cost20_replicates": 1,
+        "always_ask_budget10_replicates": 0
+      },
+      "age_weighted_hl60": {
+        "auroc": {
+          "mean": 0.6955108728607979,
+          "sd": 0.011854378192481535
+        },
+        "error_rate": {
+          "mean": 0.4837987012987013,
+          "sd": 0.006251381326436393
+        },
+        "delta_L_cost20": {
+          "mean": -8.674772727272726,
+          "sd": 0.1266960506171964
+        },
+        "ask_rate_cost20": {
+          "mean": 0.9882142857142857,
+          "sd": 0.00809196448431185
+        },
+        "delta_L_budget10": {
+          "mean": -1.7097240259740258,
+          "sd": 0.07467714305789301
+        },
+        "ask_rate_budget10": {
+          "mean": 0.11884740259740259,
+          "sd": 0.0047606456370919755
+        },
+        "always_ask_cost20_replicates": 1,
+        "always_ask_budget10_replicates": 0
+      },
+      "paired_diff_weighted_minus_plain": {
+        "age_weighted_hl15": {
+          "auroc": {
+            "mean": 0.004869807316942021,
+            "sd": 0.014623267251999134
+          },
+          "delta_L_cost20": {
+            "mean": 0.003636363636363793,
+            "sd": 0.015191270306411658
+          },
+          "delta_L_budget10": {
+            "mean": 0.22775974025974022,
+            "sd": 0.08823076511286747
+          }
+        },
+        "age_weighted_hl30": {
+          "auroc": {
+            "mean": 0.024716793318175483,
+            "sd": 0.01375357341128707
+          },
+          "delta_L_cost20": {
+            "mean": 0.000551948051948159,
+            "sd": 0.0064231492561056865
+          },
+          "delta_L_budget10": {
+            "mean": 0.019853896103896096,
+            "sd": 0.0705758517198031
+          }
+        },
+        "age_weighted_hl60": {
+          "auroc": {
+            "mean": 0.03991004177358769,
+            "sd": 0.012167354984468097
+          },
+          "delta_L_cost20": {
+            "mean": 0.0012012987012987252,
+            "sd": 0.010126265636291674
+          },
+          "delta_L_budget10": {
+            "mean": -0.04803571428571422,
+            "sd": 0.06670382193754225
+          }
+        }
+      }
+    },
+    "B_fresh_cal_drift": {
+      "plain": {
+        "auroc": {
+          "mean": 0.6556008310872102,
+          "sd": 0.008937034255981073
+        },
+        "error_rate": {
+          "mean": 0.4837987012987013,
+          "sd": 0.006251381326436393
+        },
+        "delta_L_cost20": {
+          "mean": -6.319805194805195,
+          "sd": 0.09000379236066594
+        },
+        "ask_rate_cost20": {
+          "mean": 0.6172077922077922,
+          "sd": 0.0
+        },
+        "delta_L_budget10": {
+          "mean": -1.6616883116883117,
+          "sd": 0.039328129377126014
+        },
+        "ask_rate_budget10": {
+          "mean": 0.11785714285714285,
+          "sd": 0.0
+        },
+        "always_ask_cost20_replicates": 0,
+        "always_ask_budget10_replicates": 0
+      },
+      "age_weighted_hl15": {
+        "auroc": {
+          "mean": 0.6604706384041522,
+          "sd": 0.013066062501976648
+        },
+        "error_rate": {
+          "mean": 0.4837987012987013,
+          "sd": 0.006251381326436393
+        },
+        "delta_L_cost20": {
+          "mean": -8.67599025974026,
+          "sd": 0.12500891993100474
+        },
+        "ask_rate_cost20": {
+          "mean": 0.9999837662337663,
+          "sd": 7.25996096590748e-05
+        },
+        "delta_L_budget10": {
+          "mean": -8.202337662337662,
+          "sd": 0.1211911884245746
+        },
+        "ask_rate_budget10": {
+          "mean": 0.850909090909091,
+          "sd": 0.00542017947208234
+        },
+        "always_ask_cost20_replicates": 19,
+        "always_ask_budget10_replicates": 0
+      },
+      "age_weighted_hl30": {
+        "auroc": {
+          "mean": 0.6803176244053857,
+          "sd": 0.012772095747895241
+        },
+        "error_rate": {
+          "mean": 0.4837987012987013,
+          "sd": 0.006251381326436393
+        },
+        "delta_L_cost20": {
+          "mean": -8.676022727272727,
+          "sd": 0.12498303384162944
+        },
+        "ask_rate_cost20": {
+          "mean": 0.9999512987012987,
+          "sd": 0.00011894400926379103
+        },
+        "delta_L_budget10": {
+          "mean": -7.273116883116883,
+          "sd": 0.13932295674828987
+        },
+        "ask_rate_budget10": {
+          "mean": 0.6996103896103896,
+          "sd": 0.006568770924123043
+        },
+        "always_ask_cost20_replicates": 17,
+        "always_ask_budget10_replicates": 0
+      },
+      "age_weighted_hl60": {
+        "auroc": {
+          "mean": 0.6955108728607979,
+          "sd": 0.011854378192481535
+        },
+        "error_rate": {
+          "mean": 0.4837987012987013,
+          "sd": 0.006251381326436393
+        },
+        "delta_L_cost20": {
+          "mean": -8.67607142857143,
+          "sd": 0.12501564912561158
+        },
+        "ask_rate_cost20": {
+          "mean": 0.9999025974025975,
+          "sd": 0.00015265011233167765
+        },
+        "delta_L_budget10": {
+          "mean": -4.70137987012987,
+          "sd": 0.11913369614862648
+        },
+        "ask_rate_budget10": {
+          "mean": 0.3979707792207792,
+          "sd": 0.008622254366811369
+        },
+        "always_ask_cost20_replicates": 14,
+        "always_ask_budget10_replicates": 0
+      },
+      "paired_diff_weighted_minus_plain": {
+        "age_weighted_hl15": {
+          "auroc": {
+            "mean": 0.004869807316942021,
+            "sd": 0.014623267251999134
+          },
+          "delta_L_cost20": {
+            "mean": -2.356185064935065,
+            "sd": 0.10597629573472625
+          },
+          "delta_L_budget10": {
+            "mean": -6.540649350649351,
+            "sd": 0.1160717261203879
+          }
+        },
+        "age_weighted_hl30": {
+          "auroc": {
+            "mean": 0.024716793318175483,
+            "sd": 0.01375357341128707
+          },
+          "delta_L_cost20": {
+            "mean": -2.3562175324675323,
+            "sd": 0.10596314400683282
+          },
+          "delta_L_budget10": {
+            "mean": -5.611428571428571,
+            "sd": 0.13064611812457047
+          }
+        },
+        "age_weighted_hl60": {
+          "auroc": {
+            "mean": 0.03991004177358769,
+            "sd": 0.012167354984468097
+          },
+          "delta_L_cost20": {
+            "mean": -2.3562662337662337,
+            "sd": 0.10599731966430179
+          },
+          "delta_L_budget10": {
+            "mean": -3.0396915584415583,
+            "sd": 0.10174774256537301
+          }
+        }
+      }
+    },
+    "A_age_labelled_cal_no_drift": {
+      "plain": {
+        "auroc": {
+          "mean": 0.8792705374920408,
+          "sd": 0.0
+        },
+        "error_rate": {
+          "mean": 0.21168831168831168,
+          "sd": 0.0
+        },
+        "delta_L_cost20": {
+          "mean": -3.558116883116883,
+          "sd": 0.0
+        },
+        "ask_rate_cost20": {
+          "mean": 0.6172077922077922,
+          "sd": 0.0
+        },
+        "delta_L_budget10": {
+          "mean": -1.4405844155844152,
+          "sd": 0.0
+        },
+        "ask_rate_budget10": {
+          "mean": 0.11785714285714285,
+          "sd": 0.0
+        },
+        "always_ask_cost20_replicates": 0,
+        "always_ask_budget10_replicates": 0
+      },
+      "age_weighted_hl15": {
+        "auroc": {
+          "mean": 0.6251551429639887,
+          "sd": 0.008373564572735444
+        },
+        "error_rate": {
+          "mean": 0.21168831168831168,
+          "sd": 0.0
+        },
+        "delta_L_cost20": {
+          "mean": -3.228928571428571,
+          "sd": 0.018768870718005953
+        },
+        "ask_rate_cost20": {
+          "mean": 0.9834090909090909,
+          "sd": 0.016269577725022886
+        },
+        "delta_L_budget10": {
+          "mean": -0.8738636363636357,
+          "sd": 0.043940270786914454
+        },
+        "ask_rate_budget10": {
+          "mean": 0.1112012987012987,
+          "sd": 0.00785496769742468
+        },
+        "always_ask_cost20_replicates": 1,
+        "always_ask_budget10_replicates": 0
+      },
+      "age_weighted_hl30": {
+        "auroc": {
+          "mean": 0.693794060349097,
+          "sd": 0.008236848408408033
+        },
+        "error_rate": {
+          "mean": 0.21168831168831168,
+          "sd": 0.0
+        },
+        "delta_L_cost20": {
+          "mean": -3.227532467532467,
+          "sd": 0.01846961225290101
+        },
+        "ask_rate_cost20": {
+          "mean": 0.9744155844155844,
+          "sd": 0.02647219634022076
+        },
+        "delta_L_budget10": {
+          "mean": -1.314886363636363,
+          "sd": 0.05417612437061387
+        },
+        "ask_rate_budget10": {
+          "mean": 0.11563311688311688,
+          "sd": 0.005086092262448149
+        },
+        "always_ask_cost20_replicates": 1,
+        "always_ask_budget10_replicates": 0
+      },
+      "age_weighted_hl60": {
+        "auroc": {
+          "mean": 0.7553089404291446,
+          "sd": 0.007072820657977394
+        },
+        "error_rate": {
+          "mean": 0.21168831168831168,
+          "sd": 0.0
+        },
+        "delta_L_cost20": {
+          "mean": -3.230454545454545,
+          "sd": 0.01977298120867231
+        },
+        "ask_rate_cost20": {
+          "mean": 0.9653246753246754,
+          "sd": 0.030832479712495323
+        },
+        "delta_L_budget10": {
+          "mean": -1.4509577922077916,
+          "sd": 0.05389872624952261
+        },
+        "ask_rate_budget10": {
+          "mean": 0.11884740259740259,
+          "sd": 0.0047606456370919755
+        },
+        "always_ask_cost20_replicates": 1,
+        "always_ask_budget10_replicates": 0
+      },
+      "paired_diff_weighted_minus_plain": {
+        "age_weighted_hl15": {
+          "auroc": {
+            "mean": -0.2541153945280521,
+            "sd": 0.008373564572735444
+          },
+          "delta_L_cost20": {
+            "mean": 0.3291883116883119,
+            "sd": 0.018768870718005953
+          },
+          "delta_L_budget10": {
+            "mean": 0.5667207792207795,
+            "sd": 0.043940270786914454
+          }
+        },
+        "age_weighted_hl30": {
+          "auroc": {
+            "mean": -0.18547647714294382,
+            "sd": 0.008236848408408033
+          },
+          "delta_L_cost20": {
+            "mean": 0.33058441558441587,
+            "sd": 0.01846961225290101
+          },
+          "delta_L_budget10": {
+            "mean": 0.12569805194805211,
+            "sd": 0.05417612437061387
+          }
+        },
+        "age_weighted_hl60": {
+          "auroc": {
+            "mean": -0.12396159706289613,
+            "sd": 0.007072820657977394
+          },
+          "delta_L_cost20": {
+            "mean": 0.32766233766233793,
+            "sd": 0.01977298120867231
+          },
+          "delta_L_budget10": {
+            "mean": -0.010373376623376429,
+            "sd": 0.05389872624952261
+          }
+        }
+      }
+    },
+    "B_fresh_cal_no_drift": {
+      "plain": {
+        "auroc": {
+          "mean": 0.8792705374920408,
+          "sd": 0.0
+        },
+        "error_rate": {
+          "mean": 0.21168831168831168,
+          "sd": 0.0
+        },
+        "delta_L_cost20": {
+          "mean": -3.558116883116883,
+          "sd": 0.0
+        },
+        "ask_rate_cost20": {
+          "mean": 0.6172077922077922,
+          "sd": 0.0
+        },
+        "delta_L_budget10": {
+          "mean": -1.4405844155844152,
+          "sd": 0.0
+        },
+        "ask_rate_budget10": {
+          "mean": 0.11785714285714285,
+          "sd": 0.0
+        },
+        "always_ask_cost20_replicates": 0,
+        "always_ask_budget10_replicates": 0
+      },
+      "age_weighted_hl15": {
+        "auroc": {
+          "mean": 0.6251551429639887,
+          "sd": 0.008373564572735444
+        },
+        "error_rate": {
+          "mean": 0.21168831168831168,
+          "sd": 0.0
+        },
+        "delta_L_cost20": {
+          "mean": -3.233782467532467,
+          "sd": 7.25996096590748e-05
+        },
+        "ask_rate_cost20": {
+          "mean": 0.9999837662337663,
+          "sd": 7.25996096590748e-05
+        },
+        "delta_L_budget10": {
+          "mean": -3.05038961038961,
+          "sd": 0.0365182607485829
+        },
+        "ask_rate_budget10": {
+          "mean": 0.850909090909091,
+          "sd": 0.00542017947208234
+        },
+        "always_ask_cost20_replicates": 19,
+        "always_ask_budget10_replicates": 0
+      },
+      "age_weighted_hl30": {
+        "auroc": {
+          "mean": 0.693794060349097,
+          "sd": 0.008236848408408033
+        },
+        "error_rate": {
+          "mean": 0.21168831168831168,
+          "sd": 0.0
+        },
+        "delta_L_cost20": {
+          "mean": -3.2338149350649346,
+          "sd": 0.00011894400926379103
+        },
+        "ask_rate_cost20": {
+          "mean": 0.9999512987012987,
+          "sd": 0.00011894400926379103
+        },
+        "delta_L_budget10": {
+          "mean": -2.869545454545454,
+          "sd": 0.042435449972915096
+        },
+        "ask_rate_budget10": {
+          "mean": 0.6996103896103896,
+          "sd": 0.006568770924123043
+        },
+        "always_ask_cost20_replicates": 17,
+        "always_ask_budget10_replicates": 0
+      },
+      "age_weighted_hl60": {
+        "auroc": {
+          "mean": 0.7553089404291446,
+          "sd": 0.007072820657977394
+        },
+        "error_rate": {
+          "mean": 0.21168831168831168,
+          "sd": 0.0
+        },
+        "delta_L_cost20": {
+          "mean": -3.233863636363636,
+          "sd": 0.00015265011233167765
+        },
+        "ask_rate_cost20": {
+          "mean": 0.9999025974025975,
+          "sd": 0.00015265011233167765
+        },
+        "delta_L_budget10": {
+          "mean": -2.4955357142857135,
+          "sd": 0.06372243288468686
+        },
+        "ask_rate_budget10": {
+          "mean": 0.3979707792207792,
+          "sd": 0.008622254366811369
+        },
+        "always_ask_cost20_replicates": 14,
+        "always_ask_budget10_replicates": 0
+      },
+      "paired_diff_weighted_minus_plain": {
+        "age_weighted_hl15": {
+          "auroc": {
+            "mean": -0.2541153945280521,
+            "sd": 0.008373564572735444
+          },
+          "delta_L_cost20": {
+            "mean": 0.32433441558441584,
+            "sd": 7.25996096590748e-05
+          },
+          "delta_L_budget10": {
+            "mean": -1.6098051948051946,
+            "sd": 0.0365182607485829
+          }
+        },
+        "age_weighted_hl30": {
+          "auroc": {
+            "mean": -0.18547647714294382,
+            "sd": 0.008236848408408033
+          },
+          "delta_L_cost20": {
+            "mean": 0.32430194805194834,
+            "sd": 0.00011894400926379103
+          },
+          "delta_L_budget10": {
+            "mean": -1.4289610389610388,
+            "sd": 0.042435449972915096
+          }
+        },
+        "age_weighted_hl60": {
+          "auroc": {
+            "mean": -0.12396159706289613,
+            "sd": 0.007072820657977394
+          },
+          "delta_L_cost20": {
+            "mean": 0.324253246753247,
+            "sd": 0.00015265011233167765
+          },
+          "delta_L_budget10": {
+            "mean": -1.0549512987012986,
+            "sd": 0.06372243288468686
+          }
+        }
+      }
+    }
+  },
+  "triage_aggregate": {
+    "k": 308,
+    "stale_triage_top10_error": {
+      "mean": 0.7795454545454545,
+      "sd": 0.022882974125613832
+    },
+    "plain_triage_top10_error": {
+      "mean": 0.7655844155844156,
+      "sd": 0.020223911042074588
+    },
+    "test_error_rate_drift": {
+      "mean": 0.4837987012987013,
+      "sd": 0.006251381326436393
+    }
+  },
+  "age_report_replicate0": {
+    "n": 3080,
+    "n_known_gold": 3080,
+    "n_unknown_gold": 0,
+    "error_rate": 0.48928571428571427,
+    "auroc": 0.645008185998715,
+    "age_min": 0.028365001769832254,
+    "age_max": 119.99442855154237,
+    "age_mean": 60.01109093922464,
+    "score_type": "probabilities",
+    "cost_ratio": 20.0,
+    "ask_budget": 0.1,
+    "min_gold_per_bin": 100,
+    "bin_edges": [
+      0.0,
+      30.0,
+      60.0,
+      90.0,
+      120.0
+    ],
+    "bins": [
+      {
+        "bin": 0,
+        "age_low": 0.0,
+        "age_high": 30.0,
+        "age_mean": 14.583753116553792,
+        "n": 775,
+        "n_known_gold": 775,
+        "n_unknown_gold": 0,
+        "n_known_wrong": 22,
+        "error_rate": 0.3174193548387097,
+        "mean_margin": 0.8277198565604822,
+        "mean_top1": 0.8955299376574585,
+        "mean_entropy": 0.1249992728199885,
+        "auroc": 0.7588869934067961,
+        "overconfidence_gap": 0.21294929249616812,
+        "recalibration": {
+          "status": "ok",
+          "suggestion": "enough gold to recalibrate this bin: margin threshold inf (always ask) at cost_ratio=20 (ask rate 1.000 on this bin), or 0.263854 at ask_budget=0.1 (achieved ask rate 0.099); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds; note: cost ratio 20 asks on every calibration case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version. Temperature 3.86 on log-probabilities (T > 1 softens overconfident margins at this age)",
+          "threshold_cost_ratio": null,
+          "threshold_always_ask": true,
+          "ask_rate_at_threshold": 1.0,
+          "threshold_ask_budget": 0.26385367204830673,
+          "budget_always_ask": false,
+          "ask_rate_at_budget_threshold": 0.09935483870967741,
+          "cost_ratio": 20.0,
+          "ask_budget": 0.1,
+          "n_known_gold": 775,
+          "min_gold_per_bin": 100,
+          "temperature": 3.8609628201229538,
+          "temperature_scale": "log-probabilities",
+          "temperature_n": 753,
+          "fit_warnings": [
+            "cost ratio 20 asks on every calibration case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version."
+          ]
+        }
+      },
+      {
+        "bin": 1,
+        "age_low": 30.0,
+        "age_high": 60.0,
+        "age_mean": 45.15373475134542,
+        "n": 769,
+        "n_known_gold": 769,
+        "n_unknown_gold": 0,
+        "n_known_wrong": 20,
+        "error_rate": 0.48244473342002603,
+        "mean_margin": 0.8388714729563052,
+        "mean_top1": 0.8993453347093152,
+        "mean_entropy": 0.1249239196080263,
+        "auroc": 0.6585149467011608,
+        "overconfidence_gap": 0.38179006812934124,
+        "recalibration": {
+          "status": "ok",
+          "suggestion": "enough gold to recalibrate this bin: margin threshold inf (always ask) at cost_ratio=20 (ask rate 1.000 on this bin), or 0.305546 at ask_budget=0.1 (achieved ask rate 0.099); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds; note: cost ratio 20 asks on every calibration case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version. Temperature 6.57 on log-probabilities (T > 1 softens overconfident margins at this age)",
+          "threshold_cost_ratio": null,
+          "threshold_always_ask": true,
+          "ask_rate_at_threshold": 1.0,
+          "threshold_ask_budget": 0.305546131766949,
+          "budget_always_ask": false,
+          "ask_rate_at_budget_threshold": 0.0988296488946684,
+          "cost_ratio": 20.0,
+          "ask_budget": 0.1,
+          "n_known_gold": 769,
+          "min_gold_per_bin": 100,
+          "temperature": 6.568570772809339,
+          "temperature_scale": "log-probabilities",
+          "temperature_n": 749,
+          "fit_warnings": [
+            "cost ratio 20 asks on every calibration case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version."
+          ]
+        }
+      },
+      {
+        "bin": 2,
+        "age_low": 60.0,
+        "age_high": 90.0,
+        "age_mean": 74.82473013215304,
+        "n": 744,
+        "n_known_gold": 744,
+        "n_unknown_gold": 0,
+        "n_known_wrong": 11,
+        "error_rate": 0.5739247311827957,
+        "mean_margin": 0.8225601821701856,
+        "mean_top1": 0.8903442386087213,
+        "mean_entropy": 0.13139582757219617,
+        "auroc": 0.6311586226257582,
+        "overconfidence_gap": 0.464268969791517,
+        "recalibration": {
+          "status": "ok",
+          "suggestion": "enough gold to recalibrate this bin: margin threshold inf (always ask) at cost_ratio=20 (ask rate 1.000 on this bin), or 0.238132 at ask_budget=0.1 (achieved ask rate 0.099); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds; note: cost ratio 20 asks on every calibration case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version. Temperature 8.48 on log-probabilities (T > 1 softens overconfident margins at this age)",
+          "threshold_cost_ratio": null,
+          "threshold_always_ask": true,
+          "ask_rate_at_threshold": 1.0,
+          "threshold_ask_budget": 0.23813189447334282,
+          "budget_always_ask": false,
+          "ask_rate_at_budget_threshold": 0.09946236559139784,
+          "cost_ratio": 20.0,
+          "ask_budget": 0.1,
+          "n_known_gold": 744,
+          "min_gold_per_bin": 100,
+          "temperature": 8.480943585857274,
+          "temperature_scale": "log-probabilities",
+          "temperature_n": 733,
+          "fit_warnings": [
+            "cost ratio 20 asks on every calibration case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version."
+          ]
+        }
+      },
+      {
+        "bin": 3,
+        "age_low": 90.0,
+        "age_high": 120.0,
+        "age_mean": 104.97339669870735,
+        "n": 792,
+        "n_known_gold": 792,
+        "n_unknown_gold": 0,
+        "n_known_wrong": 15,
+        "error_rate": 0.5845959595959596,
+        "mean_margin": 0.8311360667912958,
+        "mean_top1": 0.8968755711764129,
+        "mean_entropy": 0.1272584251386308,
+        "auroc": 0.5736737413590499,
+        "overconfidence_gap": 0.4814715307723725,
+        "recalibration": {
+          "status": "ok",
+          "suggestion": "enough gold to recalibrate this bin: margin threshold inf (always ask) at cost_ratio=20 (ask rate 1.000 on this bin), or 0.317189 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds; note: cost ratio 20 asks on every calibration case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version. Temperature 9.28 on log-probabilities (T > 1 softens overconfident margins at this age)",
+          "threshold_cost_ratio": null,
+          "threshold_always_ask": true,
+          "ask_rate_at_threshold": 1.0,
+          "threshold_ask_budget": 0.3171892180979151,
+          "budget_always_ask": false,
+          "ask_rate_at_budget_threshold": 0.09974747474747475,
+          "cost_ratio": 20.0,
+          "ask_budget": 0.1,
+          "n_known_gold": 792,
+          "min_gold_per_bin": 100,
+          "temperature": 9.2765591871466,
+          "temperature_scale": "log-probabilities",
+          "temperature_n": 777,
+          "fit_warnings": [
+            "cost ratio 20 asks on every calibration case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version."
+          ]
+        }
+      }
+    ],
+    "trend": {
+      "youngest_bin": 0,
+      "oldest_bin": 3,
+      "error_rate_youngest": 0.3174193548387097,
+      "error_rate_oldest": 0.5845959595959596,
+      "error_rate_diff_oldest_minus_youngest": 0.26717660475724986,
+      "mean_margin_youngest": 0.8277198565604822,
+      "mean_margin_oldest": 0.8311360667912958,
+      "mean_margin_diff_oldest_minus_youngest": 0.003416210230813621,
+      "basis": "descriptive youngest-vs-oldest bin comparison; no significance claim -- read the bin counts"
+    },
+    "suggestions": [
+      "confident-but-stale signature: error rises with age (0.317 youngest bin to 0.585 oldest) while mean margin barely moves (+0.003) -- the gate cannot see these errors coming from the scores alone. Candidate defences: age_weighted_cases before the gate, per-age thresholds where bins have enough gold, or refreshing context past an age limit"
+    ],
+    "caveats": [
+      "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold",
+      "age bins describe this labelled sample; case mix can confound age (old cases may be harder for reasons unrelated to staleness)",
+      "per-bin thresholds/temperatures are fitted and measured on the same bin; validate held-out before deploying per-age recalibration",
+      "unknown-gold cases are excluded from error rates; if unknownness correlates with age or difficulty, the age gradient is biased"
+    ],
+    "basis": "error/margin by context-age bin on labelled cases; ages in the caller's units"
+  },
+  "replicates_raw": [
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.645008185998715,
+          "error_rate": 0.48928571428571427,
+          "delta_L_cost20": -8.785714285714285,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.635389610389609,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.660982800754774,
+          "error_rate": 0.48928571428571427,
+          "delta_L_cost20": -8.79155844155844,
+          "ask_rate_cost20": 0.9941558441558441,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4172077922077904,
+          "ask_rate_budget10": 0.10876623376623376,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6764140727463404,
+          "error_rate": 0.48928571428571427,
+          "delta_L_cost20": -8.792532467532467,
+          "ask_rate_cost20": 0.9931818181818182,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6662337662337645,
+          "ask_rate_budget10": 0.11948051948051948,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6899132718641677,
+          "error_rate": 0.48928571428571427,
+          "delta_L_cost20": -8.794805194805194,
+          "ask_rate_cost20": 0.9844155844155844,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7759740259740244,
+          "ask_rate_budget10": 0.1266233766233766,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.645008185998715,
+          "error_rate": 0.48928571428571427,
+          "delta_L_cost20": -6.337337662337662,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.635389610389609,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.660982800754774,
+          "error_rate": 0.48928571428571427,
+          "delta_L_cost20": -8.785714285714285,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.349025974025974,
+          "ask_rate_budget10": 0.8457792207792207,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6764140727463404,
+          "error_rate": 0.48928571428571427,
+          "delta_L_cost20": -8.785714285714285,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.43538961038961,
+          "ask_rate_budget10": 0.700974025974026,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6899132718641677,
+          "error_rate": 0.48928571428571427,
+          "delta_L_cost20": -8.785714285714285,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.606493506493505,
+          "ask_rate_budget10": 0.3935064935064935,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6165757875905843,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.239610389610389,
+          "ask_rate_cost20": 0.9941558441558441,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.8717532467532463,
+          "ask_rate_budget10": 0.10876623376623376,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6834489746414529,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.240584415584415,
+          "ask_rate_cost20": 0.9931818181818182,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.341558441558441,
+          "ask_rate_budget10": 0.11948051948051948,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7451423070314632,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.242857142857142,
+          "ask_rate_cost20": 0.9844155844155844,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.522727272727272,
+          "ask_rate_budget10": 0.1266233766233766,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6165757875905843,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.0503246753246747,
+          "ask_rate_budget10": 0.8457792207792207,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6834489746414529,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.8769480519480513,
+          "ask_rate_budget10": 0.700974025974026,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7451423070314632,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.3662337662337656,
+          "ask_rate_budget10": 0.3935064935064935,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6679372179336107,
+          "error_rate": 0.48798701298701297,
+          "delta_L_cost20": -8.759740259740258,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.7003246753246746,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6704945636100448,
+          "error_rate": 0.48798701298701297,
+          "delta_L_cost20": -8.760064935064934,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3396103896103888,
+          "ask_rate_budget10": 0.09545454545454546,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6921232571846373,
+          "error_rate": 0.48798701298701297,
+          "delta_L_cost20": -8.755194805194805,
+          "ask_rate_cost20": 0.9850649350649351,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6256493506493488,
+          "ask_rate_budget10": 0.10811688311688311,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7076436853623128,
+          "error_rate": 0.48798701298701297,
+          "delta_L_cost20": -8.755844155844155,
+          "ask_rate_cost20": 0.9844155844155844,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7642857142857133,
+          "ask_rate_budget10": 0.11883116883116883,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6679372179336107,
+          "error_rate": 0.48798701298701297,
+          "delta_L_cost20": -6.48668831168831,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7003246753246746,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6704945636100448,
+          "error_rate": 0.48798701298701297,
+          "delta_L_cost20": -8.759740259740258,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.269480519480519,
+          "ask_rate_budget10": 0.8538961038961039,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6921232571846373,
+          "error_rate": 0.48798701298701297,
+          "delta_L_cost20": -8.759740259740258,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.44090909090909,
+          "ask_rate_budget10": 0.7084415584415584,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7076436853623128,
+          "error_rate": 0.48798701298701297,
+          "delta_L_cost20": -8.759740259740258,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.804220779220778,
+          "ask_rate_budget10": 0.3970779220779221,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.621139113208882,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2340909090909085,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.7876623376623373,
+          "ask_rate_budget10": 0.09545454545454546,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6909553420725483,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2422077922077914,
+          "ask_rate_cost20": 0.9850649350649351,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.2620129870129864,
+          "ask_rate_budget10": 0.10811688311688311,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7513221263177045,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.242857142857142,
+          "ask_rate_cost20": 0.9844155844155844,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4461038961038954,
+          "ask_rate_budget10": 0.11883116883116883,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.621139113208882,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.0292207792207786,
+          "ask_rate_budget10": 0.8538961038961039,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6909553420725483,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.8499999999999996,
+          "ask_rate_budget10": 0.7084415584415584,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7513221263177045,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.4535714285714283,
+          "ask_rate_budget10": 0.3970779220779221,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6466729382595738,
+          "error_rate": 0.4814935064935065,
+          "delta_L_cost20": -8.62987012987013,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6094155844155846,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6556958829160036,
+          "error_rate": 0.4814935064935065,
+          "delta_L_cost20": -8.631493506493506,
+          "ask_rate_cost20": 0.9983766233766234,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.5133116883116884,
+          "ask_rate_budget10": 0.12305194805194805,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6740972938555139,
+          "error_rate": 0.4814935064935065,
+          "delta_L_cost20": -8.632467532467532,
+          "ask_rate_cost20": 0.9974025974025974,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4983766233766236,
+          "ask_rate_budget10": 0.11201298701298701,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6886576356291783,
+          "error_rate": 0.4814935064935065,
+          "delta_L_cost20": -8.633766233766233,
+          "ask_rate_cost20": 0.9961038961038962,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.714935064935064,
+          "ask_rate_budget10": 0.12272727272727273,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6466729382595738,
+          "error_rate": 0.4814935064935065,
+          "delta_L_cost20": -6.246428571428571,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6094155844155846,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6556958829160036,
+          "error_rate": 0.4814935064935065,
+          "delta_L_cost20": -8.62987012987013,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.18538961038961,
+          "ask_rate_budget10": 0.8535714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6740972938555139,
+          "error_rate": 0.4814935064935065,
+          "delta_L_cost20": -8.62987012987013,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.349350649350649,
+          "ask_rate_budget10": 0.7090909090909091,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6886576356291783,
+          "error_rate": 0.4814935064935065,
+          "delta_L_cost20": -8.630194805194805,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -4.691883116883116,
+          "ask_rate_budget10": 0.4055194805194805,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6308658695586259,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2353896103896096,
+          "ask_rate_cost20": 0.9983766233766234,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.9159090909090901,
+          "ask_rate_budget10": 0.12305194805194805,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.7003226670439959,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.236363636363636,
+          "ask_rate_cost20": 0.9974025974025974,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.251623376623376,
+          "ask_rate_budget10": 0.11201298701298701,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7635813262449338,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.237662337662337,
+          "ask_rate_cost20": 0.9961038961038962,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.487662337662337,
+          "ask_rate_budget10": 0.12272727272727273,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6308658695586259,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.062012987012986,
+          "ask_rate_budget10": 0.8535714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.7003226670439959,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.9142857142857137,
+          "ask_rate_budget10": 0.7090909090909091,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7635813262449338,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2340909090909085,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -2.562012987012986,
+          "ask_rate_budget10": 0.4055194805194805,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6649378145383223,
+          "error_rate": 0.4798701298701299,
+          "delta_L_cost20": -8.597402597402597,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6613636363636362,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6511747832124594,
+          "error_rate": 0.4798701298701299,
+          "delta_L_cost20": -8.60064935064935,
+          "ask_rate_cost20": 0.9967532467532467,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3649350649350644,
+          "ask_rate_budget10": 0.10909090909090909,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6723192761416295,
+          "error_rate": 0.4798701298701299,
+          "delta_L_cost20": -8.60064935064935,
+          "ask_rate_cost20": 0.9967532467532467,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.641233766233766,
+          "ask_rate_budget10": 0.1185064935064935,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6905415929681944,
+          "error_rate": 0.4798701298701299,
+          "delta_L_cost20": -8.6,
+          "ask_rate_cost20": 0.9974025974025974,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.648376623376623,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6649378145383223,
+          "error_rate": 0.4798701298701299,
+          "delta_L_cost20": -6.356818181818182,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6613636363636362,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6511747832124594,
+          "error_rate": 0.4798701298701299,
+          "delta_L_cost20": -8.597402597402597,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.08603896103896,
+          "ask_rate_budget10": 0.8555194805194806,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6723192761416295,
+          "error_rate": 0.4798701298701299,
+          "delta_L_cost20": -8.597402597402597,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.113961038961039,
+          "ask_rate_budget10": 0.6977272727272728,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6905415929681944,
+          "error_rate": 0.4798701298701299,
+          "delta_L_cost20": -8.597402597402597,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.573051948051948,
+          "ask_rate_budget10": 0.3944805194805195,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6247751185049676,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2370129870129865,
+          "ask_rate_cost20": 0.9967532467532467,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.8844155844155837,
+          "ask_rate_budget10": 0.10909090909090909,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.690724143681588,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2370129870129865,
+          "ask_rate_cost20": 0.9967532467532467,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3620129870129865,
+          "ask_rate_budget10": 0.1185064935064935,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7510814525828524,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.236363636363636,
+          "ask_rate_cost20": 0.9974025974025974,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4340909090909086,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6247751185049676,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.0275974025974017,
+          "ask_rate_budget10": 0.8555194805194806,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.690724143681588,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.802272727272727,
+          "ask_rate_budget10": 0.6977272727272728,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7510814525828524,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.4691558441558437,
+          "ask_rate_budget10": 0.3944805194805195,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6685582770270271,
+          "error_rate": 0.4805194805194805,
+          "delta_L_cost20": -8.61038961038961,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6743506493506493,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6507508445945946,
+          "error_rate": 0.4805194805194805,
+          "delta_L_cost20": -8.59383116883117,
+          "ask_rate_cost20": 0.9775974025974026,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4048701298701296,
+          "ask_rate_budget10": 0.10811688311688311,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6715502533783784,
+          "error_rate": 0.4805194805194805,
+          "delta_L_cost20": -8.599675324675324,
+          "ask_rate_cost20": 0.9782467532467533,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7139610389610391,
+          "ask_rate_budget10": 0.1172077922077922,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6872233952702703,
+          "error_rate": 0.4805194805194805,
+          "delta_L_cost20": -8.604220779220778,
+          "ask_rate_cost20": 0.9801948051948052,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7168831168831167,
+          "ask_rate_budget10": 0.11428571428571428,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6685582770270271,
+          "error_rate": 0.4805194805194805,
+          "delta_L_cost20": -6.382792207792208,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6743506493506493,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6507508445945946,
+          "error_rate": 0.4805194805194805,
+          "delta_L_cost20": -8.61038961038961,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.089610389610389,
+          "ask_rate_budget10": 0.8584415584415584,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6715502533783784,
+          "error_rate": 0.4805194805194805,
+          "delta_L_cost20": -8.61038961038961,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.233766233766234,
+          "ask_rate_budget10": 0.7077922077922078,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6872233952702703,
+          "error_rate": 0.4805194805194805,
+          "delta_L_cost20": -8.61038961038961,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.583766233766234,
+          "ask_rate_budget10": 0.39675324675324675,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6166800163733942,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2172077922077915,
+          "ask_rate_cost20": 0.9775974025974026,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.88538961038961,
+          "ask_rate_budget10": 0.10811688311688311,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6837029138577536,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.222727272727272,
+          "ask_rate_cost20": 0.9720779220779221,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.2853896103896099,
+          "ask_rate_budget10": 0.1172077922077922,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7461757512052637,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2259740259740255,
+          "ask_rate_cost20": 0.9688311688311688,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3662337662337656,
+          "ask_rate_budget10": 0.11428571428571428,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6166800163733942,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.9792207792207783,
+          "ask_rate_budget10": 0.8584415584415584,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6837029138577536,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.798701298701298,
+          "ask_rate_budget10": 0.7077922077922078,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7461757512052637,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.492857142857142,
+          "ask_rate_budget10": 0.39675324675324675,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6489169576005094,
+          "error_rate": 0.4811688311688312,
+          "delta_L_cost20": -8.623376623376624,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6288961038961043,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6837680028510672,
+          "error_rate": 0.4811688311688312,
+          "delta_L_cost20": -8.625324675324675,
+          "ask_rate_cost20": 0.9915584415584415,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4071428571428566,
+          "ask_rate_budget10": 0.10584415584415584,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.7013802678449276,
+          "error_rate": 0.4811688311688312,
+          "delta_L_cost20": -8.614285714285714,
+          "ask_rate_cost20": 0.9831168831168832,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6970779220779226,
+          "ask_rate_budget10": 0.1146103896103896,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7101661320915652,
+          "error_rate": 0.4811688311688312,
+          "delta_L_cost20": -8.605844155844157,
+          "ask_rate_cost20": 0.9720779220779221,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7246753246753252,
+          "ask_rate_budget10": 0.11948051948051948,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6489169576005094,
+          "error_rate": 0.4811688311688312,
+          "delta_L_cost20": -6.233441558441559,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6288961038961043,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6837680028510672,
+          "error_rate": 0.4811688311688312,
+          "delta_L_cost20": -8.623376623376624,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.230194805194806,
+          "ask_rate_budget10": 0.8477272727272728,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.7013802678449276,
+          "error_rate": 0.4811688311688312,
+          "delta_L_cost20": -8.623376623376624,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.288636363636364,
+          "ask_rate_budget10": 0.6983766233766234,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7101661320915652,
+          "error_rate": 0.4811688311688312,
+          "delta_L_cost20": -8.623376623376624,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.787662337662338,
+          "ask_rate_budget10": 0.38766233766233765,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6403734296196724,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2422077922077914,
+          "ask_rate_cost20": 0.9915584415584415,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.8616883116883112,
+          "ask_rate_budget10": 0.10584415584415584,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.711490939044481,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.231168831168831,
+          "ask_rate_cost20": 0.9831168831168832,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3659090909090903,
+          "ask_rate_budget10": 0.1146103896103896,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7682545658523766,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2422077922077914,
+          "ask_rate_cost20": 0.9720779220779221,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.51038961038961,
+          "ask_rate_budget10": 0.11948051948051948,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6403734296196724,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.113311688311688,
+          "ask_rate_budget10": 0.8477272727272728,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.711490939044481,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.918506493506493,
+          "ask_rate_budget10": 0.6983766233766234,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7682545658523766,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.553896103896103,
+          "ask_rate_budget10": 0.38766233766233765,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6472060245590511,
+          "error_rate": 0.47824675324675325,
+          "delta_L_cost20": -8.564935064935066,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6548701298701305,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6783458823857437,
+          "error_rate": 0.47824675324675325,
+          "delta_L_cost20": -8.566233766233767,
+          "ask_rate_cost20": 0.9857142857142858,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.616883116883117,
+          "ask_rate_budget10": 0.12337662337662338,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6951756803969058,
+          "error_rate": 0.47824675324675325,
+          "delta_L_cost20": -8.565909090909091,
+          "ask_rate_cost20": 0.986038961038961,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7217532467532477,
+          "ask_rate_budget10": 0.1224025974025974,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7055934428085544,
+          "error_rate": 0.47824675324675325,
+          "delta_L_cost20": -8.571103896103896,
+          "ask_rate_cost20": 0.9873376623376623,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.8032467532467535,
+          "ask_rate_budget10": 0.1253246753246753,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6472060245590511,
+          "error_rate": 0.47824675324675325,
+          "delta_L_cost20": -6.207467532467533,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6548701298701305,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6783458823857437,
+          "error_rate": 0.47824675324675325,
+          "delta_L_cost20": -8.564935064935066,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.166233766233766,
+          "ask_rate_budget10": 0.8467532467532467,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6951756803969058,
+          "error_rate": 0.47824675324675325,
+          "delta_L_cost20": -8.564935064935066,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.295454545454546,
+          "ask_rate_budget10": 0.6915584415584416,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7055934428085544,
+          "error_rate": 0.47824675324675325,
+          "delta_L_cost20": -8.564935064935066,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.681168831168832,
+          "ask_rate_budget10": 0.40324675324675324,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6373526899869619,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2350649350649343,
+          "ask_rate_cost20": 0.9857142857142858,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.9090909090909083,
+          "ask_rate_budget10": 0.12337662337662338,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.7060489332026157,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.234740259740259,
+          "ask_rate_cost20": 0.986038961038961,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3711038961038957,
+          "ask_rate_budget10": 0.1224025974025974,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7620539008095734,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2399350649350644,
+          "ask_rate_cost20": 0.9873376623376623,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.5370129870129863,
+          "ask_rate_budget10": 0.1253246753246753,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6373526899869619,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.0623376623376615,
+          "ask_rate_budget10": 0.8467532467532467,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.7060489332026157,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.9058441558441555,
+          "ask_rate_budget10": 0.6915584415584416,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7620539008095734,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.518831168831168,
+          "ask_rate_budget10": 0.40324675324675324,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6499416175646763,
+          "error_rate": 0.4896103896103896,
+          "delta_L_cost20": -8.792207792207792,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6288961038961034,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6517846295583858,
+          "error_rate": 0.4896103896103896,
+          "delta_L_cost20": -8.792207792207792,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.4490259740259734,
+          "ask_rate_budget10": 0.1224025974025974,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6727715120713278,
+          "error_rate": 0.4896103896103896,
+          "delta_L_cost20": -8.792207792207792,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.5194805194805188,
+          "ask_rate_budget10": 0.11038961038961038,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6890882215967765,
+          "error_rate": 0.4896103896103896,
+          "delta_L_cost20": -8.792207792207792,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.643506493506493,
+          "ask_rate_budget10": 0.11623376623376623,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6499416175646763,
+          "error_rate": 0.4896103896103896,
+          "delta_L_cost20": -6.402272727272727,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6288961038961034,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6517846295583858,
+          "error_rate": 0.4896103896103896,
+          "delta_L_cost20": -8.792207792207792,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.321753246753246,
+          "ask_rate_budget10": 0.8535714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6727715120713278,
+          "error_rate": 0.4896103896103896,
+          "delta_L_cost20": -8.792207792207792,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.321103896103896,
+          "ask_rate_budget10": 0.6983766233766234,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6890882215967765,
+          "error_rate": 0.4896103896103896,
+          "delta_L_cost20": -8.792207792207792,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.54512987012987,
+          "ask_rate_budget10": 0.3834415584415584,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6099158842138244,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -0.9165584415584411,
+          "ask_rate_budget10": 0.1224025974025974,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6808350431064978,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.2857142857142851,
+          "ask_rate_budget10": 0.11038961038961038,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7444979836468198,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.4616883116883113,
+          "ask_rate_budget10": 0.11623376623376623,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6099158842138244,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.081493506493506,
+          "ask_rate_budget10": 0.8535714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6808350431064978,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.808116883116883,
+          "ask_rate_budget10": 0.6983766233766234,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7444979836468198,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.3438311688311684,
+          "ask_rate_budget10": 0.3834415584415584,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6551061904054957,
+          "error_rate": 0.4922077922077922,
+          "delta_L_cost20": -8.844155844155845,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.7133116883116895,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6645542179244074,
+          "error_rate": 0.4922077922077922,
+          "delta_L_cost20": -8.835064935064935,
+          "ask_rate_cost20": 0.9961038961038962,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.527922077922078,
+          "ask_rate_budget10": 0.11493506493506493,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6853743361518061,
+          "error_rate": 0.4922077922077922,
+          "delta_L_cost20": -8.841233766233767,
+          "ask_rate_cost20": 0.9964285714285714,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7392857142857139,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6988128336111318,
+          "error_rate": 0.4922077922077922,
+          "delta_L_cost20": -8.840584415584416,
+          "ask_rate_cost20": 0.9970779220779221,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.8019480519480524,
+          "ask_rate_budget10": 0.12012987012987013,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6551061904054957,
+          "error_rate": 0.4922077922077922,
+          "delta_L_cost20": -6.408766233766235,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7133116883116895,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6645542179244074,
+          "error_rate": 0.4922077922077922,
+          "delta_L_cost20": -8.844155844155845,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.406818181818181,
+          "ask_rate_budget10": 0.8594155844155844,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6853743361518061,
+          "error_rate": 0.4922077922077922,
+          "delta_L_cost20": -8.844155844155845,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.496103896103897,
+          "ask_rate_budget10": 0.7051948051948052,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6988128336111318,
+          "error_rate": 0.4922077922077922,
+          "delta_L_cost20": -8.844155844155845,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.875324675324675,
+          "ask_rate_budget10": 0.4103896103896104,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6225597831030614,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2246753246753244,
+          "ask_rate_cost20": 0.9961038961038962,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.9110389610389604,
+          "ask_rate_budget10": 0.11493506493506493,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6924316006508929,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.230844155844155,
+          "ask_rate_cost20": 0.9964285714285714,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3561688311688305,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7555298106952628,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2386363636363633,
+          "ask_rate_cost20": 0.9561688311688312,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4642857142857135,
+          "ask_rate_budget10": 0.12012987012987013,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6225597831030614,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.134090909090909,
+          "ask_rate_budget10": 0.8594155844155844,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6924316006508929,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.892207792207792,
+          "ask_rate_budget10": 0.7051948051948052,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7555298106952628,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.5181818181818176,
+          "ask_rate_budget10": 0.4103896103896104,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6448827655361452,
+          "error_rate": 0.4746753246753247,
+          "delta_L_cost20": -8.493506493506494,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6548701298701305,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6465650623373504,
+          "error_rate": 0.4746753246753247,
+          "delta_L_cost20": -8.431818181818183,
+          "ask_rate_cost20": 0.9707792207792207,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4353896103896115,
+          "ask_rate_budget10": 0.11655844155844156,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6667805248410917,
+          "error_rate": 0.4746753246753247,
+          "delta_L_cost20": -8.477922077922079,
+          "ask_rate_cost20": 0.9961038961038962,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6477272727272734,
+          "ask_rate_budget10": 0.1185064935064935,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6825305768382036,
+          "error_rate": 0.4746753246753247,
+          "delta_L_cost20": -8.477922077922079,
+          "ask_rate_cost20": 0.9961038961038962,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6987012987013,
+          "ask_rate_budget10": 0.11948051948051948,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6448827655361452,
+          "error_rate": 0.4746753246753247,
+          "delta_L_cost20": -6.116558441558443,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6548701298701305,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6465650623373504,
+          "error_rate": 0.4746753246753247,
+          "delta_L_cost20": -8.493506493506494,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.999675324675326,
+          "ask_rate_budget10": 0.8509740259740259,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6667805248410917,
+          "error_rate": 0.4746753246753247,
+          "delta_L_cost20": -8.493506493506494,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -6.94448051948052,
+          "ask_rate_budget10": 0.6983766233766234,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6825305768382036,
+          "error_rate": 0.4746753246753247,
+          "delta_L_cost20": -8.493506493506494,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.600324675324676,
+          "ask_rate_budget10": 0.3996753246753247,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6244460082271253,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.1980519480519476,
+          "ask_rate_cost20": 0.9707792207792207,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.9029220779220775,
+          "ask_rate_budget10": 0.11655844155844156,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6924720287848314,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2152597402597394,
+          "ask_rate_cost20": 0.9730519480519481,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3425324675324668,
+          "ask_rate_budget10": 0.1185064935064935,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7530889621087314,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.1782467532467527,
+          "ask_rate_cost20": 0.9061688311688312,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4519480519480514,
+          "ask_rate_budget10": 0.11948051948051948,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6244460082271253,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.0191558441558435,
+          "ask_rate_budget10": 0.8509740259740259,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6924720287848314,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.840584415584415,
+          "ask_rate_budget10": 0.6983766233766234,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7530889621087314,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.483441558441558,
+          "ask_rate_budget10": 0.3996753246753247,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6491605640550694,
+          "error_rate": 0.4928571428571429,
+          "delta_L_cost20": -8.857142857142858,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.7003246753246763,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.666840846251301,
+          "error_rate": 0.4928571428571429,
+          "delta_L_cost20": -8.862662337662337,
+          "ask_rate_cost20": 0.9944805194805195,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.552597402597403,
+          "ask_rate_budget10": 0.11623376623376623,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6868769811346218,
+          "error_rate": 0.4928571428571429,
+          "delta_L_cost20": -8.862337662337662,
+          "ask_rate_cost20": 0.9948051948051948,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6616883116883123,
+          "ask_rate_budget10": 0.11753246753246753,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7020478964335781,
+          "error_rate": 0.4928571428571429,
+          "delta_L_cost20": -8.862012987012987,
+          "ask_rate_cost20": 0.9951298701298701,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.744155844155845,
+          "ask_rate_budget10": 0.11948051948051948,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6491605640550694,
+          "error_rate": 0.4928571428571429,
+          "delta_L_cost20": -6.272402597402598,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7003246753246763,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.666840846251301,
+          "error_rate": 0.4928571428571429,
+          "delta_L_cost20": -8.857142857142858,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.271428571428572,
+          "ask_rate_budget10": 0.8454545454545455,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6868769811346218,
+          "error_rate": 0.4928571428571429,
+          "delta_L_cost20": -8.857142857142858,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.301623376623377,
+          "ask_rate_budget10": 0.6853896103896104,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7020478964335781,
+          "error_rate": 0.4928571428571429,
+          "delta_L_cost20": -8.857467532467533,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -4.749675324675326,
+          "ask_rate_budget10": 0.3866883116883117,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6315499893876149,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.169480519480519,
+          "ask_rate_cost20": 0.9603896103896103,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.9292207792207785,
+          "ask_rate_budget10": 0.11623376623376623,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6994762029896605,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.1753246753246747,
+          "ask_rate_cost20": 0.9545454545454546,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.278571428571428,
+          "ask_rate_budget10": 0.11753246753246753,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7610078228439171,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.1964285714285707,
+          "ask_rate_cost20": 0.9464285714285714,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4714285714285706,
+          "ask_rate_budget10": 0.11948051948051948,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6315499893876149,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.998701298701298,
+          "ask_rate_budget10": 0.8454545454545455,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6994762029896605,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.847077922077921,
+          "ask_rate_budget10": 0.6853896103896104,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7610078228439171,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2340909090909085,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -2.5613636363636356,
+          "ask_rate_budget10": 0.3866883116883117,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6570845991561182,
+          "error_rate": 0.487012987012987,
+          "delta_L_cost20": -8.74025974025974,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6483766233766222,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.651528270042194,
+          "error_rate": 0.487012987012987,
+          "delta_L_cost20": -8.746103896103895,
+          "ask_rate_cost20": 0.9876623376623377,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.5821428571428573,
+          "ask_rate_budget10": 0.11915584415584415,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6707,
+          "error_rate": 0.487012987012987,
+          "delta_L_cost20": -8.742857142857142,
+          "ask_rate_cost20": 0.9844155844155844,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.683441558441558,
+          "ask_rate_budget10": 0.11525974025974026,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6849890295358649,
+          "error_rate": 0.487012987012987,
+          "delta_L_cost20": -8.737012987012987,
+          "ask_rate_cost20": 0.9837662337662337,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.658766233766233,
+          "ask_rate_budget10": 0.11396103896103896,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6570845991561182,
+          "error_rate": 0.487012987012987,
+          "delta_L_cost20": -6.376298701298701,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6483766233766222,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.651528270042194,
+          "error_rate": 0.487012987012987,
+          "delta_L_cost20": -8.74025974025974,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.230194805194804,
+          "ask_rate_budget10": 0.8477272727272728,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6707,
+          "error_rate": 0.487012987012987,
+          "delta_L_cost20": -8.74025974025974,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.183766233766233,
+          "ask_rate_budget10": 0.6993506493506494,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6849890295358649,
+          "error_rate": 0.487012987012987,
+          "delta_L_cost20": -8.74025974025974,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.710714285714285,
+          "ask_rate_budget10": 0.3996753246753247,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.625591893148442,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2483766233766227,
+          "ask_rate_cost20": 0.9724025974025974,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.9003246753246748,
+          "ask_rate_budget10": 0.11915584415584415,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6944264763849163,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.253246753246753,
+          "ask_rate_cost20": 0.974025974025974,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.34577922077922,
+          "ask_rate_budget10": 0.11525974025974026,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.755041514640038,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2509740259740254,
+          "ask_rate_cost20": 0.9762987012987013,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4120129870129863,
+          "ask_rate_budget10": 0.11396103896103896,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.625591893148442,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.03538961038961,
+          "ask_rate_budget10": 0.8477272727272728,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6944264763849163,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.8461038961038954,
+          "ask_rate_budget10": 0.6993506493506494,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.755041514640038,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.53538961038961,
+          "ask_rate_budget10": 0.3996753246753247,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.662988874658081,
+          "error_rate": 0.488961038961039,
+          "delta_L_cost20": -8.779220779220779,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6873376623376615,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6403028293433635,
+          "error_rate": 0.488961038961039,
+          "delta_L_cost20": -8.78896103896104,
+          "ask_rate_cost20": 0.9837662337662337,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3720779220779225,
+          "ask_rate_budget10": 0.10844155844155844,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.662200836636512,
+          "error_rate": 0.488961038961039,
+          "delta_L_cost20": -8.783116883116882,
+          "ask_rate_cost20": 0.9766233766233766,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.652922077922078,
+          "ask_rate_budget10": 0.1198051948051948,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6804130365450524,
+          "error_rate": 0.488961038961039,
+          "delta_L_cost20": -8.790584415584416,
+          "ask_rate_cost20": 0.9756493506493507,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7678571428571423,
+          "ask_rate_budget10": 0.12175324675324675,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.662988874658081,
+          "error_rate": 0.488961038961039,
+          "delta_L_cost20": -6.467207792207792,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6873376623376615,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6403028293433635,
+          "error_rate": 0.488961038961039,
+          "delta_L_cost20": -8.779220779220779,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.256493506493506,
+          "ask_rate_budget10": 0.8603896103896104,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.662200836636512,
+          "error_rate": 0.488961038961039,
+          "delta_L_cost20": -8.779220779220779,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.253246753246753,
+          "ask_rate_budget10": 0.7077922077922078,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6804130365450524,
+          "error_rate": 0.488961038961039,
+          "delta_L_cost20": -8.779545454545454,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -4.731168831168831,
+          "ask_rate_budget10": 0.4051948051948052,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6180450975834083,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.243506493506493,
+          "ask_rate_cost20": 0.9837662337662337,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.8720779220779216,
+          "ask_rate_budget10": 0.10844155844155844,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6863092651175954,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2441558441558436,
+          "ask_rate_cost20": 0.9766233766233766,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3477272727272722,
+          "ask_rate_budget10": 0.1198051948051948,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7489949818578749,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2454545454545447,
+          "ask_rate_cost20": 0.9623376623376624,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4821428571428568,
+          "ask_rate_budget10": 0.12175324675324675,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6180450975834083,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.048701298701298,
+          "ask_rate_budget10": 0.8603896103896104,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6863092651175954,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.8571428571428568,
+          "ask_rate_budget10": 0.7077922077922078,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7489949818578749,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2340909090909085,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -2.445454545454545,
+          "ask_rate_budget10": 0.4051948051948052,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.648344298245614,
+          "error_rate": 0.4935064935064935,
+          "delta_L_cost20": -8.87012987012987,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.693831168831169,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.65792004048583,
+          "error_rate": 0.4935064935064935,
+          "delta_L_cost20": -8.873701298701299,
+          "ask_rate_cost20": 0.9964285714285714,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4396103896103902,
+          "ask_rate_budget10": 0.11233766233766233,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6786137820512821,
+          "error_rate": 0.4935064935064935,
+          "delta_L_cost20": -8.873701298701299,
+          "ask_rate_cost20": 0.9964285714285714,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7308441558441565,
+          "ask_rate_budget10": 0.1198051948051948,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6943096322537112,
+          "error_rate": 0.4935064935064935,
+          "delta_L_cost20": -8.875,
+          "ask_rate_cost20": 0.9951298701298701,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.8064935064935064,
+          "ask_rate_budget10": 0.12207792207792208,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.648344298245614,
+          "error_rate": 0.4935064935064935,
+          "delta_L_cost20": -6.350324675324676,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.693831168831169,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.65792004048583,
+          "error_rate": 0.4935064935064935,
+          "delta_L_cost20": -8.87012987012987,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.443181818181818,
+          "ask_rate_budget10": 0.8555194805194806,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6786137820512821,
+          "error_rate": 0.4935064935064935,
+          "delta_L_cost20": -8.87012987012987,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.48961038961039,
+          "ask_rate_budget10": 0.7051948051948052,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6943096322537112,
+          "error_rate": 0.4935064935064935,
+          "delta_L_cost20": -8.87012987012987,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.903571428571429,
+          "ask_rate_budget10": 0.4146103896103896,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6226987548134747,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2373376623376617,
+          "ask_rate_cost20": 0.9964285714285714,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.9266233766233762,
+          "ask_rate_budget10": 0.11233766233766233,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.690129092085182,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2373376623376617,
+          "ask_rate_cost20": 0.9964285714285714,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3931818181818176,
+          "ask_rate_budget10": 0.1198051948051948,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7528887165078177,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2386363636363633,
+          "ask_rate_cost20": 0.9951298701298701,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.5012987012987007,
+          "ask_rate_budget10": 0.12207792207792208,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6226987548134747,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.0730519480519476,
+          "ask_rate_budget10": 0.8555194805194806,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.690129092085182,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.905194805194805,
+          "ask_rate_budget10": 0.7051948051948052,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7528887165078177,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.513961038961038,
+          "ask_rate_budget10": 0.4146103896103896,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6571840941941065,
+          "error_rate": 0.48538961038961037,
+          "delta_L_cost20": -8.707792207792208,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6808441558441558,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6618604602091093,
+          "error_rate": 0.48538961038961037,
+          "delta_L_cost20": -8.702272727272728,
+          "ask_rate_cost20": 0.9795454545454545,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4129870129870135,
+          "ask_rate_budget10": 0.10649350649350649,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6815791861409747,
+          "error_rate": 0.48538961038961037,
+          "delta_L_cost20": -8.709090909090909,
+          "ask_rate_cost20": 0.9922077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7058441558441562,
+          "ask_rate_budget10": 0.11883116883116883,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6980066045598894,
+          "error_rate": 0.48538961038961037,
+          "delta_L_cost20": -8.710064935064935,
+          "ask_rate_cost20": 0.9912337662337662,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6691558441558438,
+          "ask_rate_budget10": 0.11655844155844156,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6571840941941065,
+          "error_rate": 0.48538961038961037,
+          "delta_L_cost20": -6.291883116883117,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6808441558441558,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6618604602091093,
+          "error_rate": 0.48538961038961037,
+          "delta_L_cost20": -8.707792207792208,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.2,
+          "ask_rate_budget10": 0.8519480519480519,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6815791861409747,
+          "error_rate": 0.48538961038961037,
+          "delta_L_cost20": -8.707792207792208,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.2996753246753245,
+          "ask_rate_budget10": 0.7003246753246753,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6980066045598894,
+          "error_rate": 0.48538961038961037,
+          "delta_L_cost20": -8.707792207792208,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.744155844155844,
+          "ask_rate_budget10": 0.3987012987012987,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6254200735792038,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.234740259740259,
+          "ask_rate_cost20": 0.9795454545454545,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.8285714285714278,
+          "ask_rate_budget10": 0.10649350649350649,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6952558848202464,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.225324675324675,
+          "ask_rate_cost20": 0.9564935064935065,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3551948051948046,
+          "ask_rate_budget10": 0.11883116883116883,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7549865576454655,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2269480519480513,
+          "ask_rate_cost20": 0.9483766233766234,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4418831168831163,
+          "ask_rate_budget10": 0.11655844155844156,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6254200735792038,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.0181818181818176,
+          "ask_rate_budget10": 0.8519480519480519,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6952558848202464,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.8775974025974023,
+          "ask_rate_budget10": 0.7003246753246753,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7549865576454655,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.5168831168831165,
+          "ask_rate_budget10": 0.3987012987012987,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.657963357052463,
+          "error_rate": 0.4737012987012987,
+          "delta_L_cost20": -8.474025974025974,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6224025974025968,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6535101535323519,
+          "error_rate": 0.4737012987012987,
+          "delta_L_cost20": -8.470454545454546,
+          "ask_rate_cost20": 0.9775974025974026,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3477272727272727,
+          "ask_rate_budget10": 0.11331168831168831,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.674543210492512,
+          "error_rate": 0.4737012987012987,
+          "delta_L_cost20": -8.482142857142858,
+          "ask_rate_cost20": 0.9788961038961039,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6415584415584412,
+          "ask_rate_budget10": 0.11818181818181818,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.691761954031202,
+          "error_rate": 0.4737012987012987,
+          "delta_L_cost20": -8.480194805194804,
+          "ask_rate_cost20": 0.9808441558441559,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6262987012987011,
+          "ask_rate_budget10": 0.11396103896103896,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.657963357052463,
+          "error_rate": 0.4737012987012987,
+          "delta_L_cost20": -6.272402597402597,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6224025974025968,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6535101535323519,
+          "error_rate": 0.4737012987012987,
+          "delta_L_cost20": -8.474025974025974,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.020454545454545,
+          "ask_rate_budget10": 0.8496753246753247,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.674543210492512,
+          "error_rate": 0.4737012987012987,
+          "delta_L_cost20": -8.474025974025974,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.141558441558441,
+          "ask_rate_budget10": 0.6961038961038961,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.691761954031202,
+          "error_rate": 0.4737012987012987,
+          "delta_L_cost20": -8.474025974025974,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.45974025974026,
+          "ask_rate_budget10": 0.39090909090909093,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6223506938478487,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2457792207792204,
+          "ask_rate_cost20": 0.9685064935064935,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.8412337662337657,
+          "ask_rate_budget10": 0.11331168831168831,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6916729414499551,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.20551948051948,
+          "ask_rate_cost20": 0.9048701298701298,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3103896103896098,
+          "ask_rate_budget10": 0.11818181818181818,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7558936639007086,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.244480519480519,
+          "ask_rate_cost20": 0.9113636363636364,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.392532467532467,
+          "ask_rate_budget10": 0.11396103896103896,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6223506938478487,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.0399350649350643,
+          "ask_rate_budget10": 0.8496753246753247,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6916729414499551,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.875324675324675,
+          "ask_rate_budget10": 0.6961038961038961,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7558936639007086,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.4662337662337657,
+          "ask_rate_budget10": 0.39090909090909093,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6636015612319429,
+          "error_rate": 0.4753246753246753,
+          "delta_L_cost20": -8.506493506493506,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6288961038961034,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6654311563328464,
+          "error_rate": 0.4753246753246753,
+          "delta_L_cost20": -8.51233766233766,
+          "ask_rate_cost20": 0.9941558441558441,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.342207792207791,
+          "ask_rate_budget10": 0.09935064935064936,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.684490055050587,
+          "error_rate": 0.4753246753246753,
+          "delta_L_cost20": -8.51168831168831,
+          "ask_rate_cost20": 0.9948051948051948,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.5172077922077918,
+          "ask_rate_budget10": 0.10616883116883116,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6993263235134989,
+          "error_rate": 0.4753246753246753,
+          "delta_L_cost20": -8.513961038961039,
+          "ask_rate_cost20": 0.986038961038961,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.514935064935064,
+          "ask_rate_budget10": 0.10844155844155844,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6636015612319429,
+          "error_rate": 0.4753246753246753,
+          "delta_L_cost20": -6.291883116883116,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6288961038961034,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6654311563328464,
+          "error_rate": 0.4753246753246753,
+          "delta_L_cost20": -8.506493506493506,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.063636363636363,
+          "ask_rate_budget10": 0.8454545454545455,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.684490055050587,
+          "error_rate": 0.4753246753246753,
+          "delta_L_cost20": -8.506818181818181,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -7.0870129870129865,
+          "ask_rate_budget10": 0.6922077922077922,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6993263235134989,
+          "error_rate": 0.4753246753246753,
+          "delta_L_cost20": -8.506818181818181,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -4.596428571428571,
+          "ask_rate_budget10": 0.3905844155844156,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6245679243185333,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.236688311688311,
+          "ask_rate_cost20": 0.9905844155844156,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.8487012987012981,
+          "ask_rate_budget10": 0.09935064935064936,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6916824167938468,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.239610389610389,
+          "ask_rate_cost20": 0.9876623376623377,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.2639610389610385,
+          "ask_rate_budget10": 0.10616883116883116,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7509544829747021,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2412337662337656,
+          "ask_rate_cost20": 0.986038961038961,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3331168831168827,
+          "ask_rate_budget10": 0.10844155844155844,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6245679243185333,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.063636363636363,
+          "ask_rate_budget10": 0.8454545454545455,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6916824167938468,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2340909090909085,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -2.8142857142857136,
+          "ask_rate_budget10": 0.6922077922077922,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7509544829747021,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2340909090909085,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -2.440584415584415,
+          "ask_rate_budget10": 0.3905844155844156,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6509250005064796,
+          "error_rate": 0.4844155844155844,
+          "delta_L_cost20": -8.688311688311689,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.602922077922079,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6451954504629224,
+          "error_rate": 0.4844155844155844,
+          "delta_L_cost20": -8.67987012987013,
+          "ask_rate_cost20": 0.9889610389610389,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3847402597402603,
+          "ask_rate_budget10": 0.11525974025974026,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6637988668363936,
+          "error_rate": 0.4844155844155844,
+          "delta_L_cost20": -8.67922077922078,
+          "ask_rate_cost20": 0.9831168831168832,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6314935064935074,
+          "ask_rate_budget10": 0.12175324675324675,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6802868869064904,
+          "error_rate": 0.4844155844155844,
+          "delta_L_cost20": -8.658116883116884,
+          "ask_rate_cost20": 0.9782467532467533,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7357142857142867,
+          "ask_rate_budget10": 0.1279220779220779,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6509250005064796,
+          "error_rate": 0.4844155844155844,
+          "delta_L_cost20": -6.311363636363637,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.602922077922079,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6451954504629224,
+          "error_rate": 0.4844155844155844,
+          "delta_L_cost20": -8.688311688311689,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.141883116883118,
+          "ask_rate_budget10": 0.8516233766233766,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6637988668363936,
+          "error_rate": 0.4844155844155844,
+          "delta_L_cost20": -8.688311688311689,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -7.272402597402598,
+          "ask_rate_budget10": 0.7016233766233766,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6802868869064904,
+          "error_rate": 0.4844155844155844,
+          "delta_L_cost20": -8.688311688311689,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -4.74935064935065,
+          "ask_rate_budget10": 0.412987012987013,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6250720126135778,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.227922077922077,
+          "ask_rate_cost20": 0.9733766233766233,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.8133116883116878,
+          "ask_rate_budget10": 0.11525974025974026,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6952141933071224,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.195454545454545,
+          "ask_rate_cost20": 0.9214285714285714,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3198051948051943,
+          "ask_rate_budget10": 0.12175324675324675,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7600015413226064,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2191558441558437,
+          "ask_rate_cost20": 0.9237012987012987,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4954545454545447,
+          "ask_rate_budget10": 0.1279220779220779,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6250720126135778,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.0379870129870126,
+          "ask_rate_budget10": 0.8516233766233766,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6952141933071224,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.921753246753246,
+          "ask_rate_budget10": 0.7016233766233766,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7600015413226064,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.5870129870129865,
+          "ask_rate_budget10": 0.412987012987013,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6751995196401188,
+          "error_rate": 0.47694805194805195,
+          "delta_L_cost20": -8.53896103896104,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.7587662337662344,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6912677858443419,
+          "error_rate": 0.47694805194805195,
+          "delta_L_cost20": -8.536688311688312,
+          "ask_rate_cost20": 0.9957792207792208,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4626623376623389,
+          "ask_rate_budget10": 0.10227272727272728,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.7124998785156,
+          "error_rate": 0.47694805194805195,
+          "delta_L_cost20": -8.54025974025974,
+          "ask_rate_cost20": 0.9922077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6750000000000007,
+          "ask_rate_budget10": 0.11071428571428571,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7294029010052148,
+          "error_rate": 0.47694805194805195,
+          "delta_L_cost20": -8.540584415584416,
+          "ask_rate_cost20": 0.9918831168831169,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7532467532467537,
+          "ask_rate_budget10": 0.11688311688311688,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6751995196401188,
+          "error_rate": 0.47694805194805195,
+          "delta_L_cost20": -6.343831168831169,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.7587662337662344,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6912677858443419,
+          "error_rate": 0.47694805194805195,
+          "delta_L_cost20": -8.539285714285715,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -8.137337662337663,
+          "ask_rate_budget10": 0.8431818181818181,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.7124998785156,
+          "error_rate": 0.47694805194805195,
+          "delta_L_cost20": -8.539285714285715,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -7.333441558441558,
+          "ask_rate_budget10": 0.699025974025974,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7294029010052148,
+          "error_rate": 0.47694805194805195,
+          "delta_L_cost20": -8.539285714285715,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -4.852597402597403,
+          "ask_rate_budget10": 0.39415584415584415,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6444067676696212,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.231493506493506,
+          "ask_rate_cost20": 0.9957792207792208,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.8847402597402589,
+          "ask_rate_budget10": 0.10227272727272728,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.7096805166715517,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2350649350649343,
+          "ask_rate_cost20": 0.9922077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.2918831168831164,
+          "ask_rate_budget10": 0.11071428571428571,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7696746040569632,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2370129870129865,
+          "ask_rate_cost20": 0.9902597402597403,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4220779220779214,
+          "ask_rate_budget10": 0.11688311688311688,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6444067676696212,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2340909090909085,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -3.08538961038961,
+          "ask_rate_budget10": 0.8431818181818181,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.7096805166715517,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2340909090909085,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -2.924350649350649,
+          "ask_rate_budget10": 0.699025974025974,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7696746040569632,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2340909090909085,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -2.527922077922077,
+          "ask_rate_budget10": 0.39415584415584415,
+          "always_ask_budget10": false
+        }
+      }
+    },
+    {
+      "A_age_labelled_cal_drift": {
+        "plain": {
+          "auroc": 0.6503967635810842,
+          "error_rate": 0.4827922077922078,
+          "delta_L_cost20": -8.655844155844155,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.6483766233766222,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6614391054339535,
+          "error_rate": 0.4827922077922078,
+          "delta_L_cost20": -8.645454545454545,
+          "ask_rate_cost20": 0.990909090909091,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3055194805194805,
+          "ask_rate_budget10": 0.10357142857142858,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6830632166366725,
+          "error_rate": 0.4827922077922078,
+          "delta_L_cost20": -8.651948051948052,
+          "ask_rate_cost20": 0.990909090909091,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.46590909090909,
+          "ask_rate_budget10": 0.10551948051948051,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6995024043911008,
+          "error_rate": 0.4827922077922078,
+          "delta_L_cost20": -8.651623376623377,
+          "ask_rate_cost20": 0.9912337662337662,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6253246753246753,
+          "ask_rate_budget10": 0.11493506493506493,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_drift": {
+        "plain": {
+          "auroc": 0.6503967635810842,
+          "error_rate": 0.4827922077922078,
+          "delta_L_cost20": -6.2399350649350644,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.6483766233766222,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6614391054339535,
+          "error_rate": 0.4827922077922078,
+          "delta_L_cost20": -8.655844155844155,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -8.177922077922078,
+          "ask_rate_budget10": 0.8415584415584415,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6830632166366725,
+          "error_rate": 0.4827922077922078,
+          "delta_L_cost20": -8.65616883116883,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -7.180844155844156,
+          "ask_rate_budget10": 0.6892857142857143,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.6995024043911008,
+          "error_rate": 0.4827922077922078,
+          "delta_L_cost20": -8.65616883116883,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -4.781168831168831,
+          "ask_rate_budget10": 0.39415584415584415,
+          "always_ask_budget10": false
+        }
+      },
+      "A_age_labelled_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6187159519309487,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2061688311688306,
+          "ask_rate_cost20": 0.9366883116883117,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.7860389610389604,
+          "ask_rate_budget10": 0.10357142857142858,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6896016312752045,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.214935064935064,
+          "ask_rate_cost20": 0.9409090909090909,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.1672077922077917,
+          "ask_rate_budget10": 0.10551948051948051,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7560067363378175,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.19025974025974,
+          "ask_rate_cost20": 0.9136363636363637,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3850649350649347,
+          "ask_rate_budget10": 0.11493506493506493,
+          "always_ask_budget10": false
+        }
+      },
+      "B_fresh_cal_no_drift": {
+        "plain": {
+          "auroc": 0.8792705374920408,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.558116883116883,
+          "ask_rate_cost20": 0.6172077922077922,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.4405844155844152,
+          "ask_rate_budget10": 0.11785714285714285,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl15": {
+          "auroc": 0.6187159519309487,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.233766233766233,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.0480519480519472,
+          "ask_rate_budget10": 0.8415584415584415,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl30": {
+          "auroc": 0.6896016312752045,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2340909090909085,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -2.914610389610389,
+          "ask_rate_budget10": 0.6892857142857143,
+          "always_ask_budget10": false
+        },
+        "age_weighted_hl60": {
+          "auroc": 0.7560067363378175,
+          "error_rate": 0.21168831168831168,
+          "delta_L_cost20": -3.2340909090909085,
+          "ask_rate_cost20": 0.9996753246753247,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -2.553896103896103,
+          "ask_rate_budget10": 0.39415584415584415,
+          "always_ask_budget10": false
+        }
+      }
+    }
+  ],
+  "triage_replicates_raw": [
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7857142857142857,
+      "plain_triage_top10_error": 0.7435064935064936,
+      "test_error_rate_drift": 0.48928571428571427
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.8051948051948052,
+      "plain_triage_top10_error": 0.775974025974026,
+      "test_error_rate_drift": 0.48798701298701297
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7435064935064936,
+      "plain_triage_top10_error": 0.737012987012987,
+      "test_error_rate_drift": 0.4814935064935065
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7435064935064936,
+      "plain_triage_top10_error": 0.7824675324675324,
+      "test_error_rate_drift": 0.4798701298701299
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7922077922077922,
+      "plain_triage_top10_error": 0.7727272727272727,
+      "test_error_rate_drift": 0.4805194805194805
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7792207792207793,
+      "plain_triage_top10_error": 0.7564935064935064,
+      "test_error_rate_drift": 0.4811688311688312
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.788961038961039,
+      "plain_triage_top10_error": 0.7792207792207793,
+      "test_error_rate_drift": 0.47824675324675325
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.762987012987013,
+      "plain_triage_top10_error": 0.7467532467532467,
+      "test_error_rate_drift": 0.4896103896103896
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.8051948051948052,
+      "plain_triage_top10_error": 0.8051948051948052,
+      "test_error_rate_drift": 0.4922077922077922
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7564935064935064,
+      "plain_triage_top10_error": 0.7597402597402597,
+      "test_error_rate_drift": 0.4746753246753247
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7857142857142857,
+      "plain_triage_top10_error": 0.775974025974026,
+      "test_error_rate_drift": 0.4928571428571429
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7824675324675324,
+      "plain_triage_top10_error": 0.7662337662337663,
+      "test_error_rate_drift": 0.487012987012987
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7954545454545454,
+      "plain_triage_top10_error": 0.7727272727272727,
+      "test_error_rate_drift": 0.488961038961039
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7987012987012987,
+      "plain_triage_top10_error": 0.7922077922077922,
+      "test_error_rate_drift": 0.4935064935064935
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7857142857142857,
+      "plain_triage_top10_error": 0.7694805194805194,
+      "test_error_rate_drift": 0.48538961038961037
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7662337662337663,
+      "plain_triage_top10_error": 0.7532467532467533,
+      "test_error_rate_drift": 0.4737012987012987
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7662337662337663,
+      "plain_triage_top10_error": 0.7435064935064936,
+      "test_error_rate_drift": 0.4753246753246753
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7402597402597403,
+      "plain_triage_top10_error": 0.7305194805194806,
+      "test_error_rate_drift": 0.4844155844155844
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.827922077922078,
+      "plain_triage_top10_error": 0.7954545454545454,
+      "test_error_rate_drift": 0.47694805194805195
+    },
+    {
+      "k": 308,
+      "stale_triage_top10_error": 0.7792207792207793,
+      "plain_triage_top10_error": 0.7532467532467533,
+      "test_error_rate_drift": 0.4827922077922078
+    }
+  ]
+}

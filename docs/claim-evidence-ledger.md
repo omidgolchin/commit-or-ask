@@ -28,6 +28,10 @@ rest on the recorded protocols/reports in `experiments/`.
 | Set-valued coverage budget delta_L -1.704/-0.953/-0.318 (HotpotQA top-2/BANKING77 top-3/FEVER top-2, ask_budget=0.10 priced at 20, loss=missing), beating random matched-rate each time; set_margin AUROC 0.715 HotpotQA but 0.152/0.451 inverted on saturated NB (BANKING77/FEVER) | `experiments/setvalued-2026-12-22/REPORT.md` + `results.json` | Protocol frozen pre-run; top-k caps at candidate count and default-signal change to coverage disclosed in protocol addenda; exact/any_false distinct-mode evidence only from HotpotQA top-1 any_false secondary arm |
 | Perturbation calibration: usable mixed strength 0.10 BANKING77 (AUROC 0.705, budget dL -0.740) / 0.45 AG News (0.673, -0.416); FEVER claim-only no-signal floor (AUROC 0.526-0.558 all strengths) | `experiments/perturbation-2026-12-22/REPORT.md` + `results.json` | Protocol frozen pre-run; deterministic NB argmax label-only, criteria pre-stated (unanimous<0.90, AUROC>=0.60, flip<=0.50, accuracy drop<=0.20); dL split-half point estimate |
 
+| Multisource: disagreeing-subset fused error 0.572 vs 0.063 agreeing; penalised budget delta_L -0.202 [-0.331,-0.077] vs margin-only, AUROC +0.011 | `experiments/multisource-2026-12-22/REPORT.md` + `results.json` | Protocol frozen pre-run; BANKING77 NB + TF-IDF kNN, thresholds frozen, paired bootstrap |
+| Staleness: drift sim AUROC +0.025, budget delta_L +0.020 (no gain) at hl=30; no-drift AUROC -0.185; fresh-cal/stale-test ask 70% artefact | `experiments/staleness-2026-12-22/REPORT.md` + `results.json` | Labelled simulation on real BANKING77 scores, NOT a real time-split; protocol frozen pre-run, 20 replicates paired |
+| Anomaly: exact dup 100%, jittered 89.0%/72.5%, clean FP 0.8%, boosted-margin detection 2.0%/11.0% (weak) | `experiments/anomaly-2026-12-22/REPORT.md` + `results.json` | Injected gaming on real BANKING77 scores, defaults untuned; v1 failure + representation-only v2 in protocol addendum |
+
 Unverified / not claimed: any effect on a real deployed system;
 downstream-damage weighting benefit on real data (ablated
 2026-12-22: none demonstrated on HotpotQA); live multi-step

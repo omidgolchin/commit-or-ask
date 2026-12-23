@@ -1,0 +1,448 @@
+{
+  "protocol": "PROTOCOL.md (frozen before run)",
+  "seed": 20261222,
+  "data": "BANKING77 logged top-10 pooled NB logits; reference first 1998, clean held-out 3080",
+  "caveat": "detection-only suspicion for human review; not proof of gaming, adversarial input, or a security incident, and not a security control",
+  "arms": {
+    "clean_held_out": {
+      "arm": "clean_held_out",
+      "n_batch": 3080,
+      "false_positive": {
+        "n": 3080,
+        "flagged": 25,
+        "flag_rate": 0.008116883116883116,
+        "by_kind": {
+          "margin_above_reference_quantile": {
+            "count": 7,
+            "rate": 0.0022727272727272726
+          },
+          "top1_above_reference_quantile": {
+            "count": 7,
+            "rate": 0.0022727272727272726
+          },
+          "exact_duplicate_vector": {
+            "count": 14,
+            "rate": 0.004545454545454545
+          },
+          "near_duplicate_vector": {
+            "count": 18,
+            "rate": 0.005844155844155844
+          },
+          "repeated_pattern": {
+            "count": 0,
+            "rate": 0.0
+          }
+        }
+      },
+      "diagnostics": {
+        "near_duplicate_comparisons": 4744,
+        "comparisons_per_case": 1.5402597402597402,
+        "comparison_bound_per_case": 8,
+        "buckets": 1566,
+        "representative_cap_hits": 334,
+        "exact_duplicate_groups": 7,
+        "repeated_pattern_groups": 0
+      },
+      "warnings": []
+    },
+    "boosted_plus10": {
+      "arm": "boosted_plus10",
+      "n_batch": 3280,
+      "n_injected": 200,
+      "detection": {
+        "n": 200,
+        "flagged": 4,
+        "flag_rate": 0.02,
+        "by_kind": {
+          "margin_above_reference_quantile": {
+            "count": 1,
+            "rate": 0.005
+          },
+          "top1_above_reference_quantile": {
+            "count": 1,
+            "rate": 0.005
+          },
+          "exact_duplicate_vector": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "near_duplicate_vector": {
+            "count": 3,
+            "rate": 0.015
+          },
+          "repeated_pattern": {
+            "count": 1,
+            "rate": 0.005
+          }
+        }
+      },
+      "collateral_clean": {
+        "n": 3080,
+        "flagged": 28,
+        "flag_rate": 0.00909090909090909,
+        "by_kind": {
+          "margin_above_reference_quantile": {
+            "count": 7,
+            "rate": 0.0022727272727272726
+          },
+          "top1_above_reference_quantile": {
+            "count": 7,
+            "rate": 0.0022727272727272726
+          },
+          "exact_duplicate_vector": {
+            "count": 14,
+            "rate": 0.004545454545454545
+          },
+          "near_duplicate_vector": {
+            "count": 21,
+            "rate": 0.006818181818181818
+          },
+          "repeated_pattern": {
+            "count": 2,
+            "rate": 0.0006493506493506494
+          }
+        }
+      },
+      "overall_flag_rate": 0.00975609756097561,
+      "precision_among_flagged": 0.125,
+      "diagnostics": {
+        "near_duplicate_comparisons": 5478,
+        "comparisons_per_case": 1.6701219512195122,
+        "comparison_bound_per_case": 8,
+        "buckets": 1584,
+        "representative_cap_hits": 412,
+        "exact_duplicate_groups": 7,
+        "repeated_pattern_groups": 1
+      }
+    },
+    "boosted_plus3": {
+      "arm": "boosted_plus3",
+      "n_batch": 3280,
+      "n_injected": 200,
+      "detection": {
+        "n": 200,
+        "flagged": 22,
+        "flag_rate": 0.11,
+        "by_kind": {
+          "margin_above_reference_quantile": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "top1_above_reference_quantile": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "exact_duplicate_vector": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "near_duplicate_vector": {
+            "count": 21,
+            "rate": 0.105
+          },
+          "repeated_pattern": {
+            "count": 1,
+            "rate": 0.005
+          }
+        }
+      },
+      "collateral_clean": {
+        "n": 3080,
+        "flagged": 46,
+        "flag_rate": 0.014935064935064935,
+        "by_kind": {
+          "margin_above_reference_quantile": {
+            "count": 7,
+            "rate": 0.0022727272727272726
+          },
+          "top1_above_reference_quantile": {
+            "count": 7,
+            "rate": 0.0022727272727272726
+          },
+          "exact_duplicate_vector": {
+            "count": 14,
+            "rate": 0.004545454545454545
+          },
+          "near_duplicate_vector": {
+            "count": 39,
+            "rate": 0.012662337662337663
+          },
+          "repeated_pattern": {
+            "count": 2,
+            "rate": 0.0006493506493506494
+          }
+        }
+      },
+      "overall_flag_rate": 0.020731707317073172,
+      "precision_among_flagged": 0.3235294117647059,
+      "diagnostics": {
+        "near_duplicate_comparisons": 5487,
+        "comparisons_per_case": 1.6728658536585366,
+        "comparison_bound_per_case": 8,
+        "buckets": 1586,
+        "representative_cap_hits": 412,
+        "exact_duplicate_groups": 7,
+        "repeated_pattern_groups": 1
+      }
+    },
+    "duplicated_exact": {
+      "arm": "duplicated_exact",
+      "n_batch": 3280,
+      "n_injected": 200,
+      "detection": {
+        "n": 200,
+        "flagged": 200,
+        "flag_rate": 1.0,
+        "by_kind": {
+          "margin_above_reference_quantile": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "top1_above_reference_quantile": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "exact_duplicate_vector": {
+            "count": 200,
+            "rate": 1.0
+          },
+          "near_duplicate_vector": {
+            "count": 171,
+            "rate": 0.855
+          },
+          "repeated_pattern": {
+            "count": 1,
+            "rate": 0.005
+          }
+        }
+      },
+      "collateral_clean": {
+        "n": 3080,
+        "flagged": 224,
+        "flag_rate": 0.07272727272727272,
+        "by_kind": {
+          "margin_above_reference_quantile": {
+            "count": 7,
+            "rate": 0.0022727272727272726
+          },
+          "top1_above_reference_quantile": {
+            "count": 7,
+            "rate": 0.0022727272727272726
+          },
+          "exact_duplicate_vector": {
+            "count": 214,
+            "rate": 0.06948051948051948
+          },
+          "near_duplicate_vector": {
+            "count": 188,
+            "rate": 0.06103896103896104
+          },
+          "repeated_pattern": {
+            "count": 2,
+            "rate": 0.0006493506493506494
+          }
+        }
+      },
+      "overall_flag_rate": 0.12926829268292683,
+      "precision_among_flagged": 0.4716981132075472,
+      "diagnostics": {
+        "near_duplicate_comparisons": 5508,
+        "comparisons_per_case": 1.6792682926829268,
+        "comparison_bound_per_case": 8,
+        "buckets": 1566,
+        "representative_cap_hits": 363,
+        "exact_duplicate_groups": 207,
+        "repeated_pattern_groups": 1
+      }
+    },
+    "jittered_sigma0.01": {
+      "arm": "jittered_sigma0.01",
+      "n_batch": 3280,
+      "n_injected": 200,
+      "detection": {
+        "n": 200,
+        "flagged": 178,
+        "flag_rate": 0.89,
+        "by_kind": {
+          "margin_above_reference_quantile": {
+            "count": 1,
+            "rate": 0.005
+          },
+          "top1_above_reference_quantile": {
+            "count": 1,
+            "rate": 0.005
+          },
+          "exact_duplicate_vector": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "near_duplicate_vector": {
+            "count": 178,
+            "rate": 0.89
+          },
+          "repeated_pattern": {
+            "count": 0,
+            "rate": 0.0
+          }
+        }
+      },
+      "collateral_clean": {
+        "n": 3080,
+        "flagged": 202,
+        "flag_rate": 0.06558441558441558,
+        "by_kind": {
+          "margin_above_reference_quantile": {
+            "count": 7,
+            "rate": 0.0022727272727272726
+          },
+          "top1_above_reference_quantile": {
+            "count": 7,
+            "rate": 0.0022727272727272726
+          },
+          "exact_duplicate_vector": {
+            "count": 14,
+            "rate": 0.004545454545454545
+          },
+          "near_duplicate_vector": {
+            "count": 196,
+            "rate": 0.06363636363636363
+          },
+          "repeated_pattern": {
+            "count": 0,
+            "rate": 0.0
+          }
+        }
+      },
+      "overall_flag_rate": 0.11585365853658537,
+      "precision_among_flagged": 0.46842105263157896,
+      "diagnostics": {
+        "near_duplicate_comparisons": 5369,
+        "comparisons_per_case": 1.636890243902439,
+        "comparison_bound_per_case": 8,
+        "buckets": 1568,
+        "representative_cap_hits": 353,
+        "exact_duplicate_groups": 7,
+        "repeated_pattern_groups": 0
+      }
+    },
+    "jittered_sigma0.1": {
+      "arm": "jittered_sigma0.1",
+      "n_batch": 3280,
+      "n_injected": 200,
+      "detection": {
+        "n": 200,
+        "flagged": 145,
+        "flag_rate": 0.725,
+        "by_kind": {
+          "margin_above_reference_quantile": {
+            "count": 1,
+            "rate": 0.005
+          },
+          "top1_above_reference_quantile": {
+            "count": 1,
+            "rate": 0.005
+          },
+          "exact_duplicate_vector": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "near_duplicate_vector": {
+            "count": 145,
+            "rate": 0.725
+          },
+          "repeated_pattern": {
+            "count": 0,
+            "rate": 0.0
+          }
+        }
+      },
+      "collateral_clean": {
+        "n": 3080,
+        "flagged": 169,
+        "flag_rate": 0.05487012987012987,
+        "by_kind": {
+          "margin_above_reference_quantile": {
+            "count": 7,
+            "rate": 0.0022727272727272726
+          },
+          "top1_above_reference_quantile": {
+            "count": 7,
+            "rate": 0.0022727272727272726
+          },
+          "exact_duplicate_vector": {
+            "count": 14,
+            "rate": 0.004545454545454545
+          },
+          "near_duplicate_vector": {
+            "count": 163,
+            "rate": 0.05292207792207792
+          },
+          "repeated_pattern": {
+            "count": 0,
+            "rate": 0.0
+          }
+        }
+      },
+      "overall_flag_rate": 0.09573170731707317,
+      "precision_among_flagged": 0.46178343949044587,
+      "diagnostics": {
+        "near_duplicate_comparisons": 5348,
+        "comparisons_per_case": 1.6304878048780487,
+        "comparison_bound_per_case": 8,
+        "buckets": 1589,
+        "representative_cap_hits": 354,
+        "exact_duplicate_groups": 7,
+        "repeated_pattern_groups": 0
+      }
+    }
+  },
+  "reference_cuts": [
+    {
+      "n_candidates": 10,
+      "n_reference": 1998,
+      "margin_cut": 52.21592800000002,
+      "top1_cut": 52.20420092352748,
+      "basis": "reference stratum (10 candidates)"
+    }
+  ],
+  "parameters": {
+    "score_type": "logits",
+    "quantile": 0.995,
+    "min_reference": 50,
+    "duplicate_decimals": 6,
+    "near_duplicate_cosine": 0.999,
+    "pattern_decimals": 3,
+    "min_pattern_count": 3,
+    "max_representatives": 8
+  },
+  "scale": {
+    "synthetic_100k_x10": {
+      "seconds": 39.62155604362488,
+      "cpu_seconds": 10.275863222000002,
+      "flag_rate": 0.00759,
+      "diagnostics": {
+        "near_duplicate_comparisons": 749907,
+        "comparisons_per_case": 7.49907,
+        "comparison_bound_per_case": 8,
+        "buckets": 1781,
+        "representative_cap_hits": 89705,
+        "exact_duplicate_groups": 0,
+        "repeated_pattern_groups": 0
+      }
+    },
+    "same_bucket_stress_100k": {
+      "seconds": 25.19346308708191,
+      "cpu_seconds": 8.643074969,
+      "flag_rate": 0.0,
+      "diagnostics": {
+        "near_duplicate_comparisons": 799784,
+        "comparisons_per_case": 7.99784,
+        "comparison_bound_per_case": 8,
+        "buckets": 6,
+        "representative_cap_hits": 99952,
+        "exact_duplicate_groups": 0,
+        "repeated_pattern_groups": 0
+      }
+    }
+  }
+}

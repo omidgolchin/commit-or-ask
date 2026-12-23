@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- Three explicit doors (2026-12-22): conflicting evidence
+  (`multisource.py`: fuse_sources mean_prob/geometric/rank/primary,
+  disagreement signal, apply_disagreement, disagreement_report;
+  BANKING77 NB+kNN budget delta_L -0.20 [-0.33,-0.08] from
+  penalising conflict), stale context (`staleness.py`: age_report
+  with per-bin recalibration, age_weighted_cases, stale_triage;
+  labelled drift simulation: AUROC +0.025 under drift, no budget
+  delta_L gain at pre-chosen half-life, -0.185 AUROC if no drift --
+  age_report first), gamed patterns (`anomaly.py`: anomaly_flags,
+  triage_anomalies, detection-only labelling; injected duplicates
+  100%/89%/72.5%, clean FP 0.8%, perfect-margin check weak on
+  saturated scores). Guides docs/multisource.md, docs/staleness.md,
+  docs/anomaly.md; evidence experiments/{multisource,staleness,
+  anomaly}-2026-12-22/, protocols frozen pre-run.
 - Set-valued commits (2026-12-22, `docs/setvalued.md`,
   `experiments/setvalued-2026-12-22/`): for systems committing a
   top-k shortlist, retrieved set, multi-label tag set or plan

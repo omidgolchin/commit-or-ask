@@ -312,6 +312,54 @@ No-gold ranking: `triage_setvalued`. Full guide, loss-mode
 degeneracies and limits: `docs/setvalued.md`; worked example:
 `examples/setvalued.py` (synthetic).
 
+## Conflicting sources, stale context, gamed patterns
+
+Three more shapes of the same commit point, each an explicit door:
+
+**Two sources disagree.** `fuse_sources([cases_a, cases_b],
+fusion="mean_prob"|"geometric"|"rank"|"primary")` fuses scores
+over the same candidates and returns per-case `disagreement`
+(top-choice conflict + Jensen-Shannon divergence);
+`apply_disagreement(cases, disagreement)` shrinks fused cases
+toward uniform so the ordinary gate prices conflict, and
+`disagreement_report` shows error rate by disagreement bin.
+Measured 2026-12-22 on BANKING77 (Naive Bayes + TF-IDF kNN,
+protocol frozen pre-run, `experiments/multisource-2026-12-22/`):
+sources disagreed on 23% of test cases with fused error 0.57
+there vs 0.06 where they agreed; penalising disagreement saved
+budget-door delta_L -0.20 [-0.33, -0.08] at the same ask rate.
+One dataset, correlated sources; fusion/weights/strength are
+declared, not learned. Guide: `docs/multisource.md`.
+
+**The context is old.** `age_report(cases, gold, ages)` shows
+error, margin and overconfidence by age bin with per-bin
+recalibration suggestions when gold suffices;
+`age_weighted_cases(cases, ages, half_life)` discounts scores
+toward uniform by age for the gate, and `stale_triage` ranks
+re-verification by staleness x uncertainty. Measured honestly
+(labelled drift simulation on real BANKING77 scores,
+`experiments/staleness-2026-12-22/`): age weighting raised AUROC
++0.025 under drift but did not improve budget delta_L at the
+pre-chosen half-life, and with no drift it cost AUROC -0.185 —
+so run `age_report` first and only weight age when it shows
+error actually rising with age. Half-life is caller-chosen, age
+is a proxy, and confident-but-stale is undetectable per case
+without gold. Guide: `docs/staleness.md`.
+
+**The scores look gamed.** `anomaly_flags(cases,
+reference_cases=...)` flags suspiciously perfect margins
+(reference-quantile, log space), exact/near-duplicate score
+vectors and repeated patterns, with bounded comparisons at
+100k scale; `triage_anomalies` ranks flagged cases for review.
+Detection-only suspicion, never a security claim — the caveat
+travels in every row and report. Measured 2026-12-22 with
+injected gaming on BANKING77 scores
+(`experiments/anomaly-2026-12-22/`): exact duplicates 100%,
+jittered copies 89%/72.5%, clean false positives 0.8%; the
+perfect-margin check was weak on saturated scores (boosted
+copies 2-11%) and is reported as the headline limitation.
+Guide: `docs/anomaly.md`.
+
 ## Three doors into the threshold
 
 Price is the principled door, but it is not how everyone thinks.

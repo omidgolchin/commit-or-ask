@@ -75,6 +75,27 @@ from .setvalued import (
     set_signals,
     triage_setvalued,
 )
+from .multisource import (
+    FUSION_METHODS,
+    FusionResult,
+    apply_disagreement,
+    disagreement_report,
+    fuse_sources,
+)
+from .staleness import (
+    age_report,
+    age_weighted_cases,
+    decay_weight,
+    markdown_age_report,
+    stale_triage,
+)
+from .anomaly import (
+    ANOMALY_CAVEAT,
+    ANOMALY_KINDS,
+    anomaly_flags,
+    markdown_anomaly_report,
+    triage_anomalies,
+)
 from .partial import (
     export_review_queue,
     flag_cases,
@@ -88,6 +109,10 @@ from .partial import (
 __version__ = "0.5.0"
 
 __all__ = [
+    "FUSION_METHODS", "FusionResult", "apply_disagreement", "disagreement_report",
+    "fuse_sources", "age_report", "age_weighted_cases",
+    "decay_weight", "markdown_age_report", "stale_triage",
+    "ANOMALY_CAVEAT", "ANOMALY_KINDS", "anomaly_flags", "markdown_anomaly_report", "triage_anomalies",
     "SET_LOSSES",
     "SET_SIGNALS",
     "SetCase",

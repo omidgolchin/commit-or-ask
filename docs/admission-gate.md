@@ -194,3 +194,30 @@ the budget door on all three arms; default signal changed to
 coverage and a calibration-inversion warning added, disclosed
 as a post-run addendum. exact/any_false as distinct modes have
 real-data evidence only from a secondary arm -- stated in docs.
+
+**I. Conflicting evidence (`multisource.py`, 2026-12-22) — admitted.**
+Stranger: anyone with two retrievers/classifiers over the same
+candidates who currently hand-fuses and loses the disagreement
+signal. No-study-numbers: fusion + JS disagreement from scores
+alone. Removal: conflict stays invisible to the gate; measured
+BANKING77 disagreeing-subset error 0.57 vs 0.06 agreeing, and
+penalising it saved budget delta_L. Source: pipeline shape, not
+a study. Complexity: one module emitting ordinary probability
+cases; fusion/weights declared, not learned.
+
+**J. Stale context (`staleness.py`, 2026-12-22) — admitted, diagnostic-first.**
+Stranger: anyone whose logged context ages (prices, catalogues,
+site state). No-study-numbers: age bins + decay from caller ages.
+Removal: confident-but-stale stays invisible. Source: pipeline
+shape. Complexity: one module; validation showed age weighting
+can hurt badly when drift is absent (AUROC -0.185), so the
+admitted surface leads with age_report and warns before weighting.
+
+**K. Gamed-pattern flags (`anomaly.py`, 2026-12-22) — admitted, detection-only.**
+Stranger: anyone suspecting copied/boosted score rows in a log.
+No-study-numbers: reference quantiles + duplicate structure from
+scores alone. Removal: suspicion has no ranked review queue.
+Source: pipeline shape. Complexity: one module, bounded
+comparisons; every output labelled suspicion, never security;
+perfect-margin check measured weak on saturated scores and
+stated as such.
