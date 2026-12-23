@@ -109,6 +109,29 @@ from .anomaly import (
     markdown_anomaly_report,
     triage_anomalies,
 )
+from .action import (
+    ACTION_CAVEAT,
+    ACTION_TIERS,
+    ACTIONS,
+    ActionCase,
+    ActionDecision,
+    ActionGate,
+    evaluate_action,
+    from_action_logs,
+)
+from .screening import (
+    SCREENING_CAVEAT,
+    ScreenCandidate,
+    compare_ask_vs_test,
+    evaluate_screening,
+    select_batch,
+    value_of_test,
+)
+from .groups import (
+    GROUP_CAVEAT,
+    evaluate_group_gate,
+    fit_group_thresholds,
+)
 from .partial import (
     export_review_queue,
     flag_cases,
@@ -122,6 +145,12 @@ from .partial import (
 __version__ = "0.5.0"
 
 __all__ = [
+    "ACTION_CAVEAT", "ACTION_TIERS", "ACTIONS", "ActionCase",
+    "ActionDecision", "ActionGate", "evaluate_action",
+    "from_action_logs",
+    "SCREENING_CAVEAT", "ScreenCandidate", "compare_ask_vs_test",
+    "GROUP_CAVEAT", "evaluate_group_gate", "fit_group_thresholds",
+    "evaluate_screening", "select_batch", "value_of_test",
     "FUSION_METHODS", "FusionResult", "apply_disagreement", "disagreement_report",
     "fuse_sources", "EarnedPenalty", "earned_penalty", "disagreement_triage",
     "ReliabilityWeights", "reliability_weights",

@@ -1,0 +1,176 @@
+"""Group-constrained thresholds: one threshold, unequal consequences.
+
+A single confidence threshold can satisfy an overall wrong-commit
+budget while leaving one subgroup -- a clinical site, a scanner,
+a product type, a demographic group -- with a far higher
+wrong-commit rate, or asking that group far more often. Selective
+prediction is known to magnify subgroup disparities as coverage
+falls, and deployed clinical triage performance varies by site
+and subgroup at a fixed threshold. `group_report` in gate.py
+diagnoses this; this module acts on it.
+
+`fit_group_thresholds` chooses a per-group signal threshold on
+calibration data: the least-asking threshold whose calibration
+wrong-commit rate (wrong commits per case in the group) meets a
+declared ceiling, per group. Groups too small to judge get the
+overall threshold and are named, never silently fitted.
+`evaluate_group_gate` compares per-group vs single-threshold on
+held-out data: overall and worst-group wrong-commit rate, ask
+rate, and delta_L at a declared cost ratio.
+
+Declared-input honesty: group definitions, the ceiling, and
+whether per-group thresholds are permissible in the deployment
+context are the caller's governance decision -- in regulated
+settings (clinical, credit, employment) group-specific thresholds
+may require legal/ethical review, and this module is an audit and
+pricing tool, not a fairness certification. Constraints fitted on
+calibration do not guarantee held-out rates; evaluate_group_gate
+reports the gap, including when the constraint fails held-out.
+"""
+
+import warnings
+
+from .gate import KNOWN_WRONG, signals, _validate_score_type
+
+GROUP_CAVEAT = (
+    "Per-group thresholds fitted on calibration do not guarantee "
+    "held-out group rates; group definitions and permissibility "
+    "are the caller's governance decision. Not a fairness "
+    "certification."
+)
+
+
+def _rows(cases, gold, groups, signal, score_type):
+    if not (len(cases) == len(gold) == len(groups)):
+        raise ValueError("cases, gold, groups must align")
+    _validate_score_type(score_type)
+    rows = []
+    for scores, g, grp in zip(cases, gold, groups):
+        if g is None:
+            continue
+        sig = signals(scores, score_type)
+        # entropy: larger = less confident; invert so larger = safer
+        value = -sig[signal] if signal == "entropy" else sig[signal]
+        wrong = (g == KNOWN_WRONG) or (sig["choice"] != g)
+        rows.append({"value": value, "wrong": bool(wrong),
+                     "group": grp})
+    if not rows:
+        raise ValueError("no gold-labelled cases")
+    return rows
+
+
+def _threshold_for(rows, ceiling):
+    """Least-asking threshold (commit if value >= t) whose
+    wrong-commit rate per case <= ceiling. Returns (t, ask_rate,
+    wrong_rate, feasible)."""
+    values = sorted(set(r["value"] for r in rows), reverse=True)
+    candidates = [float("-inf")] + values + [float("inf")]
+    best = None
+    for t in candidates:
+        committed = [r for r in rows if r["value"] >= t]
+        wrong_rate = sum(r["wrong"] for r in committed) / len(rows)
+        ask_rate = 1.0 - len(committed) / len(rows)
+        if wrong_rate <= ceiling:
+            if best is None or ask_rate < best[1]:
+                best = (t, ask_rate, wrong_rate, True)
+    if best is None:
+        return float("inf"), 1.0, 0.0, False
+    return best
+
+
+def fit_group_thresholds(cases, gold, groups, ceiling=0.02,
+                         signal="margin", score_type="logits",
+                         min_group=50):
+    """Fit per-group thresholds under a wrong-commit ceiling.
+
+    ceiling: max wrong commits per case, per group, on
+        calibration. Declared by the caller.
+    min_group: groups with fewer labelled calibration cases get
+        the overall threshold and are listed in `small_groups`.
+    Returns dict: thresholds {group: t}, overall_threshold,
+    per-group calibration ask/wrong rates, small_groups, caveat.
+    Commit when signal value >= threshold (entropy inverted).
+    """
+    if not 0.0 <= ceiling <= 1.0:
+        raise ValueError("ceiling must be in [0, 1]")
+    rows = _rows(cases, gold, groups, signal, score_type)
+    overall_t, overall_ask, overall_wrong, _ = \
+        _threshold_for(rows, ceiling)
+    thresholds, per_group, small = {}, {}, []
+    for grp in sorted(set(r["group"] for r in rows), key=str):
+        sub = [r for r in rows if r["group"] == grp]
+        if len(sub) < min_group:
+            thresholds[grp] = overall_t
+            small.append(grp)
+            t = overall_t
+            committed = [r for r in sub if r["value"] >= t]
+            per_group[grp] = {
+                "n": len(sub), "threshold": t, "fitted": False,
+                "ask_rate": 1 - len(committed) / len(sub),
+                "wrong_commit_rate":
+                    sum(r["wrong"] for r in committed) / len(sub)}
+            continue
+        t, ask, wrong, feasible = _threshold_for(sub, ceiling)
+        thresholds[grp] = t
+        per_group[grp] = {"n": len(sub), "threshold": t,
+                          "fitted": True, "feasible": feasible,
+                          "ask_rate": ask, "wrong_commit_rate": wrong}
+    if small:
+        warnings.warn("groups below min_group=%d got the overall "
+                      "threshold: %r" % (min_group, small))
+    return {"thresholds": thresholds,
+            "overall_threshold": overall_t,
+            "overall_calibration": {"ask_rate": overall_ask,
+                                    "wrong_commit_rate": overall_wrong},
+            "per_group": per_group, "small_groups": small,
+            "ceiling": ceiling, "signal": signal,
+            "score_type": score_type, "caveat": GROUP_CAVEAT}
+
+
+def evaluate_group_gate(fit, cases, gold, groups, cost_ratio=20.0):
+    """Held-out: per-group thresholds vs the single overall one.
+
+    Reports overall/worst-group wrong-commit and ask rates and
+    mean loss (ask=1, wrong commit=cost_ratio) for both policies,
+    and whether each group met the ceiling held-out.
+    """
+    rows = _rows(cases, gold, groups, fit["signal"],
+                 fit["score_type"])
+
+    def summarise(threshold_of):
+        per = {}
+        for grp in sorted(set(r["group"] for r in rows), key=str):
+            sub = [r for r in rows if r["group"] == grp]
+            t = threshold_of(grp)
+            committed = [r for r in sub if r["value"] >= t]
+            wrong = sum(r["wrong"] for r in committed)
+            per[grp] = {
+                "n": len(sub),
+                "ask_rate": 1 - len(committed) / len(sub),
+                "wrong_commit_rate": wrong / len(sub),
+                "meets_ceiling": wrong / len(sub) <= fit["ceiling"],
+                "loss": (len(sub) - len(committed)
+                         + cost_ratio * wrong) / len(sub)}
+        n = len(rows)
+        return {
+            "per_group": per,
+            "ask_rate": sum(p["ask_rate"] * p["n"]
+                            for p in per.values()) / n,
+            "wrong_commit_rate": sum(p["wrong_commit_rate"] * p["n"]
+                                     for p in per.values()) / n,
+            "worst_group_wrong_rate":
+                max(p["wrong_commit_rate"] for p in per.values()),
+            "loss": sum(p["loss"] * p["n"] for p in per.values()) / n,
+            "groups_meeting_ceiling":
+                sum(p["meets_ceiling"] for p in per.values()),
+            "n_groups": len(per)}
+
+    grouped = summarise(lambda g: fit["thresholds"].get(
+        g, fit["overall_threshold"]))
+    single = summarise(lambda g: fit["overall_threshold"])
+    unseen = sorted(set(r["group"] for r in rows)
+                    - set(fit["thresholds"]), key=str)
+    return {"group_thresholds": grouped, "single_threshold": single,
+            "ceiling": fit["ceiling"], "cost_ratio": cost_ratio,
+            "unseen_groups_got_overall": unseen,
+            "caveat": GROUP_CAVEAT}

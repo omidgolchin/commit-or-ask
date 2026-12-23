@@ -1,0 +1,138 @@
+{
+ "secom": {
+  "dataset": "SECOM (real, UCI 179)",
+  "n_test": 784,
+  "positive_rate_test": 0.06887755102040816,
+  "gate_loss": 8.383928571428571,
+  "always_commit_loss": 8.392857142857142,
+  "always_ask_loss": 1.0,
+  "random_matched_loss": 8.28188775510204,
+  "delta_vs_always_commit": -0.008928571428571175,
+  "delta_ci95": [
+   -0.044642857142857144,
+   0.017857142857142856
+  ],
+  "action_rates": {
+   "commit": 0.9834183673469388,
+   "ask": 0.016581632653061226,
+   "stop": 0.0,
+   "escalate": 0.0
+  },
+  "wrong_commits_per_100": 73.34183673469387,
+  "always_commit_wrong_per_100": 73.59693877551021,
+  "latency_safety_arm": {
+   "action_rates": {
+    "commit": 0.0,
+    "ask": 0.0,
+    "stop": 1.0,
+    "escalate": 0.0
+   },
+   "safety_blocked": 784,
+   "ask_infeasible": 784,
+   "wrong_commits_per_100": 0.0
+  },
+  "capacity_arm": {
+   "capacity": 39,
+   "uncapped_asks": 13,
+   "capped_asks": 13
+  }
+ },
+ "ai4i": {
+  "dataset": "AI4I 2020 (synthetic, UCI 601)",
+  "n_test": 5000,
+  "positive_rate_test": 0.0312,
+  "gate_loss": 0.4448,
+  "always_commit_loss": 1.348,
+  "always_ask_loss": 1.0,
+  "random_matched_loss": 1.2588,
+  "delta_vs_always_commit": -0.9032000000000001,
+  "delta_ci95": [
+   -1.1124,
+   -0.7132
+  ],
+  "action_rates": {
+   "commit": 0.7312,
+   "ask": 0.2688,
+   "stop": 0.0,
+   "escalate": 0.0
+  },
+  "wrong_commits_per_100": 1.18,
+  "always_commit_wrong_per_100": 3.92,
+  "latency_safety_arm": {
+   "action_rates": {
+    "commit": 0.0,
+    "ask": 0.0,
+    "stop": 1.0,
+    "escalate": 0.0
+   },
+   "safety_blocked": 5000,
+   "ask_infeasible": 5000,
+   "wrong_commits_per_100": 0.0
+  },
+  "capacity_arm": {
+   "capacity": 250,
+   "uncapped_asks": 1344,
+   "capped_asks": 250
+  }
+ },
+ "screening": {
+  "dataset": "Superconductivity (UCI 464), tau=77K",
+  "resid_sd_K": 17.428716755712518,
+  "frac_above_tau_test": 0.183,
+  "strategies": {
+   "voi": {
+    "mean_payoff": 783.7945,
+    "ci95": [
+     485.6,
+     1239.3999999999996
+    ]
+   },
+   "mean": {
+    "mean_payoff": 764.2995,
+    "ci95": [
+     469.2,
+     1138.5
+    ]
+   },
+   "ucb": {
+    "mean_payoff": 764.5095,
+    "ci95": [
+     474.9,
+     1138.5
+    ]
+   },
+   "uncertainty": {
+    "mean_payoff": 504.18375000000003,
+    "ci95": [
+     205.89999999999998,
+     1035.9
+    ]
+   },
+   "no_test": {
+    "mean_payoff": 433.3045,
+    "ci95": [
+     134.8,
+     1012.5999999999999
+    ]
+   },
+   "random_median": {
+    "mean_payoff": 511.88424999999995,
+    "ci95": [
+     237.51000000000002,
+     1073.3
+    ]
+   }
+  }
+ },
+ "correlated_simulation": {
+  "independent_greedy": {
+   "mean_payoff": 14.412382394432429
+  },
+  "correlated_greedy": {
+   "mean_payoff": 12.975405204059602
+  },
+  "random": {
+   "mean_payoff": 13.30189643228854
+  }
+ }
+}

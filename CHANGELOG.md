@@ -1,6 +1,36 @@
 # Changelog
 
 ## Unreleased
+- Group-constrained thresholds (2026-12-23, `groups.py`:
+  fit_group_thresholds/evaluate_group_gate): per-group least-asking
+  threshold under a declared wrong-commit ceiling, small/unseen
+  groups named; AI4I product types worst-group held-out wrong
+  rate 1.15% -> 1.00%, all meet ceiling, ask ~unchanged.
+  Guide docs/groups.md; admission entry N.
+- Discipline expansion (2026-12-23,
+  `experiments/discipline-expansion-2026-12-23/`, protocol frozen
+  pre-run, negatives kept). Robotics/manufacturing action commits
+  (`action.py`: ActionCase/ActionGate/evaluate_action/
+  from_action_logs): commit/ask/stop/escalate by expected loss,
+  asymmetric per-candidate wrong costs or cost matrix,
+  irreversibility tiers with safety_critical as a hard veto
+  (caller-declared confidence floor, fail-safe default never
+  auto-commit), ask latency vs deadline + delay pricing,
+  operator reliability residual, ask-capacity rationing in
+  decide_many. AI4I (synthetic PdM) delta -0.903 [-1.112,-0.713];
+  SECOM real line negative (saturated wrong probabilities, ask
+  1.7%, delta CI includes 0), calibrated arm degenerate
+  always-ask -- calibration prerequisite documented, no
+  field-efficacy or safety claim. Materials/experiment screening
+  (`screening.py`: ScreenCandidate/value_of_test EVSI/
+  compare_ask_vs_test/select_batch/evaluate_screening):
+  information-creating test priced vs label-revealing expert ask,
+  batch selection under budget with group caps and correlated
+  shared_sd adjustment; boundary vs Bayesian optimisation stated.
+  Superconductivity tau=77K replicated pools: VoI 783.8 vs mean
+  764.3/random 511.9/no-test 433.3 (wide intervals); correlated
+  greedy negative in simulation. Guides docs/action.md,
+  docs/screening.md; admission entries L/M.
 - Revival of the three doors (2026-12-22,
   `experiments/revival-2026-12-22/`, protocols frozen pre-run;
   negatives kept, no claim upgraded). Multisource:

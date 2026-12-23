@@ -312,6 +312,45 @@ No-gold ranking: `triage_setvalued`. Full guide, loss-mode
 degeneracies and limits: `docs/setvalued.md`; worked example:
 `examples/setvalued.py` (synthetic).
 
+## Physical actions and experiment screening
+
+**Robotics / manufacturing.** Candidate actions with asymmetric
+physical costs, irreversibility tiers, operator latency and a
+safe-stop door: `ActionGate` chooses commit / ask / stop /
+escalate by expected loss under hard constraints --
+`safety_critical` actions are never auto-committed without a
+confidence floor you declare from your own safety case (this
+library supplies no such number and certifies nothing), asks
+slower than the decision deadline are infeasible, and
+`decide_many(ask_capacity=...)` rations operator attention.
+Guide: `docs/action.md`; example: `examples/action_commit.py`.
+Measured 2026-12-23 (`experiments/discipline-expansion-2026-12-23/`):
+AI4I predictive maintenance (synthetic dataset) delta -0.903
+[-1.112, -0.713] vs always-commit; SECOM real line negative --
+saturated wrong probabilities asked only 1.7% (calibration is a
+prerequisite, not a detail), calibrated arm asked 99.5%.
+Costs/latency are a declared synthetic overlay on real labels;
+no field-efficacy claim.
+
+**Materials / experiment screening.** When "ask" creates
+information instead of revealing a label: `value_of_test` prices
+EVSI of a noisy test against an accept threshold,
+`compare_ask_vs_test` prices expert-ask vs test side by side,
+`select_batch` spends a test budget greedily by net VoI per cost
+(group caps and a correlated-candidate adjustment included).
+Not Bayesian optimisation: no surrogate, no design-space search.
+Guide: `docs/screening.md`; example: `examples/screening.py`.
+
+**Groups/sites with unequal consequences.**
+`fit_group_thresholds` fits a per-group threshold under a
+declared wrong-commit ceiling so one site/subgroup does not
+carry the harm an overall budget hides; `evaluate_group_gate`
+compares worst-group rates held-out (`docs/groups.md`).
+Measured: superconductivity screening at tau=77K, VoI payoff
+783.8 vs mean 764.3 / random 511.9 / no-test 433.3 over
+replicated pools (wide intervals, modest conditional edge);
+correlated greedy negative in simulation, documented.
+
 ## Conflicting sources, stale context, gamed patterns
 
 Three more shapes of the same commit point, each an explicit door:

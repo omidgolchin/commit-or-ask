@@ -221,3 +221,53 @@ Source: pipeline shape. Complexity: one module, bounded
 comparisons; every output labelled suspicion, never security;
 perfect-margin check measured weak on saturated scores and
 stated as such.
+
+**L. Action commits (`action.py`, 2026-12-23) -- admitted.**
+Source: user problem -- robotics/manufacturing commits are not
+symmetric-cost label picks: wrong actions have asymmetric
+physical costs, asking has latency against a deadline, stopping
+safely is a distinct door, and safety tiers must veto rather
+than price. Evidence the workflow is real: uncertainty-triggered
+human assistance in bin-picking (Kaipa et al., NIST/IEEE CASE
+2016), RoboSAM human-on-call, alarm-management ask capacity
+(EEMUA 191 / ISA-18.2 ~6 operator actions/hour). Stranger: anyone
+whose ranker commits physical actions. No-study-numbers: declared
+costs/tiers/latencies + caller scores. Removal: physical users
+hand-roll expected-loss menus or misuse the symmetric gate, with
+safety flattened into a large cost -- the design error this
+domain does not forgive. Complexity: one module; safety floor is
+caller-declared with fail-safe default (never auto-commit
+safety_critical undeclared); no safety claim. Validation:
+AI4I (synthetic, labelled) positive; SECOM (real) negative on
+saturated probabilities, calibrated arm degenerate always-ask --
+both reported in docs/action.md.
+
+**M. Experiment screening (`screening.py`, 2026-12-23) -- admitted.**
+Source: user problem -- in materials/experiment screening the
+ask creates information; label-revealing pricing does not apply.
+Stranger: anyone with a fixed candidate list, predictive mean/sd,
+a test budget and an accept threshold. No-study-numbers: EVSI
+from declared predictive distributions and payoff shape.
+Removal: test budgets spent by mean/uncertainty heuristics with
+no priced comparison against committing untested or asking an
+expert. Boundary vs Bayesian optimisation stated everywhere: no
+surrogate, no design space. Complexity: one module, deterministic
+quadrature. Validation: superconductivity tau=77K replicated
+pools, VoI modestly ahead of mean/UCB, clearly ahead of
+random/no-test; correlated greedy negative in simulation,
+documented in docs/screening.md.
+
+**N. Group-constrained thresholds (`groups.py`, 2026-12-23) -- admitted.**
+Source: user problem -- one threshold meets an overall budget
+while a subgroup/site/product type carries far higher wrong
+commits; group_report diagnosed but could not act. Evidence:
+selective prediction magnifying subgroup disparities; clinical
+triage threshold/subgroup literature. Stranger: anyone deploying
+one gate across sites/groups with a per-group ceiling.
+No-study-numbers: calibration cases + gold + group labels.
+Removal: worst-group harm stays a report nobody can price or
+fix. Complexity: one module; small/unseen groups named, get
+overall threshold; governance/permissibility declared caller's,
+no fairness claim. Validation: AI4I product types, worst-group
+held-out wrong rate 1.15% -> 1.00%, all groups meet 1% ceiling,
+ask rate ~unchanged (synthetic dataset, labelled).

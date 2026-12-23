@@ -170,3 +170,14 @@ Suspicious score rows: `anomaly_flags` / `triage_anomalies`,
 detection-only; near-duplicate/pattern checks are auto-off at
 <= 4 candidates by default, `calibrate_anomaly_thresholds`
 fits thresholds on a trusted clean sample (`docs/anomaly.md`).
+
+## Physical actions and experiment screening
+Robotics/manufacturing commits: `ActionGate` / `ActionCase` --
+commit/ask/stop/escalate with asymmetric wrong costs, tier
+vetoes (safety_critical needs your declared floor), ask latency
+vs deadline, operator-capacity rationing; evaluate on logs with
+`evaluate_action` (`docs/action.md`). Calibrate scores first:
+on SECOM saturated probabilities made the gate ask 1.7% and buy
+nothing. Materials/experiment screening: `value_of_test` (EVSI),
+`compare_ask_vs_test`, `select_batch` under a test budget
+(`docs/screening.md`); not Bayesian optimisation.

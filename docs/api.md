@@ -387,3 +387,32 @@ Perfect-margin (reference quantile, log space), exact/near-duplicate and repeate
 
 ### `calibrate_anomaly_thresholds(clean_cases, labels=None, score_type='logits', target_rate=0.01, ...)`
 Choose near-duplicate cosine / pattern settings on a trusted clean sample so each kind fits half the target near+pattern union rate; returns `parameters` for `anomaly_flags`, measured rates with Wilson interval, and the exact-duplicate floor calibration cannot remove. Recommends re-enabling at <= 4 candidates only when the target is met overall and on >= 100 low-candidate cases; `meets_target=False` (strictest grid point) when no setting fits. In-sample for selection: check the held-out clean flag rate. Measured: held-out 1% target met 3/4 sources, refused on FEVER; controls workload, costs jitter recall where it tightens.
+
+## Action commits and screening
+
+### `ActionGate(score_type='probabilities', safety_min_top1=None, tier_min_top1=None, cost_matrix=None, default_wrong_cost=None)` / `ActionCase(...)` / `evaluate_action(cases, gate, n_boot=2000, seed=0)` / `from_action_logs(rows)`
+Commit/ask/stop/escalate by expected loss with asymmetric
+per-candidate wrong costs, irreversibility tiers
+(reversible/costly/irreversible/safety_critical; safety-critical
+never auto-commits without a caller-declared `safety_min_top1`
+floor met), ask/escalate latency vs deadline, delay pricing,
+operator reliability residual, `decide_many(ask_capacity=...)`
+rationing. `evaluate_action`: gate vs always-commit (bootstrap
+CI), always-ask, random matched intervention, per-tier
+breakdown. Not safety-rated; certifies nothing. Guide:
+`docs/action.md`.
+
+### `value_of_test(candidate, tau, test_sd=0.0, test_cost_payoff=0.0)` / `compare_ask_vs_test(...)` / `select_batch(candidates, tau, budget, ...)` / `evaluate_screening(...)`
+EVSI of an information-creating test under declared payoff
+`max(v-tau,0)`; expert label-revealing ask priced beside it;
+greedy batch selection by net VoI/cost with group caps and
+correlated `shared_sd` adjustment; realised-payoff evaluation
+on true-valued pools vs mean/ucb/uncertainty/random/no-test.
+Not Bayesian optimisation. Guide: `docs/screening.md`.
+
+### `fit_group_thresholds(cases, gold, groups, ceiling=0.02, signal='margin', score_type='logits', min_group=50)` / `evaluate_group_gate(fit, cases, gold, groups, cost_ratio=20.0)`
+Per-group least-asking threshold meeting a declared wrong-commit
+ceiling on calibration; small groups get overall threshold and
+are named. Evaluation: group vs single threshold overall/
+worst-group wrong and ask rates, loss, ceiling compliance
+held-out. Not a fairness certification. Guide: `docs/groups.md`.
