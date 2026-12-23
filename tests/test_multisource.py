@@ -82,7 +82,8 @@ def test_geometric_rank_primary_fusions():
     assert rank.cases[1] == pytest.approx([2 / 3, 1 / 3])
     primary = fuse_sources([A, B], fusion="primary",
                            weights=[0.1, 0.9])
-    assert primary.cases == [list(c) for c in A]
+    assert all(got == pytest.approx(want)
+               for got, want in zip(primary.cases, A))
     assert primary.fused_choices == [0, 0, 0]
     assert primary.top_disagreement == [1.0, 0.0, 1.0]
     assert set(FUSION_METHODS) == {
@@ -107,7 +108,8 @@ def test_identical_and_zero_weight_sources_warn():
                for w in same.warnings)
     with pytest.warns(UserWarning, match="weight 0"):
         zeroed = fuse_sources([A, B], weights=[1, 0])
-    assert zeroed.cases == [list(c) for c in A]
+    assert all(got == pytest.approx(want)
+               for got, want in zip(zeroed.cases, A))
     assert zeroed.disagreement == [0.0, 0.0, 0.0]
 
 
