@@ -241,3 +241,44 @@ Wrap a predict function: log scores, change nothing.
 ### `Gate.flag(self, scores, labels=None, cost_ratio=None, threshold_name=None)`
 
 Flag-only against a fitted threshold; no action taken.
+
+## `scorefree`
+
+### `agreement_signal(samples)`
+
+Agreement summary for one case's repeated labels: plurality,
+runner-up, agreement_rate, margin, counts. Stability, not a
+calibrated probability.
+
+### `from_agreement(samples_per_case, gold=None, labels=None, groups=None, case_ids=None, candidate='plurality')`
+
+Vote counts -> gate-ready cases (AdapterResult). `candidate='first'`
+gates the original answer (binary match share; use
+`Gate(score_type='scores', signal='margin')`). Warns when every
+case is unanimous.
+
+### `BlackBoxSampler(predict, n_samples=5, perturb=None, seed=0, cache=True, cache_key=None, call_cost_in_asks=0.0)`
+
+Resample a label-only predict function; price the extra calls.
+
+- `sample(self, x)` — SampleResult: plurality label, samples,
+  counts, agreement_rate, margin, first_label,
+  agreement_with_first, n_calls/extra_calls, cached,
+  resample_cost_asks.
+- `sample_many(self, inputs, gold=None, labels=None, groups=None, case_ids=None, candidate='plurality')` — (AdapterResult, [SampleResult]).
+- `decide(self, x, gate, labels=None, candidate='plurality', **decide_kwargs)` — (Decision, SampleResult).
+- `cost_summary(self)` — calls made and resampling cost in ask units.
+- `clear_cache(self)` — drop cached samples (system changed).
+
+### `SampleResult(label, samples, counts, agreement_rate, margin, runner_up=None, first_label=None, agreement_with_first=0.0, n_calls=0, extra_calls=0, cached=False, resample_cost_asks=0.0, basis=...)`
+
+One case sampled through a black-box predict function.
+
+### `net_delta_l(delta_l, n_samples, call_cost_in_asks)`
+
+Gross delta_L minus the resampling cost that bought it.
+
+### `text_signals(text)` / `rank_by_text_uncertainty(texts, case_ids=None)`
+
+Weak output-only signals (length/hedging), labelled weak;
+suspicion ranking only, measured near chance.

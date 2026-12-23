@@ -218,6 +218,41 @@ saves this much, measured held-out". Design notes behind this (written design pe
 interviews): `docs/persona-panel.md`, `docs/friction-audit.md`. Worked example:
 `examples/partial_use.py` (synthetic).
 
+## No scores at all? Score-free mode
+
+If the system returns one label and exposes no scores — a vendor
+API, a planner that emits one action — agreement across repeated
+calls is the signal: call it n times (stochastic decoding, or
+paraphrased/perturbed inputs), count how often it gives the same
+answer, and gate on the vote share.
+
+```python
+from commit_or_ask import BlackBoxSampler, Gate, net_delta_l
+
+sampler = BlackBoxSampler(predict, n_samples=5,
+                          perturb=paraphrase,   # optional
+                          call_cost_in_asks=0.1)
+cal, _ = sampler.sample_many(cal_inputs, gold=cal_gold_labels)
+gate = Gate(score_type="probabilities", cost_ratio=20)
+gate.fit(cal.cases, cal.gold, ask_budget=0.10)
+decision, sampled = sampler.decide(x, gate)
+```
+
+Honest limits, measured 2026-12-22 on four real sources with
+scores hidden (`experiments/scorefree-2026-12-22/`): agreement
+AUROC mostly survives at n=10 (BANKING77 0.861 vs 0.879 from
+scores; AG News 0.791 vs 0.791), but vote share is coarse —
+ties undershoot ask budgets — and every case pays n-1 extra
+calls, priced by `call_cost_in_asks` and subtracted by
+`net_delta_l`. A deterministic system resampled identically
+agrees with itself perfectly and says nothing; the library
+warns when every case is unanimous. `candidate="first"` gates
+the original answer instead of the plurality when resamples
+only check it. Weak output-only signals (`text_signals`:
+hedging/length) measured near chance (AUROC 0.50-0.53) and are
+labelled weak. Full guide: `docs/scorefree.md`; worked example:
+`examples/scorefree.py` (synthetic).
+
 ## Three doors into the threshold
 
 Price is the principled door, but it is not how everyone thinks.

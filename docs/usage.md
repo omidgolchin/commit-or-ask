@@ -47,6 +47,16 @@ that is a finding, not a failure of the tool.
 Rankings/flags order suspicion only; whether the signal predicts
 errors is unknown until ranked cases are labelled.
 
+## No scores? Score-free mode
+`BlackBoxSampler(predict, n_samples=5, perturb=..., call_cost_in_asks=...)`
+resamples a label-only system; `from_agreement` turns vote counts
+into gate cases (`Gate(score_type="probabilities")`, or
+`candidate="first"` + `score_type="scores"` to gate the original
+answer). Extra calls are priced in ask units; read `net_delta_l`,
+not gross. Deterministic + identical inputs = unanimous = no
+signal (warned). Guide and measured degradation:
+`docs/scorefree.md`.
+
 ## Choosing a threshold door
 The doors combine in one `fit()` (and in the CLI): `--cost-ratio`
 always sets the price, is always shown in the report, and prices

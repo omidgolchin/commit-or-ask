@@ -27,6 +27,14 @@ tau-bench repository, located via `TAUBENCH_TRAJECTORIES_DIR`).
   retriever arm. `exp3_output.txt`/`exp3_output2.txt` are partial
   progress logs; `exp3_output3.txt` is the completed run.
 - `taubench/`: feasibility assessment for a live multi-step test.
+- `scorefree-2026-12-22/`: score-free agreement validation --
+  scores hidden on BANKING77/AG News/FEVER/HotpotQA logged
+  scores, labels resampled (raw and temperature-calibrated
+  softmax), gate on vote shares vs gate on hidden scores.
+  Rerun: `python3 run.py` there; needs the logged-score files
+  under `real-data-2026-12-22/*/data/` and
+  `hotpotqa/data/hop2_cases.json` (gitignored, regenerable via
+  those scripts); standard library only.
 
 Sign convention: policy − comparator loss difference; negative
 is good.

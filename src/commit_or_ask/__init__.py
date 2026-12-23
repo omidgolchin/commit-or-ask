@@ -46,6 +46,15 @@ from .sequential import (
     simulate_policy,
 )
 from .shadow import ShadowGate
+from .scorefree import (
+    BlackBoxSampler,
+    SampleResult,
+    agreement_signal,
+    from_agreement,
+    net_delta_l,
+    rank_by_text_uncertainty,
+    text_signals,
+)
 from .partial import (
     export_review_queue,
     flag_cases,
@@ -59,6 +68,13 @@ from .partial import (
 __version__ = "0.5.0"
 
 __all__ = [
+    "text_signals",
+    "rank_by_text_uncertainty",
+    "net_delta_l",
+    "from_agreement",
+    "agreement_signal",
+    "SampleResult",
+    "BlackBoxSampler",
     "KNOWN_WRONG",
     "AdapterResult",
     "Decision",

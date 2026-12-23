@@ -127,3 +127,21 @@ including the dominated-tier warning); exact constrained
 threshold search replaces the quantile grid. A capacity on the
 expensive tier alone, or one that does not bind, is warned
 about rather than silently doing nothing.
+
+**F. Score-free mode (`scorefree.py`, 2026-12-22) — admitted.**
+Source: user problem stated directly -- systems whose scores are
+not loggable at all (vendor API, planner emitting one action)
+cannot use any existing surface. Stranger: anyone with a
+label-only system and cheap repeated calls. No-study-numbers:
+agreement across resamples is computable from labels alone; the
+adapter reuses the existing gate, doors and reports unchanged.
+Removal: score-free users have no on-ramp at all, not a worse
+one. Source: adoption gap, not a study finding. Complexity: one
+module; no new claim type -- vote share is labelled stability,
+extra calls are priced in ask units (`net_delta_l`), unanimous
+(deterministic) sampling warns, and the weak text signal is
+labelled weak with its measured near-chance AUROC in the docs.
+Validation: scores hidden on four real sources
+(`experiments/scorefree-2026-12-22/`); degradation reported,
+including budget-door tie undershoot and plurality error
+inflation, which motivated `candidate="first"`.

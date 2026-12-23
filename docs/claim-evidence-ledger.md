@@ -24,6 +24,7 @@ rest on the recorded protocols/reports in `experiments/`.
 | CLI example report (AUROC 0.835, budget ΔL −1.094 priced at cost ratio 20) | `examples/logged_scores.csv` (synthetic) | Re-run after the checker-defect fix pass: AUROC and budget ΔL unchanged; chosen-ratio row and pricing now stated in the report |
 | Damage factor vs err-only: synthetic dose-response +0.006 at contamination 0 to -0.207 at 2.0; HotpotQA +0.012 [-0.019, +0.044] | `experiments/verification-2026-12-22/sequential-damage.md` + result JSONs | Protocol frozen pre-run in same directory; paired episodes, cluster bootstrap, matched ask rates |
 | Temperature: held-out NLL -0.17..-0.90, ECE collapse, no delta_L benefit (4 real sources) | `experiments/verification-2026-12-22/temperature.md` + `temperature_results.json` | Decision rule frozen pre-run; T fitted on calibration half only, paired bootstrap |
+| Score-free agreement: AUROC n=10 calibrated 0.861/0.791/0.614/0.688 vs scores 0.879/0.791/0.637/0.677 (BANKING77/AG News/FEVER/HotpotQA); budget delta_L degrades more (tie undershoot); weak text AUROC 0.50-0.53 | `experiments/scorefree-2026-12-22/REPORT.md` + `results.json` | Protocol frozen pre-run; scores hidden, labels resampled, 5 replicates; candidate="first" arm added after first run, disclosed in protocol addendum |
 
 Unverified / not claimed: any effect on a real deployed system;
 downstream-damage weighting benefit on real data (ablated

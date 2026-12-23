@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+- Score-free mode (2026-12-22, `docs/scorefree.md`,
+  `experiments/scorefree-2026-12-22/`): for systems exposing no
+  candidate scores. `BlackBoxSampler` resamples a label-only
+  predict function (stochastic calls or paraphrase/perturbation
+  via `perturb=`), with caching, deterministic-seed note and
+  extra calls priced in ask units (`call_cost_in_asks`,
+  `net_delta_l`, `cost_summary`). `from_agreement` turns vote
+  counts into gate cases; `candidate="first"` gates the original
+  answer instead of the plurality. Unanimous-everywhere
+  (deterministic black box) warns. Weak output-only
+  `text_signals`/`rank_by_text_uncertainty` labelled weak
+  (measured AUROC 0.50-0.53, near chance). Validation with
+  scores hidden on BANKING77/AG News/FEVER/HotpotQA: agreement
+  AUROC mostly survives at n=10, budget-door delta_L degrades
+  more (vote-share ties undershoot), plurality inflates error
+  vs argmax; paraphrase agreement on a live system unproven.
+
 ## 0.5.0
 - Sequential-damage + temperature verification (2026-12-22,
   `experiments/verification-2026-12-22/`, protocols frozen
