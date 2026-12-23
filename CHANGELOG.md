@@ -1,6 +1,48 @@
 # Changelog
 
 ## Unreleased
+- Revival of the three doors (2026-12-22,
+  `experiments/revival-2026-12-22/`, protocols frozen pre-run;
+  negatives kept, no claim upgraded). Multisource:
+  `earned_penalty`/`EarnedPenalty` (penalty only when
+  calibration dissent predicts error, else explicit abstention
+  at strength 0), `disagreement_triage` (rank conflict, decide
+  nothing), `reliability_weights`/`ReliabilityWeights`
+  (calibration-accuracy weights, declared option;
+  `fuse_sources(weights="reliability", calibration_gold=...)`).
+  Same test sets as prior runs (guard-behaviour check, not
+  independent confirmation): earned retained BANKING77
+  -0.202 [-0.326, -0.078], abstained on FEVER (calibration
+  AUROC 0.418), null on AG News/HotpotQA; reliability weights
+  not demonstrated on any dataset; disagreement triage beat
+  lowest-margin top-decile enrichment only on BANKING77 and
+  ranked worse than base rate on FEVER (0.68x). Anomaly:
+  candidate-count-aware defaults (`small_candidate_policy=
+  "auto"` disables near-duplicate/repeated-pattern at <= 4
+  candidates, stated in output; exact/perfect checks kept),
+  `calibrate_anomaly_thresholds` (clean-sample thresholds to a
+  caller-set near+pattern union target, refuses with
+  `meets_target=False`), sorted-neighbourhood + partition-tree
+  near-duplicate search. Clean FP under auto: AG News
+  28.7% -> 0.7%, FEVER 81.3% -> 10.5% (10.3% exact-duplicate
+  floor), HotpotQA 1.3%, BANKING77 0.8%; exact-duplicate
+  detection 100% on all four; jittered copies at 3-4
+  candidates no longer near-flagged under auto; dense-bucket
+  recall HotpotQA sigma=0.001 11.5% -> 97.0%; calibration met
+  held-out 1% union target on 3/4 sources, refused on FEVER,
+  and cost jitter recall where it tightened; boosted-margin
+  recall did not revive; 100k scale CPU up ~1.6-2.4x.
+  Staleness: `drift_diagnosis`/`recalibration_plan`,
+  `age_gradient_test`/`gated_age_weighted_cases`,
+  `period_shift_alarm`. On the same three real time splits
+  the diagnosis monitored on all three (missed Amazon's
+  helpful recalibration, avoided arXiv's harmful one;
+  conservative as frozen), the age gate abstained on all
+  three avoiding always-weighted harm (apply path
+  synthetic-tested only), alarm fired arXiv/Reuters and only
+  watched Amazon where error rose. New names exported from
+  `commit_or_ask`; guides docs/{multisource,anomaly,
+  staleness}.md updated with the measured sections.
 - Validation extension to multi-source bar (2026-12-22,
   `experiments/validation-extension-2026-12-22/`), mostly
   negative and reported as such: multisource disagreement

@@ -9,7 +9,13 @@ often does know is the age of the context behind each case. This
 module (`commit_or_ask.staleness`) lets that age discount the
 scores before the gate sees them, ranks cases for
 re-verification, and measures — where gold labels exist — whether
-error actually rises with age on your system.
+error actually rises with age on your system. After real time
+splits showed drift is usually a level shift between periods
+rather than an age gradient within the window (below), the
+revival tools at the end of this page start from that finding:
+diagnose the level shift and schedule recalibration, gate age
+weighting on a measured within-window gradient, and watch the
+unlabelled score distribution for period shift.
 
 ## The transform
 
@@ -196,3 +202,126 @@ have suggested weighting on Amazon, and weighting would have
 hurt; verify with matched-ask delta_L and an age-permutation
 control on held-out gold before weighting (the report's
 suggestion now says so).
+
+## Revival: diagnose the level shift, gate the weighting (2026-12-22)
+
+Protocol frozen before implementation/validation
+(`experiments/revival-2026-12-22/staleness/PROTOCOL.md`); same
+three datasets/splits as the real time splits above, judged on
+the future test period. All four functions live in
+`commit_or_ask.staleness`.
+
+### (a) Drift diagnosis + recalibration scheduling
+
+```python
+from commit_or_ask.staleness import drift_diagnosis, recalibration_plan
+
+diag = drift_diagnosis(cal_cases, cal_gold, recent_cases, recent_gold)
+plan = recalibration_plan(cal_cases, cal_gold, recent_cases, recent_gold)
+plan["schedule"]       # recalibrate_now / collect_more_labels / monitor / abstain...
+plan["sufficient_n"]   # recent labelled cases needed to refit the threshold
+```
+
+`drift_diagnosis` compares a labelled calibration period with a
+labelled recent audit window: error difference (Newcombe 95%
+CI), margin/AUROC movement, ask rate of the stale budget
+threshold on recent data, and recent delta_L under the stale vs
+cross-fitted recalibrated threshold. It recommends
+`recalibrate` only on a material error level shift
+(|diff| >= 0.01, CI excluding 0) or a broken budget door (stale
+ask rate >= 0.03 from budget, CI excluding budget), `monitor`
+otherwise, and abstains below 200 recent known-gold or on a
+one-class period. Cross-fitted delta_L benefit is reported,
+never a trigger: at high error rates asking over budget can
+price better while still breaking the budget you set.
+
+`recalibration_plan` adds a learning-curve estimate of how much
+recent labelled data suffices to refit the budget threshold:
+seeded subsamples of recent gold at geometric sizes, threshold
+fitted on the subsample, ask rate/delta_L measured on the
+held-out complement, plus analytic floors that bind from below
+(estimating a 10% ask rate to ±0.02 needs 865 cases by binomial
+arithmetic; ~30 expected errors needs 30/error_rate). The
+schedule names any shortfall instead of pretending a small
+audit window can refit a threshold.
+
+Measured, honestly: **the diagnosis monitored on all three
+datasets** at the cal_age audit. Amazon's error diff was
++0.005 (below materiality), arXiv's +0.026 had CI
+[-0.003, +0.052] because cal_fresh n=999, Reuters was flat.
+Recalibrating then would have helped Amazon on test
+(delta_L diff -0.080 [-0.112, -0.050], ask 0.114 -> 0.139) and
+hurt arXiv (+0.135 [+0.086, +0.187], ask 0.144 -> 0.129), so
+the frozen rule missed a good recalibration and also avoided a
+bad one; as frozen it is conservative. Cross-fitted in-window
+benefit pointed the right way on both (+0.057 Amazon,
+-0.124 arXiv) but promoting it to a trigger now would be
+tuning on the validation outcome — it is a candidate for a
+future frozen protocol, not adopted. Learning curve:
+empirical sufficient size 400 on both primaries, analytic
+floor 865 binding; at m=865 subsamples of cal_age, test ask
+averaged 0.140 (sd 0.017) Amazon / 0.128 (sd 0.009) arXiv vs
+full-cal_age 0.139 / 0.129 — right on average, not a per-draw
+guarantee. Reuters cal_age (665) cannot reach 865.
+
+### (b) Age weighting gated on a within-window gradient
+
+```python
+from commit_or_ask.staleness import gated_age_weighted_cases
+
+out = gated_age_weighted_cases(cal_cases, cal_gold, cal_ages, half_life=30)
+out["decision"]           # "apply" or "abstain"
+out["cases"]              # weighted probabilities, or unweighted if abstain
+out["failed_conditions"]  # every failed condition, named
+```
+
+Weighting applies only if all frozen conditions hold inside one
+labelled window: >= 200 known-gold with >= 20 errors and >= 20
+correct; age spread (decay-weight ratio between age quartiles
+>= 1.05); oldest-quartile error minus youngest >= 0.02; and a
+permutation-significant matched-ask delta_L benefit at the
+caller-chosen half-life (200 age permutations, p <= 0.05; the
+half-life is never searched on the gating gold). AUROC is
+reported, not gated on. Otherwise it abstains and returns the
+unweighted probabilities with reasons — use plain
+recalibration for a level shift instead.
+
+Measured: **the gate abstained on all three datasets** from
+the cal_age window (and in an oracle run inside test), avoiding
+the always-weighted test harm (AUROC gated = plain 0.921 /
+0.764 / 0.965 vs always-weighted 0.850 / 0.756 / 0.965;
+matched-ask and budget-door delta_L likewise plain). Amazon
+cal_age gradient was +0.018 — just under the bar, CI excluding
+0 — but matched-ask diff was +0.112 (harmful, permutation
+p=0.323), so the benefit test is what blocked it. The apply
+path is exercised only by synthetic unit tests; no real dataset
+here opened the gate, so benefit captured on real data is
+unproven, only harm avoided.
+
+### (c) Period-shift alarm from the score distribution
+
+```python
+from commit_or_ask.staleness import period_shift_alarm
+
+alarm = period_shift_alarm(cal_cases, current_cases)  # no gold used
+alarm["level"]  # alarm / watch / no_alarm / abstain_insufficient_data
+```
+
+KS distance between margin distributions (top1/entropy KS
+reported), ask rate at the reference budget threshold in both
+periods, label-mix total variation when candidate counts match
+(reported, never a trigger). Alarm requires an effect size
+(KS >= 0.10 or |ask diff| >= 0.05) with p < 0.01; watch at
+KS >= 0.05 or |ask diff| >= 0.03; below 100 cases a side it
+abstains (`alarm=None`) rather than reassuring.
+
+Measured: alarm on arXiv cal_fresh->test (KS 0.142, gold error
+diff +0.050) and on Reuters (KS 0.250, error diff -0.003 —
+distribution shift without error shift), only **watch on
+Amazon** (KS 0.085, error diff +0.022 — the confident-but-stale
+miss this alarm cannot see; it had alarmed cal_fresh->cal_age,
+KS 0.105, when error had barely moved). Split-half negative
+controls never alarmed but watched in 3 of 6 cases, so the
+watch level is sensitive, especially where date-ordered halves
+are not iid. An alarm means "label an audit window and run
+`drift_diagnosis`"; no alarm never means "no drift".

@@ -1,0 +1,1805 @@
+{
+ "amazon_digital_music": {
+  "unit": "years",
+  "scored_source": "cached",
+  "half_life_primary": 4.331136721391994,
+  "period_stats": {
+   "train": {
+    "label": "2008-2012",
+    "n": 12000,
+    "error_rate": 0.036833333333333336,
+    "mean_margin": 0.8867619876725206,
+    "auroc": 0.9748666767411105,
+    "age_median": -1.8566401278931224
+   },
+   "cal_fresh": {
+    "label": "2013",
+    "n": 6000,
+    "error_rate": 0.04566666666666667,
+    "mean_margin": 0.8913688563686789,
+    "auroc": 0.9235635378131765,
+    "age_median": 0.4627168098968236
+   },
+   "cal_age": {
+    "label": "2015-2018",
+    "n": 8000,
+    "error_rate": 0.050875,
+    "mean_margin": 0.9088948757313976,
+    "auroc": 0.9352413366636994,
+    "age_median": 3.7360655436408345
+   },
+   "test": {
+    "label": "2020-2023",
+    "n": 8000,
+    "error_rate": 0.06775,
+    "mean_margin": 0.8882462054904018,
+    "auroc": 0.9208997198580192,
+    "age_median": 8.662273442783988
+   }
+  },
+  "plan": {
+   "schedule": "monitor",
+   "diagnosis": {
+    "diagnosis": "no_level_shift_detected",
+    "recommendation": "monitor",
+    "triggers": [],
+    "reasons": [
+     "no material level shift or budget-door drift detected on this recent window (error diff +0.005, stale ask rate 0.082 vs budget 0.100); keep auditing -- absence of a detected shift on 8000 labelled recent cases is not proof of no drift"
+    ],
+    "reference": {
+     "n": 6000,
+     "n_known_gold": 6000,
+     "n_unknown_gold": 0,
+     "n_wrong": 274,
+     "n_correct": 5726,
+     "error_rate": 0.04566666666666667,
+     "error_rate_ci95": [
+      0.0406687699639757,
+      0.05124595873192321
+     ],
+     "mean_margin": 0.8913688563686789,
+     "mean_top1": 0.9456844281843394,
+     "mean_entropy": 0.23933210399954147,
+     "auroc": 0.9235635378131765,
+     "overconfidence_gap": -0.008648905148993968
+    },
+    "recent": {
+     "n": 8000,
+     "n_known_gold": 8000,
+     "n_unknown_gold": 0,
+     "n_wrong": 407,
+     "n_correct": 7593,
+     "error_rate": 0.050875,
+     "error_rate_ci95": [
+      0.04627166072149056,
+      0.05590945606204912
+     ],
+     "mean_margin": 0.9088948757313976,
+     "mean_top1": 0.9544474378656989,
+     "mean_entropy": 0.2046772633141646,
+     "auroc": 0.9352413366636994,
+     "overconfidence_gap": 0.005322437865698859
+    },
+    "error_rate_diff_recent_minus_reference": 0.005208333333333329,
+    "error_rate_diff_ci95": [
+     -0.00202487013833138,
+     0.012302325107466735
+    ],
+    "mean_margin_diff_recent_minus_reference": 0.017526019362718692,
+    "auroc_diff_recent_minus_reference": 0.011677798850522891,
+    "ask_budget": 0.1,
+    "cost_ratio": 20.0,
+    "score_type": "probabilities",
+    "min_recent_gold": 200,
+    "stale_threshold": 0.7252360992280564,
+    "stale_threshold_always_ask": false,
+    "recent_threshold": 0.7773501495381852,
+    "recent_threshold_always_ask": false,
+    "ask_rate_reference_at_stale_threshold": 0.1,
+    "ask_rate_recent_at_stale_threshold": 0.08175,
+    "ask_rate_recent_at_stale_threshold_ci95": [
+     0.07594500804090022,
+     0.08795647171354558
+    ],
+    "ask_rate_recent_at_recent_threshold": 0.1,
+    "delta_L_recent_stale_threshold": -0.5807500000000001,
+    "delta_L_recent_recalibrated_in_sample": -0.645,
+    "delta_L_recent_recalibrated_cross_fitted": -0.6378750000000001,
+    "delta_L_benefit_cross_fitted": 0.05712499999999998,
+    "caveats": [
+     "recent window is labelled audit data; if it was selected non-randomly (only asked cases labelled, only easy cases labelled), the level shift read here is biased",
+     "cross-fitted delta_L is in-window: the next period may drift further, so recalibration restores the threshold for the recent level, not forever",
+     "delta_L benefit is reported, not a trigger: asking over budget can price better at cost_ratio while breaking the ask budget",
+     "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+    ],
+    "basis": "labelled reference vs recent window; materiality gates frozen in experiments/revival-2026-12-22/staleness/PROTOCOL.md"
+   },
+   "learning_curve": [
+    {
+     "n_fit": 50,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.04076100628930817,
+     "p80_abs_ask_deviation": 0.05866666666666669,
+     "mean_delta_L_complement": -0.6311132075471698,
+     "mean_threshold": 0.7740490543966815,
+     "meets_criterion": false
+    },
+    {
+     "n_fit": 100,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.02520253164556962,
+     "p80_abs_ask_deviation": 0.037924050632911384,
+     "mean_delta_L_complement": -0.6581645569620254,
+     "mean_threshold": 0.7892303298282414,
+     "meets_criterion": false
+    },
+    {
+     "n_fit": 200,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.017737179487179483,
+     "p80_abs_ask_deviation": 0.03233333333333334,
+     "mean_delta_L_complement": -0.6309423076923076,
+     "mean_threshold": 0.7694728780200821,
+     "meets_criterion": false
+    },
+    {
+     "n_fit": 400,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.014789473684210524,
+     "p80_abs_ask_deviation": 0.02149999999999999,
+     "mean_delta_L_complement": -0.6491447368421053,
+     "mean_threshold": 0.7815648270648531,
+     "meets_criterion": true
+    },
+    {
+     "n_fit": 800,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.013930555555555554,
+     "p80_abs_ask_deviation": 0.019666666666666662,
+     "mean_delta_L_complement": -0.655875,
+     "mean_threshold": 0.7900193235434874,
+     "meets_criterion": true
+    },
+    {
+     "n_fit": 1600,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.006914062499999996,
+     "p80_abs_ask_deviation": 0.010531249999999997,
+     "mean_delta_L_complement": -0.6526640625,
+     "mean_threshold": 0.7824398879292819,
+     "meets_criterion": true
+    },
+    {
+     "n_fit": 3200,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.006687499999999999,
+     "p80_abs_ask_deviation": 0.011333333333333327,
+     "mean_delta_L_complement": -0.6549583333333333,
+     "mean_threshold": 0.7795063625539543,
+     "meets_criterion": true
+    }
+   ],
+   "candidate_sizes": [
+    50,
+    100,
+    200,
+    400,
+    800,
+    1600,
+    3200,
+    6400
+   ],
+   "tolerance_ask": 0.02,
+   "tolerance_delta": 0.02,
+   "n_repeats": 20,
+   "seed": 0,
+   "target_delta_L_cross_fitted": -0.6378750000000001,
+   "empirical_sufficient_n": 400,
+   "extrapolated_sufficient_n": null,
+   "analytic_floors": {
+    "ask_rate_floor": 865,
+    "expected_errors_floor": 590,
+    "binding_floor": 865
+   },
+   "sufficient_n": 865,
+   "sufficient_n_basis": "analytic_floor",
+   "recent_known_gold": 8000,
+   "shortfall": 0,
+   "reasons": [
+    "no material level shift or budget-door drift detected on this recent window (error diff +0.005, stale ask rate 0.082 vs budget 0.100); keep auditing -- absence of a detected shift on 8000 labelled recent cases is not proof of no drift"
+   ],
+   "caveats": [
+    "learning curve is in-window: it prices threshold-fitting noise on the recent level, not drift after the recent window",
+    "analytic floors assume independent cases; clustered or duplicated cases need more",
+    "sufficient_n is for the budget threshold at this ask_budget/tolerance; a cost-ratio threshold or tighter tolerance needs its own curve",
+    "recent window is labelled audit data; if it was selected non-randomly (only asked cases labelled, only easy cases labelled), the level shift read here is biased",
+    "cross-fitted delta_L is in-window: the next period may drift further, so recalibration restores the threshold for the recent level, not forever",
+    "delta_L benefit is reported, not a trigger: asking over budget can price better at cost_ratio while breaking the ask budget",
+    "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+   ],
+   "basis": "labelled reference vs recent window; materiality gates frozen in experiments/revival-2026-12-22/staleness/PROTOCOL.md"
+  },
+  "test_stale_threshold": {
+   "threshold": 0.7252360992280564,
+   "ask_rate": 0.113625,
+   "delta_L": -0.788875
+  },
+  "test_recalibrated_threshold": {
+   "threshold": 0.7773501495381852,
+   "ask_rate": 0.1385,
+   "delta_L": -0.869
+  },
+  "test_recal_minus_stale_delta_L": -0.080125,
+  "test_recal_minus_stale_bootstrap": {
+   "mean": -0.08030206250000001,
+   "ci95": [
+    -0.11249999999999993,
+    -0.05049687500000001
+   ],
+   "n_boot": 2000
+  },
+  "learning_curve_check": {
+   "sufficient_n": 865,
+   "sufficient_n_basis": "analytic_floor",
+   "reachable_with_cal_age": true,
+   "m_used": 865,
+   "n_repeats": 20,
+   "test_ask_rate_mean": 0.13998750000000001,
+   "test_ask_rate_sd": 0.016831606243909107,
+   "test_ask_rate_min": 0.10475,
+   "test_ask_rate_max": 0.17325,
+   "test_delta_L_mean": -0.8732624999999998,
+   "test_delta_L_sd": 0.046953798768044314,
+   "full_cal_age_test": {
+    "threshold": 0.7773501495381852,
+    "ask_rate": 0.1385,
+    "delta_L": -0.869
+   }
+  },
+  "gated_from_cal_age": {
+   "decision": "abstain",
+   "half_life": 4.331136721391994,
+   "failed_conditions": [
+    "no_within_window_gradient",
+    "no_measured_benefit"
+   ],
+   "reasons": [
+    "no_within_window_gradient: oldest-quartile error minus youngest is +0.018 (< 0.020) inside this window; a between-period level shift is not an age gradient",
+    "no_measured_benefit: matched-ask delta_L diff +0.112, permutation p=0.323 (need diff < 0 and p <= 0.050); weighting does not measurably help ranking in the asked share here",
+    "abstaining: cases returned unweighted; use plain recalibration (drift_diagnosis / recalibration_plan) for a level shift instead"
+   ],
+   "gradient_test": {
+    "n": 8000,
+    "n_known_gold": 8000,
+    "n_wrong": 407,
+    "n_correct": 7593,
+    "half_life": 4.331136721391994,
+    "ask_budget": 0.1,
+    "cost_ratio": 20.0,
+    "score_type": "probabilities",
+    "age_q25": 2.797788844842447,
+    "age_q75": 4.72759050565474,
+    "decay_weight_ratio_q25_over_q75": 1.3618470725174525,
+    "gradient_oldest_minus_youngest_quartile": 0.017999999999999995,
+    "gradient_ci95": [
+     0.004421253887556922,
+     0.03173415649341676
+    ],
+    "quartiles": {
+     "n_per_quartile": 2000,
+     "youngest_age_range": [
+      1.9986344018556543,
+      2.797611288564403
+     ],
+     "oldest_age_range": [
+      4.727881970808933,
+      5.9982462317793495
+     ],
+     "error_youngest_quartile": 0.0415,
+     "error_oldest_quartile": 0.0595
+    },
+    "matched_ask_delta_L_plain": -0.645,
+    "matched_ask_delta_L_weighted": -0.5325000000000001,
+    "matched_ask_delta_L_diff_weighted_minus_plain": 0.11249999999999993,
+    "matched_ask_permutation_p": 0.32338308457711445,
+    "permuted_matched_diff_mean": 0.12112499999999994,
+    "auroc_plain": 0.9352413366636994,
+    "auroc_weighted": 0.8514570027805903,
+    "auroc_diff_weighted_minus_plain": -0.08378433388310902,
+    "auroc_permutation_p": 0.08955223880597014,
+    "permuted_auroc_diff_mean": -0.09426600570614793,
+    "n_permutations": 200,
+    "seed": 0,
+    "alpha": 0.05,
+    "gradient_min": 0.02,
+    "conditions": {
+     "enough_gold": true,
+     "age_spread": true,
+     "within_window_gradient": false,
+     "measured_benefit": false
+    },
+    "failed_conditions": [
+     "no_within_window_gradient",
+     "no_measured_benefit"
+    ],
+    "gate_open": false,
+    "caveats": [
+     "within-window test on labelled cases: passing here does not prove the gradient persists into the next period; re-test as new gold arrives",
+     "half-life is caller-chosen and was not searched; a different half-life is a different gate test",
+     "matched-ask delta_L is a ranking comparison at exactly ask_budget asked, not a deployable threshold",
+     "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+    ],
+    "basis": "within-window age gradient + age-permutation benefit test; frozen gate in experiments/revival-2026-12-22/staleness/PROTOCOL.md"
+   },
+   "caveat": "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+  },
+  "gated_oracle_inside_test": {
+   "decision": "abstain",
+   "half_life": 4.331136721391994,
+   "failed_conditions": [
+    "no_within_window_gradient",
+    "no_measured_benefit"
+   ],
+   "reasons": [
+    "no_within_window_gradient: oldest-quartile error minus youngest is -0.009 (< 0.020) inside this window; a between-period level shift is not an age gradient",
+    "no_measured_benefit: matched-ask delta_L diff +0.040, permutation p=0.502 (need diff < 0 and p <= 0.050); weighting does not measurably help ranking in the asked share here",
+    "abstaining: cases returned unweighted; use plain recalibration (drift_diagnosis / recalibration_plan) for a level shift instead"
+   ],
+   "gradient_test": {
+    "n": 8000,
+    "n_known_gold": 8000,
+    "n_wrong": 542,
+    "n_correct": 7458,
+    "half_life": 4.331136721391994,
+    "ask_budget": 0.1,
+    "cost_ratio": 20.0,
+    "score_type": "probabilities",
+    "age_q25": 7.98827032268772,
+    "age_q75": 9.551170951205098,
+    "decay_weight_ratio_q25_over_q75": 1.2841843263360404,
+    "gradient_oldest_minus_youngest_quartile": -0.008999999999999994,
+    "gradient_ci95": [
+     -0.02453881149027245,
+     0.006489983836719062
+    ],
+    "quartiles": {
+     "n_per_quartile": 2000,
+     "youngest_age_range": [
+      6.997971033380232,
+      7.988205976658555
+     ],
+     "oldest_age_range": [
+      9.551236871973789,
+      10.666620980682941
+     ],
+     "error_youngest_quartile": 0.071,
+     "error_oldest_quartile": 0.062
+    },
+    "matched_ask_delta_L_plain": -0.745,
+    "matched_ask_delta_L_weighted": -0.705,
+    "matched_ask_delta_L_diff_weighted_minus_plain": 0.040000000000000036,
+    "matched_ask_permutation_p": 0.5024875621890548,
+    "permuted_matched_diff_mean": 0.041850000000000005,
+    "auroc_plain": 0.9208997198580192,
+    "auroc_weighted": 0.8495659333101778,
+    "auroc_diff_weighted_minus_plain": -0.0713337865478414,
+    "auroc_permutation_p": 0.6666666666666666,
+    "permuted_auroc_diff_mean": -0.06863484220119759,
+    "n_permutations": 200,
+    "seed": 0,
+    "alpha": 0.05,
+    "gradient_min": 0.02,
+    "conditions": {
+     "enough_gold": true,
+     "age_spread": true,
+     "within_window_gradient": false,
+     "measured_benefit": false
+    },
+    "failed_conditions": [
+     "no_within_window_gradient",
+     "no_measured_benefit"
+    ],
+    "gate_open": false,
+    "caveats": [
+     "within-window test on labelled cases: passing here does not prove the gradient persists into the next period; re-test as new gold arrives",
+     "half-life is caller-chosen and was not searched; a different half-life is a different gate test",
+     "matched-ask delta_L is a ranking comparison at exactly ask_budget asked, not a deployable threshold",
+     "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+    ],
+    "basis": "within-window age gradient + age-permutation benefit test; frozen gate in experiments/revival-2026-12-22/staleness/PROTOCOL.md"
+   },
+   "caveat": "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+  },
+  "weighting_arms_test": {
+   "plain": {
+    "auroc": 0.9208997198580192,
+    "matched_ask10": {
+     "k": 800,
+     "ask_rate": 0.1,
+     "delta_L": -0.745,
+     "asked_error_rate": 0.4225
+    },
+    "budget_door": {
+     "threshold": 0.7773501495381852,
+     "ask_rate": 0.1385,
+     "delta_L": -0.869
+    }
+   },
+   "always_weighted": {
+    "auroc": 0.8495659333101778,
+    "matched_ask10": {
+     "k": 800,
+     "ask_rate": 0.1,
+     "delta_L": -0.705,
+     "asked_error_rate": 0.4025
+    },
+    "budget_door": {
+     "threshold": 0.36949597098521697,
+     "ask_rate": 1.0,
+     "delta_L": -0.355
+    }
+   },
+   "gated": {
+    "auroc": 0.9208997198580192,
+    "matched_ask10": {
+     "k": 800,
+     "ask_rate": 0.1,
+     "delta_L": -0.745,
+     "asked_error_rate": 0.4225
+    },
+    "budget_door": {
+     "threshold": 0.7773501495381852,
+     "ask_rate": 0.1385,
+     "delta_L": -0.869
+    }
+   }
+  },
+  "alarms": {
+   "cal_fresh_to_cal_age": {
+    "alarm": true,
+    "level": "alarm",
+    "reasons": [
+     "margin distribution shifted: KS=0.105 (>= 0.100), p=2.42e-33",
+     "label a recent audit window and run drift_diagnosis / recalibration_plan; this alarm used no gold and cannot say whether error moved"
+    ],
+    "n_reference": 6000,
+    "n_current": 8000,
+    "score_type": "probabilities",
+    "ask_budget": 0.1,
+    "threshold": 0.7252360992280564,
+    "threshold_always_ask": false,
+    "threshold_source": "reference ask_budget=0.1 quantile",
+    "ks_margin": 0.10491666666666666,
+    "ks_margin_p": 2.4202266065190285e-33,
+    "ks_top1": 0.10491666666666666,
+    "ks_top1_p": 2.4202266065190285e-33,
+    "ks_entropy": 0.10491666666666666,
+    "ks_entropy_p": 2.4202266065190285e-33,
+    "mean_margin_reference": 0.8913688563686789,
+    "mean_margin_current": 0.9088948757313976,
+    "mean_margin_diff_current_minus_reference": 0.017526019362718692,
+    "mean_top1_diff_current_minus_reference": 0.008763009681359457,
+    "mean_entropy_diff_current_minus_reference": -0.03465484068537686,
+    "ask_rate_reference": 0.1,
+    "ask_rate_current": 0.08175,
+    "ask_rate_diff_current_minus_reference": -0.018250000000000002,
+    "ask_rate_diff_p": 0.00018251145342020264,
+    "label_mix_total_variation": 0.004833333333333346,
+    "caveats": [
+     "unlabelled alarm: detects score-distribution shift, not error shift; a confident-but-stale level shift with flat margins is invisible here",
+     "case-mix change (different users, topics, difficulty) shifts margins without any staleness; confirm with labelled audit gold (drift_diagnosis) before recalibrating",
+     "no alarm is not evidence of no drift, especially below min_cases or when margins are saturated near 1"
+    ],
+    "basis": "margin/score distribution comparison, no gold; frozen effect-size gates in experiments/revival-2026-12-22/staleness/PROTOCOL.md",
+    "error_reference_gold_only": 0.04566666666666667,
+    "error_current_gold_only": 0.050875,
+    "error_diff_gold_only": 0.005208333333333329
+   },
+   "cal_fresh_to_test": {
+    "alarm": false,
+    "level": "watch",
+    "reasons": [
+     "score distribution moved below alarm size (KS_margin=0.085, ask diff +0.014): watch, and label an audit window if it persists"
+    ],
+    "n_reference": 6000,
+    "n_current": 8000,
+    "score_type": "probabilities",
+    "ask_budget": 0.1,
+    "threshold": 0.7252360992280564,
+    "threshold_always_ask": false,
+    "threshold_source": "reference ask_budget=0.1 quantile",
+    "ks_margin": 0.08450000000000002,
+    "ks_margin_p": 8.884141134242519e-22,
+    "ks_top1": 0.08450000000000002,
+    "ks_top1_p": 8.884141134242519e-22,
+    "ks_entropy": 0.08449999999999999,
+    "ks_entropy_p": 8.884141134242835e-22,
+    "mean_margin_reference": 0.8913688563686789,
+    "mean_margin_current": 0.8882462054904018,
+    "mean_margin_diff_current_minus_reference": -0.0031226508782771223,
+    "mean_top1_diff_current_minus_reference": -0.0015613254391385611,
+    "mean_entropy_diff_current_minus_reference": -0.004435335698801862,
+    "ask_rate_reference": 0.1,
+    "ask_rate_current": 0.113625,
+    "ask_rate_diff_current_minus_reference": 0.013624999999999998,
+    "ask_rate_diff_p": 0.01009280179297177,
+    "label_mix_total_variation": 0.005416666666666646,
+    "caveats": [
+     "unlabelled alarm: detects score-distribution shift, not error shift; a confident-but-stale level shift with flat margins is invisible here",
+     "case-mix change (different users, topics, difficulty) shifts margins without any staleness; confirm with labelled audit gold (drift_diagnosis) before recalibrating",
+     "no alarm is not evidence of no drift, especially below min_cases or when margins are saturated near 1"
+    ],
+    "basis": "margin/score distribution comparison, no gold; frozen effect-size gates in experiments/revival-2026-12-22/staleness/PROTOCOL.md",
+    "error_reference_gold_only": 0.04566666666666667,
+    "error_current_gold_only": 0.06775,
+    "error_diff_gold_only": 0.022083333333333337
+   },
+   "split_half_cal_fresh": {
+    "alarm": false,
+    "level": "no_alarm",
+    "reasons": [
+     "no material score-distribution shift (KS_margin=0.014, ask diff -0.006); this does not rule out a confident-but-stale error shift with flat margins"
+    ],
+    "n_reference": 3000,
+    "n_current": 3000,
+    "score_type": "probabilities",
+    "ask_budget": 0.1,
+    "threshold": 0.7197390566708661,
+    "threshold_always_ask": false,
+    "threshold_source": "reference ask_budget=0.1 quantile",
+    "ks_margin": 0.013666666666666716,
+    "ks_margin_p": 0.9406138621442177,
+    "ks_top1": 0.013666666666666716,
+    "ks_top1_p": 0.9406138621442177,
+    "ks_entropy": 0.01366666666666666,
+    "ks_entropy_p": 0.9406138621442197,
+    "mean_margin_reference": 0.8898788931921359,
+    "mean_margin_current": 0.892858819545222,
+    "mean_margin_diff_current_minus_reference": 0.002979926353086082,
+    "mean_top1_diff_current_minus_reference": 0.001489963176543041,
+    "mean_entropy_diff_current_minus_reference": -0.003909638963657702,
+    "ask_rate_reference": 0.1,
+    "ask_rate_current": 0.09366666666666666,
+    "ask_rate_diff_current_minus_reference": -0.006333333333333344,
+    "ask_rate_diff_p": 0.4068591384725232,
+    "label_mix_total_variation": 0.0003333333333333695,
+    "caveats": [
+     "unlabelled alarm: detects score-distribution shift, not error shift; a confident-but-stale level shift with flat margins is invisible here",
+     "case-mix change (different users, topics, difficulty) shifts margins without any staleness; confirm with labelled audit gold (drift_diagnosis) before recalibrating",
+     "no alarm is not evidence of no drift, especially below min_cases or when margins are saturated near 1"
+    ],
+    "basis": "margin/score distribution comparison, no gold; frozen effect-size gates in experiments/revival-2026-12-22/staleness/PROTOCOL.md",
+    "error_reference_gold_only": 0.043666666666666666,
+    "error_current_gold_only": 0.04766666666666667,
+    "error_diff_gold_only": 0.0040000000000000036
+   },
+   "split_half_test": {
+    "alarm": false,
+    "level": "no_alarm",
+    "reasons": [
+     "no material score-distribution shift (KS_margin=0.024, ask diff +0.005); this does not rule out a confident-but-stale error shift with flat margins"
+    ],
+    "n_reference": 4000,
+    "n_current": 4000,
+    "score_type": "probabilities",
+    "ask_budget": 0.1,
+    "threshold": 0.6959407879929753,
+    "threshold_always_ask": false,
+    "threshold_source": "reference ask_budget=0.1 quantile",
+    "ks_margin": 0.023749999999999938,
+    "ks_margin_p": 0.20667989381720214,
+    "ks_top1": 0.023749999999999938,
+    "ks_top1_p": 0.20667989381720214,
+    "ks_entropy": 0.023749999999999993,
+    "ks_entropy_p": 0.20667989381719992,
+    "mean_margin_reference": 0.8899320790806247,
+    "mean_margin_current": 0.8865603319001788,
+    "mean_margin_diff_current_minus_reference": -0.003371747180445861,
+    "mean_top1_diff_current_minus_reference": -0.001685873590222875,
+    "mean_entropy_diff_current_minus_reference": 0.004671178181997554,
+    "ask_rate_reference": 0.1,
+    "ask_rate_current": 0.10525,
+    "ask_rate_diff_current_minus_reference": 0.005249999999999991,
+    "ask_rate_diff_p": 0.4391207216020802,
+    "label_mix_total_variation": 0.005500000000000033,
+    "caveats": [
+     "unlabelled alarm: detects score-distribution shift, not error shift; a confident-but-stale level shift with flat margins is invisible here",
+     "case-mix change (different users, topics, difficulty) shifts margins without any staleness; confirm with labelled audit gold (drift_diagnosis) before recalibrating",
+     "no alarm is not evidence of no drift, especially below min_cases or when margins are saturated near 1"
+    ],
+    "basis": "margin/score distribution comparison, no gold; frozen effect-size gates in experiments/revival-2026-12-22/staleness/PROTOCOL.md",
+    "error_reference_gold_only": 0.0695,
+    "error_current_gold_only": 0.066,
+    "error_diff_gold_only": -0.003500000000000003
+   }
+  }
+ },
+ "arxiv_abstracts": {
+  "unit": "years",
+  "scored_source": "cached",
+  "half_life_primary": 3.4968880871802672,
+  "period_stats": {
+   "train": {
+    "label": "2012-2015",
+    "n": 3870,
+    "error_rate": 0.03953488372093023,
+    "mean_margin": 0.5836851321955017,
+    "auroc": 0.9062723645641558,
+    "age_median": -1.9597421540294573
+   },
+   "cal_fresh": {
+    "label": "2016",
+    "n": 999,
+    "error_rate": 0.17517517517517517,
+    "mean_margin": 0.4812684424165683,
+    "auroc": 0.7780929264909847,
+    "age_median": 0.4460213704464218
+   },
+   "cal_age": {
+    "label": "2017-2020",
+    "n": 3212,
+    "error_rate": 0.20080946450809464,
+    "mean_margin": 0.4481162412028511,
+    "auroc": 0.8104498660699456,
+    "age_median": 3.0010371986462845
+   },
+   "test": {
+    "label": "2021-2024",
+    "n": 3979,
+    "error_rate": 0.225182206584569,
+    "mean_margin": 0.3939982339250973,
+    "auroc": 0.7640021170242343,
+    "age_median": 6.9937761743605344
+   }
+  },
+  "plan": {
+   "schedule": "monitor",
+   "diagnosis": {
+    "diagnosis": "no_level_shift_detected",
+    "recommendation": "monitor",
+    "triggers": [],
+    "reasons": [
+     "no material level shift or budget-door drift detected on this recent window (error diff +0.026, stale ask rate 0.112 vs budget 0.100); keep auditing -- absence of a detected shift on 3212 labelled recent cases is not proof of no drift"
+    ],
+    "reference": {
+     "n": 999,
+     "n_known_gold": 999,
+     "n_unknown_gold": 0,
+     "n_wrong": 175,
+     "n_correct": 824,
+     "error_rate": 0.17517517517517517,
+     "error_rate_ci95": [
+      0.1528605057420378,
+      0.1999783759260566
+     ],
+     "mean_margin": 0.4812684424165683,
+     "mean_top1": 0.6605185664516451,
+     "mean_entropy": 0.6430132665974124,
+     "auroc": 0.7780929264909847,
+     "overconfidence_gap": -0.1643062583731798
+    },
+    "recent": {
+     "n": 3212,
+     "n_known_gold": 3212,
+     "n_unknown_gold": 0,
+     "n_wrong": 645,
+     "n_correct": 2567,
+     "error_rate": 0.20080946450809464,
+     "error_rate_ci95": [
+      0.1873164491187425,
+      0.21501727142952382
+     ],
+     "mean_margin": 0.44811624120285104,
+     "mean_top1": 0.6378781468391135,
+     "mean_entropy": 0.673078770985716,
+     "auroc": 0.8104498660699456,
+     "overconfidence_gap": -0.16131238865279185
+    },
+    "error_rate_diff_recent_minus_reference": 0.025634289332919474,
+    "error_rate_diff_ci95": [
+     -0.002601507659299798,
+     0.05208814064849933
+    ],
+    "mean_margin_diff_recent_minus_reference": -0.03315220121371726,
+    "auroc_diff_recent_minus_reference": 0.03235693957896091,
+    "ask_budget": 0.1,
+    "cost_ratio": 20.0,
+    "score_type": "probabilities",
+    "min_recent_gold": 200,
+    "stale_threshold": 0.0887227850556595,
+    "stale_threshold_always_ask": false,
+    "recent_threshold": 0.07810018277658809,
+    "recent_threshold_always_ask": false,
+    "ask_rate_reference_at_stale_threshold": 0.0990990990990991,
+    "ask_rate_recent_at_stale_threshold": 0.11239103362391034,
+    "ask_rate_recent_at_stale_threshold_ci95": [
+     0.1019278840625984,
+     0.12378021383812121
+    ],
+    "ask_rate_recent_at_recent_threshold": 0.09993773349937733,
+    "delta_L_recent_stale_threshold": -1.076899128268991,
+    "delta_L_recent_recalibrated_in_sample": -0.952366127023661,
+    "delta_L_recent_recalibrated_cross_fitted": -0.9533001245330008,
+    "delta_L_benefit_cross_fitted": -0.1235990037359902,
+    "caveats": [
+     "recent window is labelled audit data; if it was selected non-randomly (only asked cases labelled, only easy cases labelled), the level shift read here is biased",
+     "cross-fitted delta_L is in-window: the next period may drift further, so recalibration restores the threshold for the recent level, not forever",
+     "delta_L benefit is reported, not a trigger: asking over budget can price better at cost_ratio while breaking the ask budget",
+     "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+    ],
+    "basis": "labelled reference vs recent window; materiality gates frozen in experiments/revival-2026-12-22/staleness/PROTOCOL.md"
+   },
+   "learning_curve": [
+    {
+     "n_fit": 50,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.04376976597090449,
+     "p80_abs_ask_deviation": 0.0543327008222644,
+     "mean_delta_L_complement": -1.2344086021505376,
+     "mean_threshold": 0.10330575718914241,
+     "meets_criterion": false
+    },
+    {
+     "n_fit": 100,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.022275064267352186,
+     "p80_abs_ask_deviation": 0.036118251928020574,
+     "mean_delta_L_complement": -0.9760925449871465,
+     "mean_threshold": 0.07956101741376193,
+     "meets_criterion": false
+    },
+    {
+     "n_fit": 200,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.020796812749003985,
+     "p80_abs_ask_deviation": 0.030743691899070398,
+     "mean_delta_L_complement": -1.0653054448871182,
+     "mean_threshold": 0.08708041376326053,
+     "meets_criterion": false
+    },
+    {
+     "n_fit": 400,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.01794452347083926,
+     "p80_abs_ask_deviation": 0.02617354196301564,
+     "mean_delta_L_complement": -0.9435988620199147,
+     "mean_threshold": 0.07717923650478295,
+     "meets_criterion": true
+    },
+    {
+     "n_fit": 800,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.010236318407960198,
+     "p80_abs_ask_deviation": 0.01928689883913765,
+     "mean_delta_L_complement": -0.9834784411276948,
+     "mean_threshold": 0.07994027770644543,
+     "meets_criterion": true
+    },
+    {
+     "n_fit": 1600,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.011215880893300246,
+     "p80_abs_ask_deviation": 0.016947890818858568,
+     "mean_delta_L_complement": -1.0163151364764267,
+     "mean_threshold": 0.08074599521220382,
+     "meets_criterion": true
+    }
+   ],
+   "candidate_sizes": [
+    50,
+    100,
+    200,
+    400,
+    800,
+    1600,
+    3200,
+    6400
+   ],
+   "tolerance_ask": 0.02,
+   "tolerance_delta": 0.02,
+   "n_repeats": 20,
+   "seed": 0,
+   "target_delta_L_cross_fitted": -0.9533001245330008,
+   "empirical_sufficient_n": 400,
+   "extrapolated_sufficient_n": null,
+   "analytic_floors": {
+    "ask_rate_floor": 865,
+    "expected_errors_floor": 150,
+    "binding_floor": 865
+   },
+   "sufficient_n": 865,
+   "sufficient_n_basis": "analytic_floor",
+   "recent_known_gold": 3212,
+   "shortfall": 0,
+   "reasons": [
+    "no material level shift or budget-door drift detected on this recent window (error diff +0.026, stale ask rate 0.112 vs budget 0.100); keep auditing -- absence of a detected shift on 3212 labelled recent cases is not proof of no drift"
+   ],
+   "caveats": [
+    "learning curve is in-window: it prices threshold-fitting noise on the recent level, not drift after the recent window",
+    "analytic floors assume independent cases; clustered or duplicated cases need more",
+    "sufficient_n is for the budget threshold at this ask_budget/tolerance; a cost-ratio threshold or tighter tolerance needs its own curve",
+    "recent window is labelled audit data; if it was selected non-randomly (only asked cases labelled, only easy cases labelled), the level shift read here is biased",
+    "cross-fitted delta_L is in-window: the next period may drift further, so recalibration restores the threshold for the recent level, not forever",
+    "delta_L benefit is reported, not a trigger: asking over budget can price better at cost_ratio while breaking the ask budget",
+    "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+   ],
+   "basis": "labelled reference vs recent window; materiality gates frozen in experiments/revival-2026-12-22/staleness/PROTOCOL.md"
+  },
+  "test_stale_threshold": {
+   "threshold": 0.0887227850556595,
+   "ask_rate": 0.1442573510932395,
+   "delta_L": -1.3586328223171655
+  },
+  "test_recalibrated_threshold": {
+   "threshold": 0.07810018277658809,
+   "ask_rate": 0.12892686604674541,
+   "delta_L": -1.2231716511686357
+  },
+  "test_recal_minus_stale_delta_L": 0.13546117114852985,
+  "test_recal_minus_stale_bootstrap": {
+   "mean": 0.13494043729580296,
+   "ci95": [
+    0.08568735863282229,
+    0.18725182206584565
+   ],
+   "n_boot": 2000
+  },
+  "learning_curve_check": {
+   "sufficient_n": 865,
+   "sufficient_n_basis": "analytic_floor",
+   "reachable_with_cal_age": true,
+   "m_used": 865,
+   "n_repeats": 20,
+   "test_ask_rate_mean": 0.12772053279718523,
+   "test_ask_rate_sd": 0.008864702763527962,
+   "test_ask_rate_min": 0.12013068610203569,
+   "test_ask_rate_max": 0.16134707212867555,
+   "test_delta_L_mean": -1.2168384016084448,
+   "test_delta_L_sd": 0.062475077758348915,
+   "full_cal_age_test": {
+    "threshold": 0.07810018277658809,
+    "ask_rate": 0.12892686604674541,
+    "delta_L": -1.2231716511686357
+   }
+  },
+  "gated_from_cal_age": {
+   "decision": "abstain",
+   "half_life": 3.4968880871802672,
+   "failed_conditions": [
+    "no_within_window_gradient",
+    "no_measured_benefit"
+   ],
+   "reasons": [
+    "no_within_window_gradient: oldest-quartile error minus youngest is +0.015 (< 0.020) inside this window; a between-period level shift is not an age gradient",
+    "no_measured_benefit: matched-ask delta_L diff -0.037, permutation p=0.259 (need diff < 0 and p <= 0.050); weighting does not measurably help ranking in the asked share here",
+    "abstaining: cases returned unweighted; use plain recalibration (drift_diagnosis / recalibration_plan) for a level shift instead"
+   ],
+   "gradient_test": {
+    "n": 3212,
+    "n_known_gold": 3212,
+    "n_wrong": 645,
+    "n_correct": 2567,
+    "half_life": 3.4968880871802672,
+    "ask_budget": 0.1,
+    "cost_ratio": 20.0,
+    "score_type": "probabilities",
+    "age_q25": 1.9926973375668617,
+    "age_q75": 4.000625213894593,
+    "decay_weight_ratio_q25_over_q75": 1.4888559885810704,
+    "gradient_oldest_minus_youngest_quartile": 0.014943960149439606,
+    "gradient_ci95": [
+     -0.02397154671812772,
+     0.05381704370299533
+    ],
+    "quartiles": {
+     "n_per_quartile": 803,
+     "youngest_age_range": [
+      1.0026579334296652,
+      1.9836706530281139
+     ],
+     "oldest_age_range": [
+      4.000817837858392,
+      5.001788475676224
+     ],
+     "error_youngest_quartile": 0.18929016189290163,
+     "error_oldest_quartile": 0.20423412204234123
+    },
+    "matched_ask_delta_L_plain": -0.9520547945205475,
+    "matched_ask_delta_L_weighted": -0.9894146948941467,
+    "matched_ask_delta_L_diff_weighted_minus_plain": -0.03735990037359915,
+    "matched_ask_permutation_p": 0.25870646766169153,
+    "permuted_matched_diff_mean": -0.02160647571606484,
+    "auroc_plain": 0.8104498660699456,
+    "auroc_weighted": 0.7985166529263792,
+    "auroc_diff_weighted_minus_plain": -0.011933213143566435,
+    "auroc_permutation_p": 0.46766169154228854,
+    "permuted_auroc_diff_mean": -0.012224694467344931,
+    "n_permutations": 200,
+    "seed": 0,
+    "alpha": 0.05,
+    "gradient_min": 0.02,
+    "conditions": {
+     "enough_gold": true,
+     "age_spread": true,
+     "within_window_gradient": false,
+     "measured_benefit": false
+    },
+    "failed_conditions": [
+     "no_within_window_gradient",
+     "no_measured_benefit"
+    ],
+    "gate_open": false,
+    "caveats": [
+     "within-window test on labelled cases: passing here does not prove the gradient persists into the next period; re-test as new gold arrives",
+     "half-life is caller-chosen and was not searched; a different half-life is a different gate test",
+     "matched-ask delta_L is a ranking comparison at exactly ask_budget asked, not a deployable threshold",
+     "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+    ],
+    "basis": "within-window age gradient + age-permutation benefit test; frozen gate in experiments/revival-2026-12-22/staleness/PROTOCOL.md"
+   },
+   "caveat": "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+  },
+  "gated_oracle_inside_test": {
+   "decision": "abstain",
+   "half_life": 3.4968880871802672,
+   "failed_conditions": [
+    "no_within_window_gradient",
+    "no_measured_benefit"
+   ],
+   "reasons": [
+    "no_within_window_gradient: oldest-quartile error minus youngest is +0.001 (< 0.020) inside this window; a between-period level shift is not an age gradient",
+    "no_measured_benefit: matched-ask delta_L diff +0.020, permutation p=0.512 (need diff < 0 and p <= 0.050); weighting does not measurably help ranking in the asked share here",
+    "abstaining: cases returned unweighted; use plain recalibration (drift_diagnosis / recalibration_plan) for a level shift instead"
+   ],
+   "gradient_test": {
+    "n": 3979,
+    "n_known_gold": 3979,
+    "n_wrong": 896,
+    "n_correct": 3083,
+    "half_life": 3.4968880871802672,
+    "ask_budget": 0.1,
+    "cost_ratio": 20.0,
+    "score_type": "probabilities",
+    "age_q25": 5.9995021642963975,
+    "age_q75": 7.969081013765305,
+    "decay_weight_ratio_q25_over_q75": 1.477581387802714,
+    "gradient_oldest_minus_youngest_quartile": 0.0010060362173038295,
+    "gradient_ci95": [
+     -0.035631776047785224,
+     0.03764076479659448
+    ],
+    "quartiles": {
+     "n_per_quartile": 994,
+     "youngest_age_range": [
+      5.002203241057622,
+      5.999117074809238
+     ],
+     "oldest_age_range": [
+      7.969469573098081,
+      8.983496590361751
+     ],
+     "error_youngest_quartile": 0.22334004024144868,
+     "error_oldest_quartile": 0.2243460764587525
+    },
+    "matched_ask_delta_L_plain": -1.0057803468208095,
+    "matched_ask_delta_L_weighted": -0.9856747926614728,
+    "matched_ask_delta_L_diff_weighted_minus_plain": 0.02010555415933668,
+    "matched_ask_permutation_p": 0.5124378109452736,
+    "permuted_matched_diff_mean": 0.020658456898718307,
+    "auroc_plain": 0.7640021170242343,
+    "auroc_weighted": 0.7558084223390946,
+    "auroc_diff_weighted_minus_plain": -0.00819369468513964,
+    "auroc_permutation_p": 0.2537313432835821,
+    "permuted_auroc_diff_mean": -0.009783575178976862,
+    "n_permutations": 200,
+    "seed": 0,
+    "alpha": 0.05,
+    "gradient_min": 0.02,
+    "conditions": {
+     "enough_gold": true,
+     "age_spread": true,
+     "within_window_gradient": false,
+     "measured_benefit": false
+    },
+    "failed_conditions": [
+     "no_within_window_gradient",
+     "no_measured_benefit"
+    ],
+    "gate_open": false,
+    "caveats": [
+     "within-window test on labelled cases: passing here does not prove the gradient persists into the next period; re-test as new gold arrives",
+     "half-life is caller-chosen and was not searched; a different half-life is a different gate test",
+     "matched-ask delta_L is a ranking comparison at exactly ask_budget asked, not a deployable threshold",
+     "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+    ],
+    "basis": "within-window age gradient + age-permutation benefit test; frozen gate in experiments/revival-2026-12-22/staleness/PROTOCOL.md"
+   },
+   "caveat": "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+  },
+  "weighting_arms_test": {
+   "plain": {
+    "auroc": 0.7640021170242343,
+    "matched_ask10": {
+     "k": 398,
+     "ask_rate": 0.10002513194269917,
+     "delta_L": -1.0057803468208095,
+     "asked_error_rate": 0.5527638190954773
+    },
+    "budget_door": {
+     "threshold": 0.07810018277658809,
+     "ask_rate": 0.12892686604674541,
+     "delta_L": -1.2231716511686357
+    }
+   },
+   "always_weighted": {
+    "auroc": 0.7558084223390946,
+    "matched_ask10": {
+     "k": 398,
+     "ask_rate": 0.10002513194269917,
+     "delta_L": -0.9856747926614728,
+     "asked_error_rate": 0.542713567839196
+    },
+    "budget_door": {
+     "threshold": 0.042428061270897495,
+     "ask_rate": 0.2558431766775572,
+     "delta_L": -1.995978889168133
+    }
+   },
+   "gated": {
+    "auroc": 0.7640021170242343,
+    "matched_ask10": {
+     "k": 398,
+     "ask_rate": 0.10002513194269917,
+     "delta_L": -1.0057803468208095,
+     "asked_error_rate": 0.5527638190954773
+    },
+    "budget_door": {
+     "threshold": 0.07810018277658809,
+     "ask_rate": 0.12892686604674541,
+     "delta_L": -1.2231716511686357
+    }
+   }
+  },
+  "alarms": {
+   "cal_fresh_to_cal_age": {
+    "alarm": false,
+    "level": "watch",
+    "reasons": [
+     "score distribution moved below alarm size (KS_margin=0.059, ask diff +0.013): watch, and label an audit window if it persists"
+    ],
+    "n_reference": 999,
+    "n_current": 3212,
+    "score_type": "probabilities",
+    "ask_budget": 0.1,
+    "threshold": 0.0887227850556595,
+    "threshold_always_ask": false,
+    "threshold_source": "reference ask_budget=0.1 quantile",
+    "ks_margin": 0.05937537786852859,
+    "ks_margin_p": 0.008844154036259395,
+    "ks_top1": 0.05628791930161792,
+    "ks_top1_p": 0.015315817492726848,
+    "ks_entropy": 0.057805314654629736,
+    "ks_entropy_p": 0.01173608933378559,
+    "mean_margin_reference": 0.4812684424165683,
+    "mean_margin_current": 0.44811624120285104,
+    "mean_margin_diff_current_minus_reference": -0.03315220121371726,
+    "mean_top1_diff_current_minus_reference": -0.022640419612531604,
+    "mean_entropy_diff_current_minus_reference": 0.030065504388303577,
+    "ask_rate_reference": 0.0990990990990991,
+    "ask_rate_current": 0.11239103362391034,
+    "ask_rate_diff_current_minus_reference": 0.013291934524811241,
+    "ask_rate_diff_p": 0.239495809607718,
+    "label_mix_total_variation": 0.03863327835930573,
+    "caveats": [
+     "unlabelled alarm: detects score-distribution shift, not error shift; a confident-but-stale level shift with flat margins is invisible here",
+     "case-mix change (different users, topics, difficulty) shifts margins without any staleness; confirm with labelled audit gold (drift_diagnosis) before recalibrating",
+     "no alarm is not evidence of no drift, especially below min_cases or when margins are saturated near 1"
+    ],
+    "basis": "margin/score distribution comparison, no gold; frozen effect-size gates in experiments/revival-2026-12-22/staleness/PROTOCOL.md",
+    "error_reference_gold_only": 0.17517517517517517,
+    "error_current_gold_only": 0.20080946450809464,
+    "error_diff_gold_only": 0.025634289332919474
+   },
+   "cal_fresh_to_test": {
+    "alarm": true,
+    "level": "alarm",
+    "reasons": [
+     "margin distribution shifted: KS=0.142 (>= 0.100), p=1.65e-14",
+     "label a recent audit window and run drift_diagnosis / recalibration_plan; this alarm used no gold and cannot say whether error moved"
+    ],
+    "n_reference": 999,
+    "n_current": 3979,
+    "score_type": "probabilities",
+    "ask_budget": 0.1,
+    "threshold": 0.0887227850556595,
+    "threshold_always_ask": false,
+    "threshold_source": "reference ask_budget=0.1 quantile",
+    "ks_margin": 0.14187824416525097,
+    "ks_margin_p": 1.6477477414865616e-14,
+    "ks_top1": 0.14775167225531638,
+    "ks_top1_p": 1.0632926798440549e-15,
+    "ks_entropy": 0.1550099986893151,
+    "ks_entropy_p": 3.083745997014137e-17,
+    "mean_margin_reference": 0.4812684424165683,
+    "mean_margin_current": 0.3939982339250973,
+    "mean_margin_diff_current_minus_reference": -0.08727020849147099,
+    "mean_top1_diff_current_minus_reference": -0.06137966217819346,
+    "mean_entropy_diff_current_minus_reference": 0.08117949376549305,
+    "ask_rate_reference": 0.0990990990990991,
+    "ask_rate_current": 0.1442573510932395,
+    "ask_rate_diff_current_minus_reference": 0.045158251994140405,
+    "ask_rate_diff_p": 0.00018997498204485302,
+    "label_mix_total_variation": 0.021488943077281844,
+    "caveats": [
+     "unlabelled alarm: detects score-distribution shift, not error shift; a confident-but-stale level shift with flat margins is invisible here",
+     "case-mix change (different users, topics, difficulty) shifts margins without any staleness; confirm with labelled audit gold (drift_diagnosis) before recalibrating",
+     "no alarm is not evidence of no drift, especially below min_cases or when margins are saturated near 1"
+    ],
+    "basis": "margin/score distribution comparison, no gold; frozen effect-size gates in experiments/revival-2026-12-22/staleness/PROTOCOL.md",
+    "error_reference_gold_only": 0.17517517517517517,
+    "error_current_gold_only": 0.225182206584569,
+    "error_diff_gold_only": 0.05000703140939383
+   },
+   "split_half_cal_fresh": {
+    "alarm": false,
+    "level": "watch",
+    "reasons": [
+     "score distribution moved below alarm size (KS_margin=0.053, ask diff -0.014): watch, and label an audit window if it persists"
+    ],
+    "n_reference": 500,
+    "n_current": 499,
+    "score_type": "probabilities",
+    "ask_budget": 0.1,
+    "threshold": 0.08606938703908024,
+    "threshold_always_ask": false,
+    "threshold_source": "reference ask_budget=0.1 quantile",
+    "ks_margin": 0.05323046092184358,
+    "ks_margin_p": 0.4683865764674488,
+    "ks_top1": 0.04990380761523039,
+    "ks_top1_p": 0.5523161269138975,
+    "ks_entropy": 0.05044488977955908,
+    "ks_entropy_p": 0.5382819177198597,
+    "mean_margin_reference": 0.4889140724736224,
+    "mean_margin_current": 0.47360749045559225,
+    "mean_margin_diff_current_minus_reference": -0.015306582018030146,
+    "mean_top1_diff_current_minus_reference": -0.011358991472072644,
+    "mean_entropy_diff_current_minus_reference": 0.018404126416021516,
+    "ask_rate_reference": 0.1,
+    "ask_rate_current": 0.08617234468937876,
+    "ask_rate_diff_current_minus_reference": -0.013827655310621245,
+    "ask_rate_diff_p": 0.452006125193806,
+    "label_mix_total_variation": 0.07647695390781561,
+    "caveats": [
+     "unlabelled alarm: detects score-distribution shift, not error shift; a confident-but-stale level shift with flat margins is invisible here",
+     "case-mix change (different users, topics, difficulty) shifts margins without any staleness; confirm with labelled audit gold (drift_diagnosis) before recalibrating",
+     "no alarm is not evidence of no drift, especially below min_cases or when margins are saturated near 1"
+    ],
+    "basis": "margin/score distribution comparison, no gold; frozen effect-size gates in experiments/revival-2026-12-22/staleness/PROTOCOL.md",
+    "error_reference_gold_only": 0.172,
+    "error_current_gold_only": 0.17835671342685372,
+    "error_diff_gold_only": 0.006356713426853733
+   },
+   "split_half_test": {
+    "alarm": false,
+    "level": "no_alarm",
+    "reasons": [
+     "no material score-distribution shift (KS_margin=0.029, ask diff +0.010); this does not rule out a confident-but-stale error shift with flat margins"
+    ],
+    "n_reference": 1990,
+    "n_current": 1989,
+    "score_type": "probabilities",
+    "ask_budget": 0.1,
+    "threshold": 0.06143642795097887,
+    "threshold_always_ask": false,
+    "threshold_source": "reference ask_budget=0.1 quantile",
+    "ks_margin": 0.028771560163815546,
+    "ks_margin_p": 0.3777256073791818,
+    "ks_top1": 0.022734587972542464,
+    "ks_top1_p": 0.6779898370157631,
+    "ks_entropy": 0.024506393202816557,
+    "ks_entropy_p": 0.5837202938828054,
+    "mean_margin_reference": 0.39388940133101685,
+    "mean_margin_current": 0.39410712123641967,
+    "mean_margin_diff_current_minus_reference": 0.00021771990540281339,
+    "mean_top1_diff_current_minus_reference": 0.0017411846611895543,
+    "mean_entropy_diff_current_minus_reference": -0.004057005137633518,
+    "ask_rate_reference": 0.1,
+    "ask_rate_current": 0.10960281548516843,
+    "ask_rate_diff_current_minus_reference": 0.00960281548516842,
+    "ask_rate_diff_p": 0.32275427389470535,
+    "label_mix_total_variation": 0.0081710715467736,
+    "caveats": [
+     "unlabelled alarm: detects score-distribution shift, not error shift; a confident-but-stale level shift with flat margins is invisible here",
+     "case-mix change (different users, topics, difficulty) shifts margins without any staleness; confirm with labelled audit gold (drift_diagnosis) before recalibrating",
+     "no alarm is not evidence of no drift, especially below min_cases or when margins are saturated near 1"
+    ],
+    "basis": "margin/score distribution comparison, no gold; frozen effect-size gates in experiments/revival-2026-12-22/staleness/PROTOCOL.md",
+    "error_reference_gold_only": 0.21959798994974875,
+    "error_current_gold_only": 0.23076923076923078,
+    "error_diff_gold_only": 0.011171240819482037
+   }
+  }
+ },
+ "reuters21578": {
+  "unit": "months",
+  "scored_source": "cached",
+  "half_life_primary": 3.316482622252643,
+  "period_stats": {
+   "train": {
+    "label": "Mar 1987",
+    "n": 4527,
+    "error_rate": 0.013916500994035786,
+    "mean_margin": 0.8093933758690417,
+    "auroc": 0.959663196222336,
+    "age_median": -0.4740006844626968
+   },
+   "cal_fresh": {
+    "label": "Apr 1987",
+    "n": 1641,
+    "error_rate": 0.051188299817184646,
+    "mean_margin": 0.7387048524644083,
+    "auroc": 0.9483362387986666,
+    "age_median": 0.24800327021066243
+   },
+   "cal_age": {
+    "label": "Jun 1987",
+    "n": 665,
+    "error_rate": 0.04360902255639098,
+    "mean_margin": 0.7522576043443158,
+    "auroc": 0.939167208848406,
+    "age_median": 2.5775195832382694
+   },
+   "test": {
+    "label": "Oct 1987",
+    "n": 637,
+    "error_rate": 0.04866562009419152,
+    "mean_margin": 0.8207486254081581,
+    "auroc": 0.9648674544873842,
+    "age_median": 6.632965244505286
+   }
+  },
+  "plan": {
+   "schedule": "monitor",
+   "diagnosis": {
+    "diagnosis": "no_level_shift_detected",
+    "recommendation": "monitor",
+    "triggers": [],
+    "reasons": [
+     "no material level shift or budget-door drift detected on this recent window (error diff -0.008, stale ask rate 0.078 vs budget 0.100); keep auditing -- absence of a detected shift on 665 labelled recent cases is not proof of no drift"
+    ],
+    "reference": {
+     "n": 1641,
+     "n_known_gold": 1641,
+     "n_unknown_gold": 0,
+     "n_wrong": 84,
+     "n_correct": 1557,
+     "error_rate": 0.051188299817184646,
+     "error_rate_ci95": [
+      0.04153473510370531,
+      0.06293822665146573
+     ],
+     "mean_margin": 0.7387048524644083,
+     "mean_top1": 0.8170450808774845,
+     "mean_entropy": 0.300281334150586,
+     "auroc": 0.9483362387986666,
+     "overconfidence_gap": -0.13176661930533085
+    },
+    "recent": {
+     "n": 665,
+     "n_known_gold": 665,
+     "n_unknown_gold": 0,
+     "n_wrong": 29,
+     "n_correct": 636,
+     "error_rate": 0.04360902255639098,
+     "error_rate_ci95": [
+      0.03053267927042561,
+      0.06192788519537981
+     ],
+     "mean_margin": 0.7522576043443158,
+     "mean_top1": 0.8268234541563552,
+     "mean_entropy": 0.2925950133258195,
+     "auroc": 0.939167208848406,
+     "overconfidence_gap": -0.12956752328725385
+    },
+    "error_rate_diff_recent_minus_reference": -0.007579277260793667,
+    "error_rate_diff_ci95": [
+     -0.025159138874110486,
+     0.01312753418045615
+    ],
+    "mean_margin_diff_recent_minus_reference": 0.013552751879907454,
+    "auroc_diff_recent_minus_reference": -0.009169029950260588,
+    "ask_budget": 0.1,
+    "cost_ratio": 20.0,
+    "score_type": "probabilities",
+    "min_recent_gold": 200,
+    "stale_threshold": 0.20627789839952093,
+    "stale_threshold_always_ask": false,
+    "recent_threshold": 0.28294641630653883,
+    "recent_threshold_always_ask": false,
+    "ask_rate_reference_at_stale_threshold": 0.09993906154783669,
+    "ask_rate_recent_at_stale_threshold": 0.07819548872180451,
+    "ask_rate_recent_at_stale_threshold_ci95": [
+     0.06012755462337952,
+     0.10110865075605516
+    ],
+    "ask_rate_recent_at_recent_threshold": 0.09924812030075188,
+    "delta_L_recent_stale_threshold": -0.5533834586466164,
+    "delta_L_recent_recalibrated_in_sample": -0.6225563909774435,
+    "delta_L_recent_recalibrated_cross_fitted": -0.6225563909774435,
+    "delta_L_benefit_cross_fitted": 0.06917293233082711,
+    "caveats": [
+     "recent window is labelled audit data; if it was selected non-randomly (only asked cases labelled, only easy cases labelled), the level shift read here is biased",
+     "cross-fitted delta_L is in-window: the next period may drift further, so recalibration restores the threshold for the recent level, not forever",
+     "delta_L benefit is reported, not a trigger: asking over budget can price better at cost_ratio while breaking the ask budget",
+     "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+    ],
+    "basis": "labelled reference vs recent window; materiality gates frozen in experiments/revival-2026-12-22/staleness/PROTOCOL.md"
+   },
+   "learning_curve": [
+    {
+     "n_fit": 50,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.03780487804878049,
+     "p80_abs_ask_deviation": 0.044390243902439036,
+     "mean_delta_L_complement": -0.5954471544715447,
+     "mean_threshold": 0.3020253302072531,
+     "meets_criterion": false
+    },
+    {
+     "n_fit": 100,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.02876106194690266,
+     "p80_abs_ask_deviation": 0.040530973451327446,
+     "mean_delta_L_complement": -0.5860176991150443,
+     "mean_threshold": 0.262401279848397,
+     "meets_criterion": false
+    },
+    {
+     "n_fit": 200,
+     "n_repeats": 20,
+     "mean_abs_ask_deviation": 0.0167741935483871,
+     "p80_abs_ask_deviation": 0.0303225806451613,
+     "mean_delta_L_complement": -0.6043010752688172,
+     "mean_threshold": 0.29176829794073716,
+     "meets_criterion": false
+    }
+   ],
+   "candidate_sizes": [
+    50,
+    100,
+    200,
+    400,
+    800,
+    1600,
+    3200,
+    6400
+   ],
+   "tolerance_ask": 0.02,
+   "tolerance_delta": 0.02,
+   "n_repeats": 20,
+   "seed": 0,
+   "target_delta_L_cross_fitted": -0.6225563909774435,
+   "empirical_sufficient_n": null,
+   "extrapolated_sufficient_n": 179,
+   "analytic_floors": {
+    "ask_rate_floor": 865,
+    "expected_errors_floor": 688,
+    "binding_floor": 865
+   },
+   "sufficient_n": 865,
+   "sufficient_n_basis": "analytic_floor",
+   "recent_known_gold": 665,
+   "shortfall": 200,
+   "reasons": [
+    "no material level shift or budget-door drift detected on this recent window (error diff -0.008, stale ask rate 0.078 vs budget 0.100); keep auditing -- absence of a detected shift on 665 labelled recent cases is not proof of no drift"
+   ],
+   "caveats": [
+    "learning curve is in-window: it prices threshold-fitting noise on the recent level, not drift after the recent window",
+    "analytic floors assume independent cases; clustered or duplicated cases need more",
+    "sufficient_n is for the budget threshold at this ask_budget/tolerance; a cost-ratio threshold or tighter tolerance needs its own curve",
+    "recent window is labelled audit data; if it was selected non-randomly (only asked cases labelled, only easy cases labelled), the level shift read here is biased",
+    "cross-fitted delta_L is in-window: the next period may drift further, so recalibration restores the threshold for the recent level, not forever",
+    "delta_L benefit is reported, not a trigger: asking over budget can price better at cost_ratio while breaking the ask budget",
+    "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+   ],
+   "basis": "labelled reference vs recent window; materiality gates frozen in experiments/revival-2026-12-22/staleness/PROTOCOL.md"
+  },
+  "test_stale_threshold": {
+   "threshold": 0.20627789839952093,
+   "ask_rate": 0.08320251177394035,
+   "delta_L": -0.6703296703296703
+  },
+  "test_recalibrated_threshold": {
+   "threshold": 0.28294641630653883,
+   "ask_rate": 0.11145996860282574,
+   "delta_L": -0.7676609105180533
+  },
+  "test_recal_minus_stale_delta_L": -0.09733124018838302,
+  "test_recal_minus_stale_bootstrap": {
+   "mean": -0.09775745682888541,
+   "ci95": [
+    -0.2229199372056515,
+    0.0
+   ],
+   "n_boot": 2000
+  },
+  "learning_curve_check": {
+   "sufficient_n": 865,
+   "sufficient_n_basis": "analytic_floor",
+   "reachable_with_cal_age": false,
+   "m_used": 665,
+   "n_repeats": 20,
+   "test_ask_rate_mean": 0.11145996860282577,
+   "test_ask_rate_sd": 2.7755575615628914e-17,
+   "test_ask_rate_min": 0.11145996860282574,
+   "test_ask_rate_max": 0.11145996860282574,
+   "test_delta_L_mean": -0.7676609105180533,
+   "test_delta_L_sd": 0.0,
+   "full_cal_age_test": {
+    "threshold": 0.28294641630653883,
+    "ask_rate": 0.11145996860282574,
+    "delta_L": -0.7676609105180533
+   }
+  },
+  "gated_from_cal_age": {
+   "decision": "abstain",
+   "half_life": 3.316482622252643,
+   "failed_conditions": [
+    "no_within_window_gradient",
+    "no_measured_benefit"
+   ],
+   "reasons": [
+    "no_within_window_gradient: oldest-quartile error minus youngest is -0.012 (< 0.020) inside this window; a between-period level shift is not an age gradient",
+    "no_measured_benefit: matched-ask delta_L diff +0.000, permutation p=0.975 (need diff < 0 and p <= 0.050); weighting does not measurably help ranking in the asked share here",
+    "abstaining: cases returned unweighted; use plain recalibration (drift_diagnosis / recalibration_plan) for a level shift instead"
+   ],
+   "gradient_test": {
+    "n": 665,
+    "n_known_gold": 665,
+    "n_wrong": 29,
+    "n_correct": 636,
+    "half_life": 3.316482622252643,
+    "ask_budget": 0.1,
+    "cost_ratio": 20.0,
+    "score_type": "probabilities",
+    "age_q25": 2.0491558293406342,
+    "age_q75": 2.6182344664993535,
+    "decay_weight_ratio_q25_over_q75": 1.126299896268295,
+    "gradient_oldest_minus_youngest_quartile": -0.012048192771084335,
+    "gradient_ci95": [
+     -0.05509012221418986,
+     0.029071267707971783
+    ],
+    "quartiles": {
+     "n_per_quartile": 166,
+     "youngest_age_range": [
+      2.004672218419652,
+      2.0490219788577075
+     ],
+     "oldest_age_range": [
+      2.6183500646436992,
+      2.9532922655715264
+     ],
+     "error_youngest_quartile": 0.03614457831325301,
+     "error_oldest_quartile": 0.024096385542168676
+    },
+    "matched_ask_delta_L_plain": -0.6210526315789473,
+    "matched_ask_delta_L_weighted": -0.6210526315789473,
+    "matched_ask_delta_L_diff_weighted_minus_plain": 0.0,
+    "matched_ask_permutation_p": 0.9751243781094527,
+    "permuted_matched_diff_mean": 0.00015037593984962405,
+    "auroc_plain": 0.939167208848406,
+    "auroc_weighted": 0.9412817176317502,
+    "auroc_diff_weighted_minus_plain": 0.0021145087833441822,
+    "auroc_permutation_p": 0.39303482587064675,
+    "permuted_auroc_diff_mean": 0.0009672522229451253,
+    "n_permutations": 200,
+    "seed": 0,
+    "alpha": 0.05,
+    "gradient_min": 0.02,
+    "conditions": {
+     "enough_gold": true,
+     "age_spread": true,
+     "within_window_gradient": false,
+     "measured_benefit": false
+    },
+    "failed_conditions": [
+     "no_within_window_gradient",
+     "no_measured_benefit"
+    ],
+    "gate_open": false,
+    "caveats": [
+     "within-window test on labelled cases: passing here does not prove the gradient persists into the next period; re-test as new gold arrives",
+     "half-life is caller-chosen and was not searched; a different half-life is a different gate test",
+     "matched-ask delta_L is a ranking comparison at exactly ask_budget asked, not a deployable threshold",
+     "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+    ],
+    "basis": "within-window age gradient + age-permutation benefit test; frozen gate in experiments/revival-2026-12-22/staleness/PROTOCOL.md"
+   },
+   "caveat": "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+  },
+  "gated_oracle_inside_test": {
+   "decision": "abstain",
+   "half_life": 3.316482622252643,
+   "failed_conditions": [
+    "insufficient_age_spread",
+    "no_within_window_gradient",
+    "no_measured_benefit"
+   ],
+   "reasons": [
+    "insufficient_age_spread: decay-weight ratio between age quartiles is 1.007 (< 1.05); weighting would shrink margins near-uniformly and cannot rank by age",
+    "no_within_window_gradient: oldest-quartile error minus youngest is +0.006 (< 0.020) inside this window; a between-period level shift is not an age gradient",
+    "no_measured_benefit: matched-ask delta_L diff +0.000, permutation p=1.000 (need diff < 0 and p <= 0.050); weighting does not measurably help ranking in the asked share here",
+    "abstaining: cases returned unweighted; use plain recalibration (drift_diagnosis / recalibration_plan) for a level shift instead"
+   ],
+   "gradient_test": {
+    "n": 637,
+    "n_known_gold": 637,
+    "n_wrong": 31,
+    "n_correct": 606,
+    "half_life": 3.316482622252643,
+    "ask_budget": 0.1,
+    "cost_ratio": 20.0,
+    "score_type": "probabilities",
+    "age_q25": 6.6214750171115675,
+    "age_q75": 6.654856262833675,
+    "decay_weight_ratio_q25_over_q75": 1.0070010975253578,
+    "gradient_oldest_minus_youngest_quartile": 0.0062893081761006275,
+    "gradient_ci95": [
+     -0.04149772386465023,
+     0.054804881523620654
+    ],
+    "quartiles": {
+     "n_per_quartile": 159,
+     "youngest_age_range": [
+      6.604474865008746,
+      6.621469313255761
+     ],
+     "oldest_age_range": [
+      6.65490607650772,
+      6.6629549775648345
+     ],
+     "error_youngest_quartile": 0.03773584905660377,
+     "error_oldest_quartile": 0.0440251572327044
+    },
+    "matched_ask_delta_L_plain": -0.7158555729984302,
+    "matched_ask_delta_L_weighted": -0.7158555729984302,
+    "matched_ask_delta_L_diff_weighted_minus_plain": 0.0,
+    "matched_ask_permutation_p": 1.0,
+    "permuted_matched_diff_mean": 0.0,
+    "auroc_plain": 0.9648674544873842,
+    "auroc_weighted": 0.9650271478760779,
+    "auroc_diff_weighted_minus_plain": 0.00015969338869370464,
+    "auroc_permutation_p": 0.10945273631840796,
+    "permuted_auroc_diff_mean": -2.6615564782284107e-05,
+    "n_permutations": 200,
+    "seed": 0,
+    "alpha": 0.05,
+    "gradient_min": 0.02,
+    "conditions": {
+     "enough_gold": true,
+     "age_spread": false,
+     "within_window_gradient": false,
+     "measured_benefit": false
+    },
+    "failed_conditions": [
+     "insufficient_age_spread",
+     "no_within_window_gradient",
+     "no_measured_benefit"
+    ],
+    "gate_open": false,
+    "caveats": [
+     "within-window test on labelled cases: passing here does not prove the gradient persists into the next period; re-test as new gold arrives",
+     "half-life is caller-chosen and was not searched; a different half-life is a different gate test",
+     "matched-ask delta_L is a ranking comparison at exactly ask_budget asked, not a deployable threshold",
+     "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+    ],
+    "basis": "within-window age gradient + age-permutation benefit test; frozen gate in experiments/revival-2026-12-22/staleness/PROTOCOL.md"
+   },
+   "caveat": "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold"
+  },
+  "weighting_arms_test": {
+   "plain": {
+    "auroc": 0.9648674544873842,
+    "matched_ask10": {
+     "k": 64,
+     "ask_rate": 0.10047095761381476,
+     "delta_L": -0.7158555729984301,
+     "asked_error_rate": 0.40625
+    },
+    "budget_door": {
+     "threshold": 0.28294641630653883,
+     "ask_rate": 0.11145996860282574,
+     "delta_L": -0.7676609105180533
+    }
+   },
+   "always_weighted": {
+    "auroc": 0.9650271478760779,
+    "matched_ask10": {
+     "k": 64,
+     "ask_rate": 0.10047095761381476,
+     "delta_L": -0.7158555729984301,
+     "asked_error_rate": 0.40625
+    },
+    "budget_door": {
+     "threshold": 0.16329928836236005,
+     "ask_rate": 0.18838304552590268,
+     "delta_L": -0.7535321821036106
+    }
+   },
+   "gated": {
+    "auroc": 0.9648674544873842,
+    "matched_ask10": {
+     "k": 64,
+     "ask_rate": 0.10047095761381476,
+     "delta_L": -0.7158555729984301,
+     "asked_error_rate": 0.40625
+    },
+    "budget_door": {
+     "threshold": 0.28294641630653883,
+     "ask_rate": 0.11145996860282574,
+     "delta_L": -0.7676609105180533
+    }
+   }
+  },
+  "alarms": {
+   "cal_fresh_to_cal_age": {
+    "alarm": false,
+    "level": "no_alarm",
+    "reasons": [
+     "no material score-distribution shift (KS_margin=0.048, ask diff -0.022); this does not rule out a confident-but-stale error shift with flat margins"
+    ],
+    "n_reference": 1641,
+    "n_current": 665,
+    "score_type": "probabilities",
+    "ask_budget": 0.1,
+    "threshold": 0.20627789839952093,
+    "threshold_always_ask": false,
+    "threshold_source": "reference ask_budget=0.1 quantile",
+    "ks_margin": 0.047843557705965045,
+    "ks_margin_p": 0.22320253749879132,
+    "ks_top1": 0.04530613553994678,
+    "ks_top1_p": 0.2795007069988044,
+    "ks_entropy": 0.04530613553994675,
+    "ks_entropy_p": 0.2795007069988051,
+    "mean_margin_reference": 0.7387048524644083,
+    "mean_margin_current": 0.7522576043443158,
+    "mean_margin_diff_current_minus_reference": 0.013552751879907454,
+    "mean_top1_diff_current_minus_reference": 0.009778373278870656,
+    "mean_entropy_diff_current_minus_reference": -0.007686320824766502,
+    "ask_rate_reference": 0.09993906154783669,
+    "ask_rate_current": 0.07819548872180451,
+    "ask_rate_diff_current_minus_reference": -0.021743572826032176,
+    "ask_rate_diff_p": 0.1045038355088177,
+    "label_mix_total_variation": 0.2725726565041489,
+    "caveats": [
+     "unlabelled alarm: detects score-distribution shift, not error shift; a confident-but-stale level shift with flat margins is invisible here",
+     "case-mix change (different users, topics, difficulty) shifts margins without any staleness; confirm with labelled audit gold (drift_diagnosis) before recalibrating",
+     "no alarm is not evidence of no drift, especially below min_cases or when margins are saturated near 1"
+    ],
+    "basis": "margin/score distribution comparison, no gold; frozen effect-size gates in experiments/revival-2026-12-22/staleness/PROTOCOL.md",
+    "error_reference_gold_only": 0.051188299817184646,
+    "error_current_gold_only": 0.04360902255639098,
+    "error_diff_gold_only": -0.007579277260793667
+   },
+   "cal_fresh_to_test": {
+    "alarm": true,
+    "level": "alarm",
+    "reasons": [
+     "margin distribution shifted: KS=0.250 (>= 0.100), p=1.13e-25",
+     "label a recent audit window and run drift_diagnosis / recalibration_plan; this alarm used no gold and cannot say whether error moved"
+    ],
+    "n_reference": 1641,
+    "n_current": 637,
+    "score_type": "probabilities",
+    "ask_budget": 0.1,
+    "threshold": 0.20627789839952093,
+    "threshold_always_ask": false,
+    "threshold_source": "reference ask_budget=0.1 quantile",
+    "ks_margin": 0.25023031290986364,
+    "ks_margin_p": 1.126755778768573e-25,
+    "ks_top1": 0.25358814598825047,
+    "ks_top1_p": 2.3423224376665845e-26,
+    "ks_entropy": 0.2575429271694615,
+    "ks_entropy_p": 3.585294515337658e-27,
+    "mean_margin_reference": 0.7387048524644083,
+    "mean_margin_current": 0.8207486254081581,
+    "mean_margin_diff_current_minus_reference": 0.08204377294374976,
+    "mean_top1_diff_current_minus_reference": 0.05341274058053924,
+    "mean_entropy_diff_current_minus_reference": -0.0900341688308772,
+    "ask_rate_reference": 0.09993906154783669,
+    "ask_rate_current": 0.08320251177394035,
+    "ask_rate_diff_current_minus_reference": -0.01673654977389634,
+    "ask_rate_diff_p": 0.22199844526583196,
+    "label_mix_total_variation": 0.19607066564496697,
+    "caveats": [
+     "unlabelled alarm: detects score-distribution shift, not error shift; a confident-but-stale level shift with flat margins is invisible here",
+     "case-mix change (different users, topics, difficulty) shifts margins without any staleness; confirm with labelled audit gold (drift_diagnosis) before recalibrating",
+     "no alarm is not evidence of no drift, especially below min_cases or when margins are saturated near 1"
+    ],
+    "basis": "margin/score distribution comparison, no gold; frozen effect-size gates in experiments/revival-2026-12-22/staleness/PROTOCOL.md",
+    "error_reference_gold_only": 0.051188299817184646,
+    "error_current_gold_only": 0.04866562009419152,
+    "error_diff_gold_only": -0.0025226797229931236
+   },
+   "split_half_cal_fresh": {
+    "alarm": false,
+    "level": "watch",
+    "reasons": [
+     "score distribution moved below alarm size (KS_margin=0.050, ask diff +0.043): watch, and label an audit window if it persists"
+    ],
+    "n_reference": 821,
+    "n_current": 820,
+    "score_type": "probabilities",
+    "ask_budget": 0.1,
+    "threshold": 0.26747775723539957,
+    "threshold_always_ask": false,
+    "threshold_source": "reference ask_budget=0.1 quantile",
+    "ks_margin": 0.05010397789726985,
+    "ks_margin_p": 0.2480430266667811,
+    "ks_top1": 0.04529425744927365,
+    "ks_top1_p": 0.3616366952549596,
+    "ks_entropy": 0.04040878167612372,
+    "ks_entropy_p": 0.5063712576190342,
+    "mean_margin_reference": 0.7519774950781365,
+    "mean_margin_current": 0.7254160237011512,
+    "mean_margin_diff_current_minus_reference": -0.02656147137698528,
+    "mean_top1_diff_current_minus_reference": -0.01642764951102249,
+    "mean_entropy_diff_current_minus_reference": 0.015023305857578495,
+    "ask_rate_reference": 0.09987819732034105,
+    "ask_rate_current": 0.14268292682926828,
+    "ask_rate_diff_current_minus_reference": 0.04280472950892723,
+    "ask_rate_diff_p": 0.007909180908836737,
+    "label_mix_total_variation": 0.037279046968301574,
+    "caveats": [
+     "unlabelled alarm: detects score-distribution shift, not error shift; a confident-but-stale level shift with flat margins is invisible here",
+     "case-mix change (different users, topics, difficulty) shifts margins without any staleness; confirm with labelled audit gold (drift_diagnosis) before recalibrating",
+     "no alarm is not evidence of no drift, especially below min_cases or when margins are saturated near 1"
+    ],
+    "basis": "margin/score distribution comparison, no gold; frozen effect-size gates in experiments/revival-2026-12-22/staleness/PROTOCOL.md",
+    "error_reference_gold_only": 0.047503045066991476,
+    "error_current_gold_only": 0.054878048780487805,
+    "error_diff_gold_only": 0.0073750037134963295
+   },
+   "split_half_test": {
+    "alarm": false,
+    "level": "watch",
+    "reasons": [
+     "score distribution moved below alarm size (KS_margin=0.059, ask diff +0.013): watch, and label an audit window if it persists"
+    ],
+    "n_reference": 319,
+    "n_current": 318,
+    "score_type": "probabilities",
+    "ask_budget": 0.1,
+    "threshold": 0.26005337769004544,
+    "threshold_always_ask": false,
+    "threshold_source": "reference ask_budget=0.1 quantile",
+    "ks_margin": 0.059245677332860125,
+    "ks_margin_p": 0.6182995443973944,
+    "ks_top1": 0.0681276000078862,
+    "ks_top1_p": 0.4376588385499528,
+    "ks_entropy": 0.06812760000788626,
+    "ks_entropy_p": 0.43765883854995186,
+    "mean_margin_reference": 0.8328828474381361,
+    "mean_margin_current": 0.8085762454472684,
+    "mean_margin_diff_current_minus_reference": -0.02430660199086776,
+    "mean_top1_diff_current_minus_reference": -0.017058861771519385,
+    "mean_entropy_diff_current_minus_reference": 0.025001424125015326,
+    "ask_rate_reference": 0.09717868338557993,
+    "ask_rate_current": 0.11006289308176101,
+    "ask_rate_diff_current_minus_reference": 0.012884209696181079,
+    "ask_rate_diff_p": 0.593677346297972,
+    "label_mix_total_variation": 0.09516768202519667,
+    "caveats": [
+     "unlabelled alarm: detects score-distribution shift, not error shift; a confident-but-stale level shift with flat margins is invisible here",
+     "case-mix change (different users, topics, difficulty) shifts margins without any staleness; confirm with labelled audit gold (drift_diagnosis) before recalibrating",
+     "no alarm is not evidence of no drift, especially below min_cases or when margins are saturated near 1"
+    ],
+    "basis": "margin/score distribution comparison, no gold; frozen effect-size gates in experiments/revival-2026-12-22/staleness/PROTOCOL.md",
+    "error_reference_gold_only": 0.047021943573667714,
+    "error_current_gold_only": 0.050314465408805034,
+    "error_diff_gold_only": 0.00329252183513732
+   }
+  }
+ }
+}

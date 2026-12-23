@@ -30,6 +30,25 @@ The intended workflow is triage: flagged cases rank first for a
 human to look at (triage_anomalies), ahead of merely uncertain
 cases, because a gamed certain case is exactly the one the gate
 would commit without asking.
+
+Candidate-count revival (2026-12-22): measured clean flag rates
+were 81.3% at 3 candidates and 28.7% at 4, against 1.4% at ~9
+and 0.8% at 10, driven by near-duplicate / repeated-pattern
+geometry in 2-3 centred dimensions; the exact-duplicate hash
+(100% detection everywhere) and the perfect-margin quantile
+check transferred. So by default (small_candidate_policy="auto")
+near-duplicate and repeated-pattern checks do not run on cases
+with <= SMALL_CANDIDATE_MAX (4) candidates, exact-duplicate and
+perfect checks still do, and the disabling is stated in the
+summary, warnings, and markdown report -- never silent.
+calibrate_anomaly_thresholds() chooses stricter near/pattern
+thresholds on a user-supplied clean sample so the checks can be
+re-enabled at low candidate count with evidence, and
+near-duplicate candidate pairs come from sorted neighbourhoods
+(cases next to each other in margin / direction order) rather
+than first-come bucket representatives, which missed appended
+copies in dense buckets (11.5-18% recall where copies were
+directly cosine-near their originals).
 """
 
 import bisect
@@ -59,13 +78,26 @@ ANOMALY_KINDS = (
     "repeated_pattern",
 )
 
-# Coarse bucket width in probability units for near-duplicate
-# candidate generation, combined with the top and runner-up
-# candidate identities. One grid: a pair crossing a cell boundary
-# (or swapping runner-up with third place under jitter) can miss
-# each other -- approximate recall, stated wherever the bound is
-# stated. The exact-duplicate hash has no such miss.
-_BUCKET_WIDTH = 0.1
+# Cases with at most this many candidates do not get
+# near-duplicate / repeated-pattern checks under the default
+# policy: measured clean saturation at 3-4 candidates, measured
+# usable at ~9-10, 5-8 unmeasured (calibrate, do not assume).
+SMALL_CANDIDATE_MAX = 4
+SMALL_CANDIDATE_POLICIES = ("auto", "always", "never")
+
+# Calibration grids: stricter than defaults only, never looser.
+# Cosine steps shrink 1 - cosine; pattern steps first refine the
+# rounding, then raise the group size. Each step is stricter
+# than the last, so the first step meeting a clean-rate budget
+# is the least strict one that does.
+_CALIBRATION_COSINES = (0.999, 0.9995, 0.9999, 0.99995,
+                        0.99999, 0.999999)
+_CALIBRATION_PATTERN_PATH = ((3, 3), (4, 3), (5, 3), (6, 3),
+                             (6, 5), (6, 10), (6, 20), (6, 50))
+# Re-enabling checks at low candidate count on calibration
+# evidence requires at least this many low-candidate clean cases.
+_CALIBRATION_MIN_LOW = 100
+
 _PEER_SAMPLE = 5
 # Dense aligned vectors (C-speed dot products) up to this many
 # distinct candidates in the batch; beyond it, sparse dicts.
@@ -177,9 +209,10 @@ def _fmt(value):
 
 class _Case(object):
     __slots__ = ("index", "values", "labels", "tokens", "probs",
-                 "margin", "top1", "choice", "runner_up",
+                 "margin", "top1", "choice", "runner_up", "ranked",
                  "top1_prob", "margin_prob", "perfect_margin",
                  "perfect_top1", "vec", "norm", "mask",
+                 "unit_top", "unit_runner", "unit_third",
                  "exact_key", "pattern_key")
 
     def __init__(self, index, values, labels, score_type,
@@ -199,6 +232,7 @@ class _Case(object):
         self.choice = sig["choice"]
         ranked = sorted(range(len(probs)),
                         key=lambda i: (-probs[i], i))
+        self.ranked = tuple(ranked)
         self.runner_up = ranked[1]
         self.top1_prob = probs[ranked[0]]
         self.margin_prob = probs[ranked[0]] - probs[ranked[1]]
@@ -215,6 +249,20 @@ class _Case(object):
         self.vec = dict(zip(self.tokens, centred))
         self.norm = math.sqrt(sum(v * v for v in centred))
         self.mask = None
+        # Centred unit-vector coordinates of winner / runner-up:
+        # sorting keys for the runner-up-swap-tolerant
+        # neighbourhood ordering. A jittered copy keeps both
+        # coordinates almost unchanged even when probabilities
+        # saturate at 1.0.
+        if self.norm > 0.0:
+            self.unit_top = centred[self.choice] / self.norm
+            self.unit_runner = centred[self.runner_up] / self.norm
+            self.unit_third = (centred[ranked[2]] / self.norm
+                               if len(ranked) > 2 else 0.0)
+        else:
+            self.unit_top = 0.0
+            self.unit_runner = 0.0
+            self.unit_third = 0.0
         # Exact/rounded hash of the raw vector, label-aligned so
         # candidate order in the log does not matter. The sorted
         # token order is cached per token tuple (flat-label
@@ -235,13 +283,237 @@ class _Case(object):
         )
 
 
+def _near_pattern_eligible(case, policy):
+    """Whether near-duplicate / pattern checks may flag a case."""
+    if policy == "always":
+        return True
+    if policy == "never":
+        return False
+    return len(case.values) > SMALL_CANDIDATE_MAX
+
+
+def _prepare_vectors(parsed):
+    """Densify centred vectors when the candidate universe is
+    moderate: tuple dot products via sum(map(mul, ...)) run at
+    C speed, dict intersection does not. Missing candidates are
+    0 (the centre) in both representations. Returns
+    (dense, aligned_all)."""
+    universe = {}
+    for case in parsed:
+        for token in case.tokens:
+            if token not in universe:
+                universe[token] = len(universe)
+    dense = len(universe) <= _DENSE_UNIVERSE_MAX
+    aligned_all = dense and all(
+        len(case.tokens) == len(universe) for case in parsed)
+    if dense:
+        for case in parsed:
+            vec = [0.0] * len(universe)
+            mask = 0
+            for token, value in case.vec.items():
+                pos = universe[token]
+                vec[pos] = value
+                mask |= 1 << pos
+            case.vec = tuple(vec)
+            case.mask = mask
+    return dense, aligned_all
+
+
+def _neighbour_windows(budget):
+    """Split the per-case comparison budget between the sorted
+    ordering (first, rounded up) and the partition tree."""
+    if budget == 1:
+        return (1, 0)
+    return ((budget + 1) // 2, budget // 2)
+
+
+def _partition_leaves(members, features, leaf_size):
+    """Deterministic kd-style partition of case indices.
+
+    Recursively split a group at the median of its widest-spread
+    standardised feature until leaves hold at most leaf_size
+    cases. A jittered copy's features are almost identical to
+    its original's, so the pair shares a leaf unless a split
+    threshold falls between them.
+    """
+    leaves = []
+    stack = [list(members)]
+    while stack:
+        group = stack.pop()
+        if len(group) <= leaf_size:
+            leaves.append(group)
+            continue
+        dim = 0
+        widest = -1.0
+        for d in range(len(features[group[0]])):
+            lo = min(features[i][d] for i in group)
+            hi = max(features[i][d] for i in group)
+            if hi - lo > widest:
+                widest = hi - lo
+                dim = d
+        group.sort(key=lambda i: (features[i][dim], i))
+        mid = len(group) // 2
+        stack.append(group[:mid])
+        stack.append(group[mid:])
+    return leaves
+
+
+def _near_candidate_pairs(parsed, eligible, budget):
+    """Candidate pairs for near-duplicates, bounded by budget.
+
+    Two generators share the per-case comparison budget
+    (max_representatives), because each covers the other's
+    dense-group miss:
+
+    - Sorted neighbourhood (half, rounded up): group by (top,
+      runner-up) candidate, sort by perfect-margin then
+      perfect-top1 in unsaturated units (saturated cases still
+      order by their tail), pair each case with the next W
+      cases. A jittered copy sorts next to its original when
+      the margin ordering is informative.
+    - Partition tree (half, rounded down): within each
+      top-candidate group, kd-style partition over standardised
+      features (perfect-margin, perfect-top1, centred
+      unit-vector coordinates of winner / runner-up / third)
+      into leaves of at most tree_budget + 1 cases, all pairs
+      within a leaf. Multi-dimensional closeness finds the
+      original when one-dimensional sorted rank is crowded out
+      by a dense group with narrow sorting scalars -- the
+      failure first-come bucket representatives had for
+      appended copies, and sorted order alone retains in
+      very dense groups.
+
+    Pairs are deduplicated, so total pairs <= budget * n.
+    A top-candidate swap under jitter groups the pair in
+    neither generator and can still be missed, as can a pair
+    separated by a partition threshold and beyond the sorted
+    window; those misses are stated wherever recall is stated.
+
+    Returns (pair_keys, diagnostics) with pair_keys a set of
+    i * n + j ints, i < j, n = len(parsed).
+    """
+    n = len(parsed)
+    window, tree_budget = _neighbour_windows(budget)
+    groups1 = defaultdict(list)
+    top_groups = defaultdict(list)
+    for i in eligible:
+        case = parsed[i]
+        groups1[(case.tokens[case.choice],
+                 case.tokens[case.runner_up])].append(i)
+        top_groups[case.tokens[case.choice]].append(i)
+    pairs = set()
+
+    def add_pair(i, j):
+        pairs.add(i * n + j if i < j else j * n + i)
+
+    for members in groups1.values():
+        members.sort(key=lambda i: (parsed[i].perfect_margin,
+                                    parsed[i].perfect_top1, i))
+        for pos, i in enumerate(members):
+            for j in members[pos + 1:pos + 1 + window]:
+                add_pair(i, j)
+    leaf_size = tree_budget + 1 if tree_budget else 0
+    if tree_budget and eligible:
+        raw = {}
+        for i in eligible:
+            case = parsed[i]
+            raw[i] = (case.perfect_margin, case.perfect_top1,
+                      case.unit_top, case.unit_runner,
+                      case.unit_third)
+        dims = len(raw[eligible[0]])
+        # Robust standardisation (median / IQR, clipped): with
+        # mean/sd, a near-constant feature turns jittered copies
+        # into outliers that splits isolate from their
+        # originals. A zero-IQR feature carries no ordering
+        # information on clean cases and is dropped.
+        centres = []
+        scales = []
+        for d in range(dims):
+            vals = sorted(raw[i][d] for i in eligible)
+            centres.append(_quantile(vals, 0.5))
+            iqr = _quantile(vals, 0.75) - _quantile(vals, 0.25)
+            scales.append(iqr / 1.349 if iqr > 0.0 else 0.0)
+        features = {
+            i: tuple(
+                max(-6.0, min(6.0,
+                              (raw[i][d] - centres[d])
+                              / scales[d]))
+                if scales[d] > 0.0 else 0.0
+                for d in range(dims))
+            for i in eligible}
+        for members in top_groups.values():
+            for leaf in _partition_leaves(members, features,
+                                          leaf_size):
+                for pos, i in enumerate(leaf):
+                    for j in leaf[pos + 1:]:
+                        add_pair(i, j)
+    cap_hits = sum(len(members) for members in top_groups.values()
+                   if len(members) - 1 > budget)
+    diagnostics = {
+        "buckets": len(groups1),
+        "top_groups": len(top_groups),
+        "representative_cap_hits": cap_hits,
+        "neighbour_window_cap_hits": cap_hits,
+        "neighbour_windows": [window, tree_budget],
+        "partition_leaf_size": leaf_size,
+        "near_duplicate_eligible_cases": len(eligible),
+    }
+    return pairs, diagnostics
+
+
+def _pair_cosine(case, other, dense, aligned_all):
+    """Centred log-space cosine, or None when the pair shares
+    too few candidates to have a tail identity to compare."""
+    if case.norm == 0.0 or other.norm == 0.0:
+        return None
+    min_overlap = min(len(case.tokens),
+                      max(2, (len(case.tokens) + 1) // 2))
+    min_overlap_other = min(len(other.tokens),
+                            max(2, (len(other.tokens) + 1) // 2))
+    if dense:
+        if not aligned_all:
+            overlap = bin(case.mask & other.mask).count("1")
+            if overlap < min_overlap \
+                    or overlap < min_overlap_other:
+                return None
+        dot = sum(map(operator.mul, case.vec, other.vec))
+    else:
+        small, big = (case.vec, other.vec) \
+            if len(case.vec) <= len(other.vec) \
+            else (other.vec, case.vec)
+        dot = 0.0
+        overlap = 0
+        get = big.get
+        for token, value in small.items():
+            other_value = get(token)
+            if other_value is not None:
+                overlap += 1
+                dot += value * other_value
+        if overlap < min_overlap or overlap < min_overlap_other:
+            return None
+    return dot / (case.norm * other.norm)
+
+
+def _wilson_interval(count, n, z=1.959964):
+    """Wilson score interval for a binomial rate."""
+    if n == 0:
+        return (None, None)
+    p = count / n
+    denom = 1.0 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1.0 - p) / n
+                         + z * z / (4 * n * n)) / denom
+    return (max(0.0, centre - half), min(1.0, centre + half))
+
+
 def anomaly_flags(cases, labels=None, reference_cases=None,
                   case_ids=None, score_type="logits",
                   quantile=0.995, min_reference=50,
                   duplicate_decimals=6,
                   near_duplicate_cosine=0.999,
                   pattern_decimals=3, min_pattern_count=3,
-                  max_representatives=8):
+                  max_representatives=8,
+                  small_candidate_policy="auto"):
     """Flag suspiciously perfect / duplicated / repeated cases.
 
     cases: score lists (lists, tuples, numpy arrays), one per
@@ -276,26 +548,49 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
     Duplicate/pattern checks run within `cases` only (the
     reference supplies a distribution, not a watchlist).
     Exact duplicates hash the raw vector rounded to
-    duplicate_decimals. Near-duplicates are cosine >=
-    near_duplicate_cosine in centred log space (centred logits,
-    centred log-probabilities, or centred raw scores), aligned
-    by candidate, missing candidates imputed at the centre.
+    duplicate_decimals and run at every candidate count.
+    Near-duplicates are cosine >= near_duplicate_cosine in
+    centred log space (centred logits, centred
+    log-probabilities, or centred raw scores), aligned by
+    candidate, missing candidates imputed at the centre.
     Probability-space cosine is not used: saturated cases all
     have vector ~[1, 0, ...] and would flag each other en masse;
-    identity lives in the tail logits. Candidate pairs come from
-    coarse buckets (top candidate x runner-up x quantised
-    top1/margin probability) and each case is compared only
-    against up to max_representatives representatives per
-    bucket, so cosine comparisons are bounded by
-    max_representatives * n -- linear, not O(n^2), at 100k cases
-    and beyond; the actual comparison count is in
-    summary["diagnostics"]. The price is approximate recall: a
-    near-duplicate pair that crosses bucket cells, swaps
-    runner-up under jitter, or matches only a non-representative
-    member of a full bucket can be missed. The exact hash misses
-    nothing at its rounding. Repeated patterns share the full ranked candidate
-    order and the ranked probability vector rounded to
-    pattern_decimals, in a group of at least min_pattern_count.
+    identity lives in the tail logits. Candidate pairs come
+    from two generators sharing the comparison budget: a sorted
+    neighbourhood (grouped by top/runner-up candidate, ordered
+    by unsaturated margin/top1) and a deterministic partition
+    tree within each top-candidate group over standardised
+    margin/top1/unit-vector-coordinate features, so cosine
+    comparisons are bounded by max_representatives * n --
+    linear, not O(n^2), at 100k cases and beyond; the actual
+    comparison count is in summary["diagnostics"]. Both exist
+    to make an appended jittered copy meet its original inside
+    a dense group, where first-come bucket representatives
+    rarely included the original and one-dimensional sorted
+    rank can be crowded out. The price is still approximate
+    recall: a pair whose top candidate swaps under jitter,
+    separated by a partition threshold and beyond the sorted
+    window, or whose cosine itself falls below the threshold
+    can be missed. The exact hash misses
+    nothing at its rounding. Repeated patterns share the full
+    ranked candidate order and the ranked probability vector
+    rounded to pattern_decimals, in a group of at least
+    min_pattern_count.
+
+    small_candidate_policy: "auto" (default) disables the
+    near-duplicate and repeated-pattern checks for cases with
+    <= SMALL_CANDIDATE_MAX (4) candidates, where measured clean
+    flag rates saturated (28.7% at 4 candidates, 81.3% at 3,
+    vs 1.4% at ~9 and 0.8% at 10; 5-8 unmeasured, so not
+    disabled and not claimed safe). Eligibility is per case: a
+    pair/group is eligible only if every member has > 4
+    candidates. Exact-duplicate and perfect checks still run.
+    "always" runs near/pattern at every candidate count (use
+    with calibrated thresholds -- see
+    calibrate_anomaly_thresholds); "never" disables them for
+    all cases. Whenever a check is disabled for any case the
+    summary names it in summary["disabled_checks"], a warning
+    is issued, and the markdown report states it.
 
     Returns {"rows": [...], "summary": {...}, "caveat": ...}.
     Rows are in original order; each carries flagged (bool),
@@ -306,8 +601,8 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
     basis, and the caveat -- so a row copied into a queue or a
     spreadsheet cannot be misread as a verdict. Summary carries
     n, n_flagged, flag_rate, per-kind counts/rates, the reference
-    description and cuts, parameters, diagnostics, warnings, and
-    the caveat.
+    description and cuts, parameters, candidate-count policy and
+    any disabled checks, diagnostics, warnings, and the caveat.
     """
     _validate_score_type(score_type)
     quantile = _as_finite_float(quantile, "quantile")
@@ -329,6 +624,10 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
         raise ValueError(
             "near_duplicate_cosine must be in (0, 1], got %r"
             % (near_duplicate_cosine,))
+    if small_candidate_policy not in SMALL_CANDIDATE_POLICIES:
+        raise ValueError(
+            "small_candidate_policy must be one of %r, got %r"
+            % (SMALL_CANDIDATE_POLICIES, small_candidate_policy))
 
     cases = list(cases)
     if not cases:
@@ -357,15 +656,58 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
     warnings_list = []
     lengths = sorted(len(c.values) for c in parsed)
     median_candidates = lengths[len(lengths) // 2] if lengths else 0
-    if median_candidates <= 4:
+    n_low_candidate = sum(
+        1 for c in parsed if len(c.values) <= SMALL_CANDIDATE_MAX)
+    eligible = [c.index for c in parsed
+                if _near_pattern_eligible(
+                    c, small_candidate_policy)]
+    disabled_checks = []
+    if small_candidate_policy == "never":
+        n_affected = n
+        reason = ("small_candidate_policy='never': near-duplicate "
+                  "and repeated-pattern checks disabled for all "
+                  "cases; exact-duplicate and perfect-margin/top1 "
+                  "checks still run")
+    elif small_candidate_policy == "auto" and n_low_candidate:
+        n_affected = n_low_candidate
+        reason = (
+            "small candidate sets: near-duplicate and "
+            "repeated-pattern checks auto-disabled for %d of %d "
+            "cases with <= %d candidates, where the defaults "
+            "saturate on clean data (measured clean flag rates "
+            "28.7%% at 4 candidates / 81.3%% at 3, vs 1.4%% at "
+            "~9 and 0.8%% at 10, 2026-12-22); exact-duplicate "
+            "and perfect-margin/top1 checks still run on those "
+            "cases. Re-enable with "
+            "small_candidate_policy='always' only with "
+            "thresholds calibrated on a clean sample "
+            "(calibrate_anomaly_thresholds)"
+            % (n_low_candidate, n, SMALL_CANDIDATE_MAX))
+    else:
+        n_affected = 0
+        reason = None
+    if n_affected:
+        for kind in ("near_duplicate_vector", "repeated_pattern"):
+            disabled_checks.append({
+                "kind": kind,
+                "policy": small_candidate_policy,
+                "small_candidate_max": SMALL_CANDIDATE_MAX,
+                "n_cases_affected": n_affected,
+                "reason": reason,
+            })
+        warnings_list.append(reason)
+        warnings.warn(reason, UserWarning, stacklevel=2)
+    elif small_candidate_policy == "always" \
+            and median_candidates <= SMALL_CANDIDATE_MAX:
         message = (
-            "small candidate sets (median %d candidates): the "
-            "near-duplicate and repeated-pattern defaults "
-            "saturate on clean data at 3-4 candidates (measured "
-            "clean flag rates 29%% AG News / 81%% FEVER, "
-            "2026-12-22 extension); raise near_duplicate_cosine "
-            "/ min_pattern_count or read those kinds as "
-            "geometry, not suspicion" % median_candidates)
+            "small candidate sets (median %d candidates) with "
+            "small_candidate_policy='always': the near-duplicate "
+            "and repeated-pattern defaults saturate on clean "
+            "data at 3-4 candidates (measured clean flag rates "
+            "28.7%% at 4 candidates / 81.3%% at 3, 2026-12-22); "
+            "use thresholds calibrated on a clean sample "
+            "(calibrate_anomaly_thresholds) or read those kinds "
+            "as geometry, not suspicion" % median_candidates)
         warnings_list.append(message)
         warnings.warn(message, UserWarning, stacklevel=2)
     # ---- reference distribution for the perfect check ----------
@@ -532,98 +874,28 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
                 "duplicate_decimals": duplicate_decimals,
             }, 1.0)
 
-    # ---- near-duplicate vectors (bucketed cosine) --------------
-    # Densify centred vectors when the candidate universe is
-    # moderate: tuple dot products via sum(map(mul, ...)) run at
-    # C speed, dict intersection does not. Missing candidates
-    # are 0 (the centre) in both representations.
-    universe = {}
-    for case in parsed:
-        for token in case.tokens:
-            if token not in universe:
-                universe[token] = len(universe)
-    dense = len(universe) <= _DENSE_UNIVERSE_MAX
-    aligned_all = dense and all(
-        len(case.tokens) == len(universe) for case in parsed)
-    if dense:
-        for case in parsed:
-            vec = [0.0] * len(universe)
-            mask = 0
-            for token, value in case.vec.items():
-                pos = universe[token]
-                vec[pos] = value
-                mask |= 1 << pos
-            case.vec = tuple(vec)
-            case.mask = mask
-    buckets = {}
+    # ---- near-duplicate vectors (sorted neighbourhoods) ------
+    dense, aligned_all = _prepare_vectors(parsed)
+    pair_keys, near_diag = _near_candidate_pairs(
+        parsed, eligible, max_representatives)
     comparisons = 0
-    cap_hits = 0
     # Per case: [best_cosine, best_peer, distinct matched peers].
-    # Peer identity is not stored per case (a popular
-    # representative could accumulate O(n) peers); pairs are
-    # counted once, when discovered.
     near = [[0.0, None, 0] for _ in range(n)]
-    width = _BUCKET_WIDTH
-    mul = operator.mul
-    for case in parsed:
-        bucket_key = (
-            case.tokens[case.choice],
-            case.tokens[case.runner_up],
-            int(case.top1_prob / width),
-            int(case.margin_prob / width))
-        reps = buckets.setdefault(bucket_key, [])
-        matched = False
-        # Minimum shared candidates: a pair sharing only the
-        # winner has no tail identity to compare.
-        min_overlap = min(len(case.tokens),
-                          max(2, (len(case.tokens) + 1) // 2))
-        for rep_index in reps:
-            rep = parsed[rep_index]
-            if case.norm == 0.0 or rep.norm == 0.0:
-                continue
-            if dense:
-                if not aligned_all:
-                    overlap = bin(case.mask & rep.mask).count("1")
-                    if overlap < min_overlap or overlap < min(
-                            len(rep.tokens),
-                            max(2, (len(rep.tokens) + 1) // 2)):
-                        continue
-                comparisons += 1
-                cos = sum(map(mul, case.vec, rep.vec)) / (
-                    case.norm * rep.norm)
-            else:
-                small, big = (case.vec, rep.vec) \
-                    if len(case.vec) <= len(rep.vec) \
-                    else (rep.vec, case.vec)
-                dot = 0.0
-                overlap = 0
-                get = big.get
-                for token, value in small.items():
-                    other = get(token)
-                    if other is not None:
-                        overlap += 1
-                        dot += value * other
-                if overlap < min_overlap or overlap < min(
-                        len(rep.tokens),
-                        max(2, (len(rep.tokens) + 1) // 2)):
-                    continue
-                comparisons += 1
-                cos = dot / (case.norm * rep.norm)
-            if cos >= near_duplicate_cosine:
-                matched = True
-                near[case.index][2] += 1
-                near[rep_index][2] += 1
-                for a, b in ((case.index, rep_index),
-                             (rep_index, case.index)):
-                    entry = near[a]
-                    if cos > entry[0]:
-                        entry[0] = cos
-                        entry[1] = b
-        if not matched:
-            if len(reps) < max_representatives:
-                reps.append(case.index)
-            else:
-                cap_hits += 1
+    for pair_key in pair_keys:
+        i, j = divmod(pair_key, n)
+        cos = _pair_cosine(parsed[i], parsed[j], dense,
+                           aligned_all)
+        if cos is None:
+            continue
+        comparisons += 1
+        if cos >= near_duplicate_cosine:
+            near[i][2] += 1
+            near[j][2] += 1
+            for a, b in ((i, j), (j, i)):
+                entry = near[a]
+                if cos > entry[0]:
+                    entry[0] = cos
+                    entry[1] = b
     for case in parsed:
         best_cos, best_peer, match_count = near[case.index]
         if best_peer is not None:
@@ -645,8 +917,8 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
 
     # ---- repeated identical patterns ---------------------------
     pattern_groups = defaultdict(list)
-    for case in parsed:
-        pattern_groups[case.pattern_key].append(case.index)
+    for i in eligible:
+        pattern_groups[parsed[i].pattern_key].append(i)
     pattern_group_no = 0
     for key in sorted(pattern_groups,
                       key=lambda k: pattern_groups[k][0]):
@@ -740,13 +1012,32 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
             "pattern_decimals": pattern_decimals,
             "min_pattern_count": min_pattern_count,
             "max_representatives": max_representatives,
+            "small_candidate_policy": small_candidate_policy,
+            "small_candidate_max": SMALL_CANDIDATE_MAX,
         },
+        "candidate_count_policy": {
+            "policy": small_candidate_policy,
+            "small_candidate_max": SMALL_CANDIDATE_MAX,
+            "median_candidates": median_candidates,
+            "n_cases_at_or_below_threshold": n_low_candidate,
+            "n_near_pattern_eligible": len(eligible),
+        },
+        "disabled_checks": disabled_checks,
         "diagnostics": {
             "near_duplicate_comparisons": comparisons,
             "comparisons_per_case": comparisons / n,
             "comparison_bound_per_case": max_representatives,
-            "buckets": len(buckets),
-            "representative_cap_hits": cap_hits,
+            "buckets": near_diag["buckets"],
+            "representative_cap_hits":
+                near_diag["representative_cap_hits"],
+            "neighbour_window_cap_hits":
+                near_diag["neighbour_window_cap_hits"],
+            "neighbour_windows": near_diag["neighbour_windows"],
+            "top_groups": near_diag["top_groups"],
+            "partition_leaf_size":
+                near_diag["partition_leaf_size"],
+            "near_duplicate_eligible_cases":
+                near_diag["near_duplicate_eligible_cases"],
             "exact_duplicate_groups": dup_group_no,
             "repeated_pattern_groups": pattern_group_no,
         },
@@ -755,6 +1046,279 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
         "caveat": ANOMALY_CAVEAT,
     }
     return {"rows": rows, "summary": summary, "caveat": ANOMALY_CAVEAT}
+
+
+def calibrate_anomaly_thresholds(clean_cases, labels=None,
+                                 score_type="logits",
+                                 target_rate=0.01,
+                                 max_representatives=8):
+    """Choose near-duplicate / pattern thresholds on a clean sample.
+
+    clean_cases are score lists the caller asserts are clean
+    (trusted / earlier / calibration batch, same shapes and
+    labels conventions as anomaly_flags). If the sample contains
+    gaming, calibration calibrates it away -- the result states
+    this, because no threshold choice can tell a clean sample
+    from a gamed one.
+
+    target_rate is the budget for the union of near-duplicate +
+    repeated-pattern clean flag rate, split evenly between the
+    two kinds. The near-duplicate cosine is the least strict
+    grid point (0.999, 0.9995, 0.9999, 0.99995, 0.99999,
+    0.999999 -- never looser than the default) whose clean rate
+    on this sample is <= target_rate / 2, measured with the same
+    sorted-neighbourhood candidate pairs anomaly_flags uses, so
+    the measured rate is the rate the detector would produce on
+    this sample, approximate recall included. The pattern
+    setting is the first step of a strictly tightening path --
+    (pattern_decimals, min_pattern_count) (3,3), (4,3), (5,3),
+    (6,3), (6,5), (6,10), (6,20), (6,50) -- meeting its budget.
+    If no grid point / path step meets its budget, the strictest
+    is returned with meets_target=False; widening the search
+    until something passes would hide exactly the distributions
+    where these checks cannot be made to work.
+
+    The exact-duplicate clean rate is reported as a floor:
+    exact hashing is kept by design and calibration cannot
+    remove genuinely repeated vectors (coarse features can make
+    that floor large). The perfect-margin quantile check is not
+    calibrated here; it is already reference-quantile based.
+
+    Returns a dict whose "parameters" can be passed straight to
+    anomaly_flags (**parameters, plus labels/reference_cases).
+    It recommends small_candidate_policy="always" only when the
+    calibrated union rate meets target_rate on the whole sample
+    AND on a low-candidate subset of at least 100 cases with
+    <= SMALL_CANDIDATE_MAX candidates; otherwise "auto", with
+    the calibrated thresholds still applying above the
+    threshold. Rates are in-sample for threshold selection and
+    therefore optimistic; the Wilson interval and warnings say
+    how much room that leaves. Detection-only caveat applies:
+    calibrated thresholds control review workload on clean data,
+    they do not make flags proof of anything.
+    """
+    _validate_score_type(score_type)
+    target_rate = _as_finite_float(target_rate, "target_rate")
+    if not 0.0 < target_rate < 1.0:
+        raise ValueError("target_rate must be in (0, 1), got %r"
+                         % (target_rate,))
+    max_representatives = _validate_int(
+        max_representatives, "max_representatives", 1)
+    clean_cases = list(clean_cases)
+    if not clean_cases:
+        raise ValueError("need at least one clean case")
+    n = len(clean_cases)
+    labels = _normalise_labels(labels, clean_cases)
+    order_cache = {}
+    parsed = [_Case(i, _as_list(scores), labels[i], score_type,
+                    6, 3, order_cache)
+              for i, scores in enumerate(clean_cases)]
+    kind_budget = target_rate / 2.0
+    warnings_list = [
+        "calibration trusts the caller's assertion that these "
+        "%d cases are clean; gaming inside the sample is "
+        "calibrated away, not detected" % n,
+        "calibration rates are in-sample for threshold "
+        "selection and optimistic; measure the flag rate on a "
+        "held-out clean slice before trusting the thresholds",
+    ]
+    if n * target_rate < 10:
+        warnings_list.append(
+            "small calibration sample for this target: n=%d, "
+            "target_rate=%s is %.3g cases, so the chosen "
+            "thresholds rest on a handful of flags and the "
+            "held-out rate can differ materially"
+            % (n, _fmt(target_rate), n * target_rate))
+
+    candidate_counts = {}
+    for case in parsed:
+        key = len(case.values)
+        candidate_counts[key] = candidate_counts.get(key, 0) + 1
+    low_indices = [c.index for c in parsed
+                   if len(c.values) <= SMALL_CANDIDATE_MAX]
+
+    # Exact-duplicate floor (kept by design, not calibrated).
+    exact_groups = defaultdict(list)
+    for case in parsed:
+        exact_groups[case.exact_key].append(case.index)
+    exact_flagged = [False] * n
+    for members in exact_groups.values():
+        if len(members) >= 2:
+            for i in members:
+                exact_flagged[i] = True
+    exact_rate = sum(exact_flagged) / n
+    if exact_rate > target_rate:
+        warnings_list.append(
+            "exact-duplicate clean rate %.4f on this sample "
+            "already exceeds target_rate=%s: identical score "
+            "vectors recur naturally here (coarse features / "
+            "genuinely repeated inputs), exact hashing is kept "
+            "by design, and no near/pattern threshold can bring "
+            "the overall clean flag rate to target"
+            % (exact_rate, _fmt(target_rate)))
+
+    # Near-duplicate: best cosine per case over the same
+    # candidate pairs the detector compares, then threshold it.
+    dense, aligned_all = _prepare_vectors(parsed)
+    pair_keys, near_diag = _near_candidate_pairs(
+        parsed, list(range(n)), max_representatives)
+    best_cosine = [None] * n
+    comparisons = 0
+    for pair_key in pair_keys:
+        i, j = divmod(pair_key, n)
+        cos = _pair_cosine(parsed[i], parsed[j], dense,
+                           aligned_all)
+        if cos is None:
+            continue
+        comparisons += 1
+        for a in (i, j):
+            if best_cosine[a] is None or cos > best_cosine[a]:
+                best_cosine[a] = cos
+    near_grid = []
+    chosen_cosine = _CALIBRATION_COSINES[-1]
+    near_meets = False
+    for cosine in _CALIBRATION_COSINES:
+        count = sum(1 for c in best_cosine
+                    if c is not None and c >= cosine)
+        near_grid.append({"near_duplicate_cosine": cosine,
+                          "clean_count": count,
+                          "clean_rate": count / n})
+        if count / n <= kind_budget:
+            chosen_cosine = cosine
+            near_meets = True
+            break
+    near_flagged = [c is not None and c >= chosen_cosine
+                    for c in best_cosine]
+    near_rate = sum(near_flagged) / n
+
+    # Repeated pattern: strictly tightening path, first step
+    # meeting its budget wins.
+    pattern_path = []
+    chosen_decimals, chosen_min_count = _CALIBRATION_PATTERN_PATH[-1]
+    pattern_meets = False
+    pattern_flagged = [False] * n
+    for decimals, min_count in _CALIBRATION_PATTERN_PATH:
+        groups = defaultdict(list)
+        for case in parsed:
+            key = (
+                tuple(case.tokens[i] for i in case.ranked),
+                tuple(round(case.probs[i], decimals) + 0.0
+                      for i in case.ranked),
+            )
+            groups[key].append(case.index)
+        flagged = [False] * n
+        for members in groups.values():
+            if len(members) >= min_count:
+                for i in members:
+                    flagged[i] = True
+        count = sum(flagged)
+        pattern_path.append({
+            "pattern_decimals": decimals,
+            "min_pattern_count": min_count,
+            "clean_count": count,
+            "clean_rate": count / n,
+        })
+        chosen_decimals, chosen_min_count = decimals, min_count
+        pattern_flagged = flagged
+        if count / n <= kind_budget:
+            pattern_meets = True
+            break
+    pattern_rate = sum(pattern_flagged) / n
+
+    union_flagged = [a or b for a, b in zip(near_flagged,
+                                            pattern_flagged)]
+    union_count = sum(union_flagged)
+    union_rate = union_count / n
+    wilson_low, wilson_high = _wilson_interval(union_count, n)
+    if low_indices:
+        low_union_count = sum(union_flagged[i]
+                              for i in low_indices)
+        low_union_rate = low_union_count / len(low_indices)
+    else:
+        low_union_count = 0
+        low_union_rate = None
+    meets_target = bool(near_meets and pattern_meets
+                        and union_rate <= target_rate)
+    if not meets_target:
+        warnings_list.append(
+            "no grid point / path step met the per-kind budget "
+            "%.4f on this sample (near-duplicate clean rate "
+            "%.4f at cosine %s, repeated-pattern %.4f at "
+            "decimals %d / min count %d, union %.4f vs target "
+            "%s): the strictest tried thresholds are returned, "
+            "and near/pattern checks should stay auto-disabled "
+            "at low candidate count on this distribution"
+            % (kind_budget, near_rate, _fmt(chosen_cosine),
+               pattern_rate, chosen_decimals, chosen_min_count,
+               union_rate, _fmt(target_rate)))
+    recommend_always = bool(
+        meets_target
+        and len(low_indices) >= _CALIBRATION_MIN_LOW
+        and low_union_rate is not None
+        and low_union_rate <= target_rate)
+    if meets_target and not recommend_always:
+        warnings_list.append(
+            "calibrated thresholds meet the target on this "
+            "sample, but re-enabling near/pattern checks at "
+            "<= %d candidates is not recommended from it: "
+            "low-candidate cases in sample = %d (need >= %d) "
+            "with low-candidate union rate %s vs target %s; "
+            "policy stays 'auto'"
+            % (SMALL_CANDIDATE_MAX, len(low_indices),
+               _CALIBRATION_MIN_LOW,
+               _fmt(low_union_rate)
+               if low_union_rate is not None else "n/a",
+               _fmt(target_rate)))
+    recommended_policy = "always" if recommend_always else "auto"
+    parameters = {
+        "score_type": score_type,
+        "near_duplicate_cosine": chosen_cosine,
+        "pattern_decimals": chosen_decimals,
+        "min_pattern_count": chosen_min_count,
+        "max_representatives": max_representatives,
+        "small_candidate_policy": recommended_policy,
+    }
+    return {
+        "parameters": parameters,
+        "recommended_policy": recommended_policy,
+        "meets_target": meets_target,
+        "target_rate": target_rate,
+        "kind_budget": kind_budget,
+        "n": n,
+        "candidate_counts": candidate_counts,
+        "n_low_candidate": len(low_indices),
+        "small_candidate_max": SMALL_CANDIDATE_MAX,
+        "chosen": {
+            "near_duplicate_cosine": chosen_cosine,
+            "near_duplicate_clean_rate": near_rate,
+            "near_duplicate_meets_budget": near_meets,
+            "pattern_decimals": chosen_decimals,
+            "min_pattern_count": chosen_min_count,
+            "repeated_pattern_clean_rate": pattern_rate,
+            "repeated_pattern_meets_budget": pattern_meets,
+            "union_clean_count": union_count,
+            "union_clean_rate": union_rate,
+            "union_wilson_95": [wilson_low, wilson_high],
+            "low_candidate_union_clean_count": low_union_count,
+            "low_candidate_union_clean_rate": low_union_rate,
+        },
+        "exact_duplicate_clean_rate": exact_rate,
+        "near_grid_tried": near_grid,
+        "pattern_path_tried": pattern_path,
+        "diagnostics": {
+            "near_duplicate_comparisons": comparisons,
+            "comparisons_per_case": comparisons / n,
+            "comparison_bound_per_case": max_representatives,
+            "buckets": near_diag["buckets"],
+            "neighbour_windows": near_diag["neighbour_windows"],
+        },
+        "warnings": warnings_list,
+        "basis": ("thresholds calibrated on %d caller-asserted "
+                  "clean cases to a near+pattern union target "
+                  "of %s; %s"
+                  % (n, _fmt(target_rate), ANOMALY_CAVEAT)),
+        "caveat": ANOMALY_CAVEAT,
+    }
 
 
 def triage_anomalies(source, labels=None, reference_cases=None,
@@ -852,6 +1416,15 @@ def markdown_anomaly_report(result, limit=50):
                      % (kind, entry["count"], entry["rate"]))
     for warning in summary.get("warnings", []):
         lines += ["", "Warning: %s" % warning]
+    for disabled in summary.get("disabled_checks", []):
+        lines += ["", "Disabled check: %s did not run for %d "
+                  "case(s) (policy %s, threshold <= %d "
+                  "candidates). %s"
+                  % (disabled["kind"],
+                     disabled["n_cases_affected"],
+                     disabled["policy"],
+                     disabled["small_candidate_max"],
+                     disabled["reason"])]
     flagged = triage_anomalies(result)
     lines += ["", "## Flagged cases, review order", ""]
     if not flagged:
@@ -882,9 +1455,11 @@ def markdown_anomaly_report(result, limit=50):
     lines += [
         "",
         "Near-duplicate search: %d cosine comparisons for %d "
-        "cases (bound %d per case; bucketed representatives, not "
-        "all pairs). Pairs crossing bucket cells or matching only "
-        "a non-representative member can be missed."
+        "cases (bound %d per case; sorted neighbourhood + "
+        "partition tree, not all pairs). Pairs whose top "
+        "candidate swaps under jitter, or separated by a "
+        "partition threshold and beyond the sorted window, "
+        "can be missed."
         % (summary["diagnostics"]["near_duplicate_comparisons"],
            summary["n"],
            summary["diagnostics"]["comparison_bound_per_case"]),
@@ -898,7 +1473,10 @@ def markdown_anomaly_report(result, limit=50):
 __all__ = [
     "ANOMALY_CAVEAT",
     "ANOMALY_KINDS",
+    "SMALL_CANDIDATE_MAX",
+    "SMALL_CANDIDATE_POLICIES",
     "anomaly_flags",
+    "calibrate_anomaly_thresholds",
     "markdown_anomaly_report",
     "triage_anomalies",
 ]

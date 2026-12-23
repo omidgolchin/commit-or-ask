@@ -31,6 +31,32 @@ existing gate, in three steps:
    when gold exists, so "disagreement predicts errors here" is
    checked on labelled data instead of assumed.
 
+Measured 2026-12-22, the always-on penalty helped on
+BANKING77 and was not demonstrated on AG News, FEVER or
+HotpotQA, where the weaker source's dissent was uninformative
+or anti-predictive (FEVER) or the fused margin already priced
+the conflict. Three revival pieces follow from that:
+
+4. earned_penalty() estimates dissent informativeness on a
+   calibration split and applies the penalty only when a
+   pre-stated criterion says dissent predicts error there
+   (disagreement AUROC >= 0.55, disagree-subset error above
+   agree-subset error, at least 30 known-gold cases in each
+   subset, by default). Otherwise it abstains -- effective
+   strength 0, cases unchanged -- with an explicit verdict
+   and the calibration evidence behind it.
+5. disagreement_triage() (and earned_penalty mode=
+   "triage_only") ranks cases by disagreement for human
+   review and changes no scores and no gate decision, for
+   when conflict is worth looking at but not worth pricing
+   into the gate.
+6. Reliability-weighted sources, as a declared option:
+   weights="reliability" in fuse_sources(), or
+   reliability_weights() computed once on calibration.
+   Weights are proportional to Laplace-smoothed calibration
+   accuracy, estimated on calibration only and reused
+   unchanged for test cases.
+
 Honest limits, stated up front:
 
 - Correlated sources blunt the signal. Two models trained on
@@ -41,11 +67,21 @@ Honest limits, stated up front:
   but subtler correlation is the caller's to judge. Diverse
   sources (different data, different family, retriever +
   classifier) are where conflict carries information.
-- The fusion rule, the source weights and the penalty strength
-  are chosen by the caller, not learned from data. Nothing here
-  fits them; disagreement_report() and a calibration split are
-  how a choice is checked, and choosing them on test data would
-  invalidate the gate's delta_L like any other test-set fitting.
+- The fusion rule and the penalty strength are chosen by the
+  caller, not learned from data. The earned-penalty verdict
+  and reliability weights are estimated, but only from the
+  calibration split the caller hands over, under a criterion
+  and formula stated in advance; estimating either on test
+  data would invalidate the gate's delta_L like any other
+  test-set fitting. The earned criterion checks that dissent
+  predicts error, not that the penalty beats the fused margin,
+  which already shrinks under conflict -- dissent can predict
+  error and still add nothing over the margin.
+- Reliability weights are proportional to calibration
+  accuracy, a simple stated formula: near-equal accuracies
+  give near-equal weights, and a near-chance source in a
+  few-class task still gets real weight. Accuracy also says
+  nothing about correlation between sources.
 - Fused probabilities are not calibrated probabilities, and
   rank-fused shares are not probabilities at all (they are
   Borda shares). The gate threshold is fitted on calibration
@@ -80,6 +116,24 @@ _BASIS = (
     "disagreement + 0.5 * weighted pairwise Jensen-Shannon "
     "divergence (base 2); fixed weights, not learned; agreement "
     "between correlated sources is weak evidence")
+
+_EARNED_BASIS = (
+    "earned penalty: apply only if calibration disagreement "
+    "predicts fused error under the stated criterion "
+    "(AUROC >= min_auroc, disagree-subset error rate above "
+    "agree-subset, at least min_subset known-gold cases in "
+    "each subset); otherwise abstain at strength 0. The "
+    "criterion does not test whether the penalty beats the "
+    "fused margin, which already shrinks under conflict")
+
+_RELIABILITY_BASIS = (
+    "reliability weights proportional to Laplace-smoothed "
+    "calibration accuracy, (correct + 1) / (known + 2) per "
+    "source, normalised to sum to 1; estimated on calibration "
+    "only and reused unchanged -- re-estimating on test cases "
+    "would be test-set fitting. Near-equal accuracies give "
+    "near-equal weights; a near-chance source still gets "
+    "weight; accuracy says nothing about source correlation")
 
 
 def _warn(warning_list, code, message):
@@ -203,6 +257,43 @@ def _argmax(values):
     return best
 
 
+def _gold_correctness(choice, gold, n_candidates,
+                      known_wrong=False):
+    """Is `choice` correct under one gold entry?
+
+    Gold entry shapes: a candidate index, None (unknown ->
+    None), KNOWN_WRONG, or a non-empty set/list/tuple of
+    acceptable candidate indices (set-valued gold, e.g. either
+    supporting paragraph is a correct pick). KNOWN_WRONG says
+    the recorded top choice is wrong: that is `known_wrong`
+    (False) when `choice` is that top choice, and must be
+    passed as None (excluded) when `choice` is some other
+    pick, such as one source's, whose correctness it does not
+    determine.
+    """
+    if isinstance(gold, (set, frozenset, list, tuple)):
+        if not gold:
+            raise ValueError(
+                "gold set is empty: pass a candidate index, a "
+                "non-empty set of acceptable indices, None "
+                "(unknown) or 'wrong' (known-wrong)")
+        acceptable = set()
+        for entry in gold:
+            index = _normalise_gold(entry, n_candidates)
+            if not isinstance(index, int):
+                raise ValueError(
+                    "gold set entries must be candidate indices, "
+                    "got %r" % (entry,))
+            acceptable.add(index)
+        return choice in acceptable
+    gold = _normalise_gold(gold, n_candidates)
+    if gold is None:
+        return None
+    if gold == KNOWN_WRONG:
+        return known_wrong
+    return choice == gold
+
+
 def _js_divergence(p, q):
     """Jensen-Shannon divergence, base 2, so in [0, 1]."""
     total = 0.0
@@ -259,6 +350,10 @@ class FusionResult:
     weights: normalised source weights actually used.
     warnings: list of {level, code, message} dicts (also issued
     as UserWarnings where they indicate likely misuse).
+    reliability: the ReliabilityWeights behind weights when
+    weights="reliability" was declared, else None. Pass
+    result.weights (plain numbers) to fuse test cases; do not
+    re-estimate reliability on test cases.
     """
     cases: list
     disagreement: list
@@ -272,6 +367,7 @@ class FusionResult:
     n_sources: int
     warnings: list = field(default_factory=list)
     basis: str = _BASIS
+    reliability: object = None
 
     @property
     def n_cases(self):
@@ -289,9 +385,35 @@ class FusionResult:
         return apply_disagreement(
             self.cases, self.disagreement, strength=strength)
 
+    def earned_penalty(self, gold, strength=1.0, mode="penalty",
+                       min_auroc=0.55, min_subset=30):
+        """Earned-penalty verdict from this (calibration) result.
+
+        Same as earned_penalty(self, gold, ...): apply the
+        penalty only if calibration dissent predicts error
+        under the stated criterion, else abstain. Call this on
+        calibration cases, then apply the returned verdict to
+        calibration and test fusions alike.
+        """
+        return earned_penalty(
+            self, gold, strength=strength, mode=mode,
+            min_auroc=min_auroc, min_subset=min_subset)
+
+    def disagreement_triage(self, limit=None, share=None,
+                            min_disagreement=None,
+                            case_ids=None):
+        """Cases ranked by disagreement, most conflicted first.
+
+        Same as disagreement_triage(self, ...). Triage only:
+        no scores change and no gate decision is made.
+        """
+        return disagreement_triage(
+            self, limit=limit, share=share,
+            min_disagreement=min_disagreement, case_ids=case_ids)
+
 
 def fuse_sources(sources, weights=None, fusion="mean_prob",
-                 score_types=None):
+                 score_types=None, calibration_gold=None):
     """Fuse several sources' scores over the same cases/candidates.
 
     sources: [source][case][candidate] -- one entry per source,
@@ -310,10 +432,17 @@ def fuse_sources(sources, weights=None, fusion="mean_prob",
     different scales must declare their type honestly.
 
     weights: one non-negative trust weight per source,
-    normalised to sum to 1 (default equal). Weight 0 excludes a
+    normalised to sum to 1 (default equal), or the declared
+    option weights="reliability" with calibration_gold given:
+    weights proportional to Laplace-smoothed accuracy on these
+    cases, which must therefore be calibration cases. The
+    result carries the ReliabilityWeights (result.reliability);
+    fuse test cases with weights=result.weights, never by
+    re-estimating reliability on test gold. Weight 0 excludes a
     source from fusion *and* from disagreement -- it is treated
-    as not a source, with a warning. Weights are chosen, not
-    learned here.
+    as not a source, with a warning. Plain weights are chosen,
+    not learned here; a ReliabilityWeights from
+    reliability_weights() can also be passed directly.
 
     fusion:
     - "mean_prob": weighted arithmetic mean of probabilities.
@@ -378,7 +507,28 @@ def fuse_sources(sources, weights=None, fusion="mean_prob",
             "evidence, got %d; a single source goes to the gate "
             "directly" % len(sources))
     n_sources = len(sources)
-    weights = _validate_weights(weights, n_sources)
+    reliability = None
+    if isinstance(weights, str):
+        if weights != "reliability":
+            raise ValueError(
+                "weights must be one number per source, None "
+                "(equal), or the declared option 'reliability' "
+                "with calibration_gold, got %r" % (weights,))
+        if calibration_gold is None:
+            raise ValueError(
+                "weights='reliability' needs calibration_gold: "
+                "weights are estimated from calibration accuracy, "
+                "so these cases must be calibration cases with "
+                "gold; fuse test cases afterwards with "
+                "weights=result.weights")
+        weights = None  # estimated below, once choices are known
+    elif calibration_gold is not None:
+        raise ValueError(
+            "calibration_gold is only used with "
+            "weights='reliability'; passing it with plain "
+            "weights would silently ignore it")
+    else:
+        weights = _validate_weights(weights, n_sources)
     score_types = _validate_score_types(score_types, n_sources)
     warning_list = []
     prob_sources = []
@@ -401,6 +551,19 @@ def fuse_sources(sources, weights=None, fusion="mean_prob",
                 "(%s); sources must score the same candidates in "
                 "the same order"
                 % (i, "/".join(str(c) for c in counts)))
+
+    if weights is None:
+        # Declared reliability option: estimate on these
+        # (calibration) cases only. The caller reuses
+        # result.weights for test cases.
+        choices = [[_argmax(prob_sources[s][i])
+                    for s in range(n_sources)]
+                   for i in range(n_cases)]
+        reliability = _reliability_from_choices(
+            choices, calibration_gold,
+            [len(prob_sources[0][i]) for i in range(n_cases)],
+            warning_list)
+        weights = list(reliability.weights)
 
     active = [s for s in range(n_sources) if weights[s] > 0]
     if len(active) < n_sources:
@@ -515,7 +678,8 @@ def fuse_sources(sources, weights=None, fusion="mean_prob",
         source_choices=source_choices,
         fused_choices=fused_choices, weights=weights,
         fusion=fusion, score_types=score_types,
-        n_sources=n_sources, warnings=warning_list)
+        n_sources=n_sources, warnings=warning_list,
+        reliability=reliability)
 
 
 def apply_disagreement(cases, disagreement, strength=1.0):
@@ -611,7 +775,8 @@ def disagreement_report(fused, disagreement=None, gold=None,
     Two call shapes:
         disagreement_report(fusion_result, gold=gold)
         disagreement_report(cases, disagreement, gold=gold)
-    gold is the correct candidate index per case, None for
+    gold is the correct candidate index per case, a non-empty
+    set/list of acceptable indices (set-valued gold), None for
     unknown (excluded from error rates), or KNOWN_WRONG when
     only the fused choice's wrongness is recorded. Without gold
     the report is the disagreement distribution only, and error
@@ -687,15 +852,9 @@ def disagreement_report(fused, disagreement=None, gold=None,
             raise ValueError(
                 "gold must align with cases (%d vs %d)"
                 % (len(gold), len(cases)))
-        correct = []
-        for i, g in enumerate(gold):
-            g = _normalise_gold(g, len(probs[i]))
-            if g is None:
-                correct.append(None)
-            elif g == KNOWN_WRONG:
-                correct.append(False)
-            else:
-                correct.append(choices[i] == g)
+        correct = [
+            _gold_correctness(choices[i], g, len(probs[i]))
+            for i, g in enumerate(gold)]
     else:
         correct = [None] * len(cases)
 
@@ -795,6 +954,514 @@ def disagreement_report(fused, disagreement=None, gold=None,
         "notes": notes,
         "basis": _BASIS,
     }
+
+
+@dataclass
+class EarnedPenalty:
+    """Verdict from earned_penalty: penalise, abstain, or triage.
+
+    verdict: "apply" (calibration dissent predicted error under
+    the stated criterion; strength is the requested strength),
+    "abstain" (it did not, or evidence was too thin; strength
+    is 0 and apply() returns cases unchanged), or
+    "triage_only" (mode="triage_only"; strength is 0 whatever
+    the criterion said, and disagreement is a review ranking
+    only). reasons states each criterion check with its
+    calibration numbers, pass or fail, so the verdict can be
+    challenged without recomputing anything.
+    """
+    verdict: str
+    mode: str
+    strength: float
+    requested_strength: float
+    auroc_disagreement: object
+    error_rate_agree: object
+    error_rate_disagree: object
+    n_known: int
+    n_agree_known: int
+    n_disagree_known: int
+    min_auroc: float
+    min_subset: int
+    reasons: list = field(default_factory=list)
+    basis: str = _EARNED_BASIS
+
+    @property
+    def applies(self):
+        return self.verdict == "apply"
+
+    def apply(self, fused, disagreement=None):
+        """Cases for the gate under this verdict.
+
+        fused is a FusionResult (calibration or test) or plain
+        probability cases with disagreement given. "apply"
+        shrinks by disagreement at the earned strength, exactly
+        as FusionResult.penalised(); "abstain" and
+        "triage_only" return the cases unchanged (copies), so
+        the gate sees the margin-only comparator and the
+        verdict, not a silent default, is what decided that.
+        Apply the same verdict to calibration and test cases.
+        """
+        if isinstance(fused, FusionResult):
+            if disagreement is not None:
+                raise ValueError(
+                    "pass either a FusionResult (disagreement "
+                    "comes from it) or cases + disagreement, "
+                    "not both")
+            cases, disagreement = fused.cases, fused.disagreement
+        else:
+            cases = fused
+            if disagreement is None and self.strength > 0:
+                raise ValueError(
+                    "applying an earned penalty to plain cases "
+                    "needs their disagreement values; pass a "
+                    "FusionResult or disagreement=...")
+        if self.strength == 0:
+            return [_as_list(case) for case in cases]
+        return apply_disagreement(
+            cases, disagreement, strength=self.strength)
+
+    def penalised(self, fused, disagreement=None):
+        """Alias for apply(), matching FusionResult.penalised."""
+        return self.apply(fused, disagreement=disagreement)
+
+    def triage(self, fused, limit=None, share=None,
+               min_disagreement=None, case_ids=None):
+        """Review ranking by disagreement; changes nothing.
+
+        Available under every verdict: even when the penalty is
+        earned, the most conflicted cases are the ones a human
+        should look at first, and when it is not earned this
+        ranking is the honest use of the conflict signal.
+        """
+        return disagreement_triage(
+            fused, limit=limit, share=share,
+            min_disagreement=min_disagreement, case_ids=case_ids)
+
+    def summary(self):
+        """One line: verdict, effective strength, evidence."""
+        def fmt(value):
+            return "n/a" if value is None else "%.3f" % value
+        return (
+            "earned penalty: %s (strength %.3g of %.3g "
+            "requested); calibration disagreement AUROC %s, "
+            "error agree %s (n=%d) vs disagree %s (n=%d)"
+            % (self.verdict, self.strength,
+               self.requested_strength,
+               fmt(self.auroc_disagreement),
+               fmt(self.error_rate_agree), self.n_agree_known,
+               fmt(self.error_rate_disagree),
+               self.n_disagree_known))
+
+    def to_dict(self):
+        return {
+            "verdict": self.verdict,
+            "mode": self.mode,
+            "strength": self.strength,
+            "requested_strength": self.requested_strength,
+            "auroc_disagreement": self.auroc_disagreement,
+            "error_rate_agree": self.error_rate_agree,
+            "error_rate_disagree": self.error_rate_disagree,
+            "n_known": self.n_known,
+            "n_agree_known": self.n_agree_known,
+            "n_disagree_known": self.n_disagree_known,
+            "min_auroc": self.min_auroc,
+            "min_subset": self.min_subset,
+            "reasons": list(self.reasons),
+            "basis": self.basis,
+        }
+
+
+def earned_penalty(calibration, gold=None, strength=1.0,
+                   mode="penalty", min_auroc=0.55, min_subset=30,
+                   disagreement=None):
+    """Earn the disagreement penalty on calibration, or abstain.
+
+    calibration is a FusionResult over calibration cases (or
+    plain fused cases with disagreement= given); gold is the
+    calibration gold (index, set of acceptable indices, None
+    for unknown, or KNOWN_WRONG per case). Dissent
+    informativeness is estimated on these cases only.
+
+    Pre-stated criterion -- verdict "apply" only if all hold
+    on known-gold calibration cases:
+
+    - at least min_subset (default 30) agree cases and at
+      least min_subset top-disagree cases;
+    - AUROC of disagreement alone as an error detector is at
+      least min_auroc (default 0.55; 0.5 is chance);
+    - fused error rate on disagree cases is strictly above
+      the agree cases.
+
+    Otherwise verdict "abstain": effective strength 0, apply()
+    returns cases unchanged, and reasons says which check
+    failed with its numbers. No gold, single-class gold and
+    too-thin subsets abstain rather than penalising on no
+    evidence. mode="triage_only" forces verdict
+    "triage_only" at strength 0 whatever the criterion says
+    (evidence still reported): disagreement ranks cases for
+    review and never touches the gate.
+
+    The defaults are stated choices, fixed before the
+    2026-12-22 revival validation; a caller may declare others,
+    but choosing them on test outcomes is test-set fitting.
+    The criterion does not test whether the penalty beats the
+    fused margin, which already shrinks under conflict:
+    dissent can predict error and still add nothing over the
+    margin. Compare earned vs margin-only arms on held-out
+    cases before believing the penalty earns its asks.
+    """
+    strength = _as_finite_float(strength, "strength")
+    if strength < 0:
+        raise ValueError(
+            "strength must be >= 0, got %r; a negative strength "
+            "would reward conflict" % (strength,))
+    if mode not in ("penalty", "triage_only"):
+        raise ValueError(
+            "mode must be 'penalty' or 'triage_only', got %r"
+            % (mode,))
+    min_auroc = _validate_unit_interval(min_auroc, "min_auroc")
+    if isinstance(min_subset, bool) \
+            or not isinstance(min_subset, int) or min_subset < 1:
+        raise ValueError(
+            "min_subset must be a positive integer, got %r"
+            % (min_subset,))
+    if isinstance(calibration, FusionResult):
+        if disagreement is not None:
+            raise ValueError(
+                "pass either a FusionResult (disagreement comes "
+                "from it) or cases + disagreement, not both")
+        report = disagreement_report(calibration, gold=gold)
+    else:
+        if disagreement is None:
+            raise ValueError(
+                "earned_penalty needs a calibration FusionResult "
+                "or cases + disagreement")
+        report = disagreement_report(
+            calibration, disagreement, gold=gold)
+    agree = report["subsets"]["agree"]
+    disagree = report["subsets"]["disagree"]
+    auroc_dis = report["auroc_disagreement"]
+    reasons = []
+    checks = []
+
+    def check(ok, text):
+        checks.append(bool(ok))
+        reasons.append("%s: %s" % ("pass" if ok else "fail", text))
+
+    if gold is None or report["n_known"] == 0:
+        check(False, "no known-gold calibration cases; dissent "
+                     "informativeness cannot be estimated")
+    check(
+        agree["n_known"] >= min_subset
+        and disagree["n_known"] >= min_subset,
+        "known-gold subsets agree n=%d, disagree n=%d, need "
+        "at least %d each" % (agree["n_known"],
+                              disagree["n_known"], min_subset))
+    if auroc_dis is None:
+        check(False, "disagreement AUROC undefined (known gold "
+                     "is single-class or absent)")
+    else:
+        check(
+            auroc_dis >= min_auroc,
+            "calibration disagreement AUROC %.3f vs min_auroc "
+            "%.3f (0.5 is chance; below 0.5 dissent "
+            "anti-predicts error)" % (auroc_dis, min_auroc))
+    if agree["error_rate"] is None \
+            or disagree["error_rate"] is None:
+        check(False, "agree/disagree error rates undefined "
+                     "without known gold in both subsets")
+    else:
+        check(
+            disagree["error_rate"] > agree["error_rate"],
+            "calibration fused error disagree %.3f vs agree "
+            "%.3f" % (disagree["error_rate"],
+                      agree["error_rate"]))
+    earned = all(checks)
+    if mode == "triage_only":
+        verdict = "triage_only"
+        reasons.append(
+            "mode='triage_only': penalty not applied whatever "
+            "the criterion says (criterion %s); disagreement "
+            "is a review ranking only"
+            % ("passed" if earned else "failed"))
+    elif earned:
+        verdict = "apply"
+    else:
+        verdict = "abstain"
+        reasons.append(
+            "abstaining: fused cases go to the gate unchanged "
+            "(margin-only); penalising dissent that does not "
+            "predict error on calibration spends asks on the "
+            "wrong cases")
+    return EarnedPenalty(
+        verdict=verdict, mode=mode,
+        strength=strength if verdict == "apply" else 0.0,
+        requested_strength=strength,
+        auroc_disagreement=auroc_dis,
+        error_rate_agree=agree["error_rate"],
+        error_rate_disagree=disagree["error_rate"],
+        n_known=report["n_known"],
+        n_agree_known=agree["n_known"],
+        n_disagree_known=disagree["n_known"],
+        min_auroc=min_auroc, min_subset=min_subset,
+        reasons=reasons)
+
+
+def disagreement_triage(fused, disagreement=None, limit=None,
+                        share=None, min_disagreement=None,
+                        case_ids=None):
+    """Rank cases by disagreement for review; decide nothing.
+
+    fused is a FusionResult or plain probability cases with
+    disagreement= given. Rows come back most-conflicted first
+    (ties in original order): rank, index, case_id (None
+    unless case_ids given), disagreement, top_disagreement
+    and js_divergence (None for plain cases), fused_choice,
+    source_choices (None for plain cases), margin, top1 and
+    scores (the fused case, copied). limit caps the rows;
+    share (0-1) keeps ceil(share * n) rows; pass at most one.
+    min_disagreement drops rows below that disagreement before
+    the cap applies.
+
+    Triage-only means exactly that: scores are not shrunk, no
+    threshold is fitted and no commit/ask verdict is made.
+    Whether the top of this ranking is where the errors are
+    is a labelled-data question (disagreement_report, or the
+    error rate in the top share) -- conflict between
+    correlated or weak sources can rank the wrong cases
+    first, as FEVER showed in 2026-12-22 validation.
+    """
+    top_dis = js_dis = source_choices = None
+    if isinstance(fused, FusionResult):
+        if disagreement is not None:
+            raise ValueError(
+                "pass either a FusionResult (disagreement comes "
+                "from it) or cases + disagreement, not both")
+        cases = fused.cases
+        disagreement = fused.disagreement
+        top_dis = fused.top_disagreement
+        js_dis = fused.js_divergence
+        source_choices = fused.source_choices
+    else:
+        cases = fused
+        if disagreement is None:
+            raise ValueError(
+                "disagreement_triage needs a FusionResult or "
+                "cases + disagreement")
+    cases = [_as_list(case) for case in cases]
+    disagreement = list(disagreement)
+    if not cases or len(cases) != len(disagreement):
+        raise ValueError(
+            "cases and disagreement must be non-empty and "
+            "aligned (%d cases, %d disagreement values)"
+            % (len(cases), len(disagreement)))
+    disagreement = [
+        _validate_unit_interval(d, "disagreement[%d]" % i)
+        for i, d in enumerate(disagreement)]
+    if limit is not None and share is not None:
+        raise ValueError("pass limit or share, not both")
+    if limit is not None:
+        if isinstance(limit, bool) \
+                or not isinstance(limit, int) or limit < 0:
+            raise ValueError(
+                "limit must be a non-negative integer, got %r"
+                % (limit,))
+    if share is not None:
+        share = _validate_unit_interval(share, "share")
+        limit = math.ceil(share * len(cases))
+    if min_disagreement is not None:
+        min_disagreement = _validate_unit_interval(
+            min_disagreement, "min_disagreement")
+    if case_ids is not None:
+        case_ids = list(case_ids)
+        if len(case_ids) != len(cases):
+            raise ValueError(
+                "case_ids must align with cases (%d vs %d)"
+                % (len(case_ids), len(cases)))
+    order = sorted(range(len(cases)),
+                   key=lambda i: (-disagreement[i], i))
+    if min_disagreement is not None:
+        order = [i for i in order
+                 if disagreement[i] >= min_disagreement]
+    if limit is not None:
+        order = order[:limit]
+    rows = []
+    for rank, i in enumerate(order, start=1):
+        values = cases[i]
+        if min(values) < -1e-12 or sum(values) <= 0:
+            raise ValueError(
+                "cases[%d] must be probabilities with a "
+                "positive sum" % i)
+        total = sum(values)
+        probs = [max(v, 0.0) / total for v in values]
+        ordered = sorted(probs, reverse=True)
+        rows.append({
+            "rank": rank,
+            "index": i,
+            "case_id": case_ids[i] if case_ids else None,
+            "disagreement": disagreement[i],
+            "top_disagreement": (
+                top_dis[i] if top_dis is not None else None),
+            "js_divergence": (
+                js_dis[i] if js_dis is not None else None),
+            "fused_choice": _argmax(probs),
+            "source_choices": (
+                list(source_choices[i])
+                if source_choices is not None else None),
+            "margin": ordered[0] - ordered[1],
+            "top1": ordered[0],
+            "scores": list(values),
+        })
+    return rows
+
+
+@dataclass
+class ReliabilityWeights:
+    """Source weights from calibration accuracy.
+
+    weights: normalised, sum to 1, in source order; pass this
+    object (it iterates as the weights) or .weights to
+    fuse_sources() for calibration and test alike.
+    accuracies: raw calibration top-choice accuracy per
+    source (correct / known); n_correct / n_known are the
+    counts behind them. Unknown and known-wrong-only gold is
+    excluded from known and counted nowhere else -- if much
+    gold is missing, these accuracies describe the labelled
+    subset, not the whole calibration split.
+    """
+    weights: list
+    accuracies: list
+    n_correct: list
+    n_known: list
+    warnings: list = field(default_factory=list)
+    basis: str = _RELIABILITY_BASIS
+
+    def __iter__(self):
+        return iter(self.weights)
+
+    def __len__(self):
+        return len(self.weights)
+
+    def __getitem__(self, index):
+        return self.weights[index]
+
+    def to_dict(self):
+        return {
+            "weights": list(self.weights),
+            "accuracies": list(self.accuracies),
+            "n_correct": list(self.n_correct),
+            "n_known": list(self.n_known),
+            "warnings": list(self.warnings),
+            "basis": self.basis,
+        }
+
+
+def _reliability_from_choices(source_choices, gold,
+                              candidate_counts, warning_list):
+    """ReliabilityWeights from per-case source top choices."""
+    if gold is None:
+        raise ValueError(
+            "reliability weights need calibration gold; without "
+            "labels there is no accuracy to weight by -- pass "
+            "plain weights or equal weights instead")
+    gold = list(gold)
+    if len(gold) != len(source_choices):
+        raise ValueError(
+            "gold must align with calibration cases (%d vs %d)"
+            % (len(gold), len(source_choices)))
+    n_sources = len(source_choices[0]) if source_choices else 0
+    n_correct = [0] * n_sources
+    n_known = [0] * n_sources
+    chance = [0.0] * n_sources
+    for i, choices in enumerate(source_choices):
+        for s in range(n_sources):
+            correct = _gold_correctness(
+                choices[s], gold[i], candidate_counts[i],
+                known_wrong=None)
+            if correct is None:
+                continue
+            n_known[s] += 1
+            chance[s] += 1.0 / candidate_counts[i]
+            if correct:
+                n_correct[s] += 1
+    accuracies = []
+    smoothed = []
+    for s in range(n_sources):
+        if n_known[s] == 0:
+            raise ValueError(
+                "sources[%d] has no known-gold calibration "
+                "cases, so its accuracy cannot be estimated; "
+                "label calibration cases or pass plain weights"
+                % s)
+        accuracies.append(n_correct[s] / n_known[s])
+        smoothed.append((n_correct[s] + 1.0) / (n_known[s] + 2.0))
+        if n_known[s] < 30:
+            _warn(
+                warning_list, "reliability_thin_calibration",
+                "sources[%d] reliability rests on %d known-gold "
+                "calibration cases; its accuracy %.3f is noisy"
+                % (s, n_known[s], accuracies[s]))
+        chance_rate = chance[s] / n_known[s]
+        if accuracies[s] <= chance_rate:
+            _warn(
+                warning_list, "source_at_or_below_chance",
+                "sources[%d] calibration accuracy %.3f is at or "
+                "below chance (%.3f for these candidate "
+                "counts); accuracy-proportional weighting still "
+                "gives it weight, and its dissent is unlikely "
+                "to be informative -- consider excluding it "
+                "(weight 0) or checking the earned-penalty "
+                "verdict before penalising its conflict"
+                % (s, accuracies[s], chance_rate))
+    total = sum(smoothed)
+    return ReliabilityWeights(
+        weights=[value / total for value in smoothed],
+        accuracies=accuracies, n_correct=n_correct,
+        n_known=n_known, warnings=list(warning_list))
+
+
+def reliability_weights(calibration, gold=None, score_types=None):
+    """Weights proportional to calibration accuracy, declared.
+
+    calibration is a FusionResult over calibration cases, or
+    the calibration sources themselves
+    ([source][case][candidate], with score_types as in
+    fuse_sources). gold is the calibration gold (index, set
+    of acceptable indices, or None per unknown case;
+    known-wrong-only gold is excluded, since it does not say
+    which sources were right).
+
+    Weight per source is proportional to Laplace-smoothed
+    accuracy (correct + 1) / (known + 2), normalised to sum
+    to 1. Compute once on calibration and pass the result as
+    weights= to fuse_sources() for calibration and test
+    alike; estimating weights on test gold is test-set
+    fitting. fuse_sources(..., weights="reliability",
+    calibration_gold=...) is the same estimation declared
+    inline on calibration cases.
+
+    Honest limits: near-equal accuracies give near-equal
+    weights, so this barely changes a balanced pair; a
+    near-chance source in a few-class task still gets real
+    weight (warned about when accuracy is at or below
+    chance); and accuracy says nothing about correlation --
+    two accurate copies of one model still double-count.
+    """
+    warning_list = []
+    if isinstance(calibration, FusionResult):
+        if score_types is not None:
+            raise ValueError(
+                "score_types only applies when calibration is "
+                "raw sources, not a FusionResult")
+        return _reliability_from_choices(
+            calibration.source_choices, gold,
+            [len(case) for case in calibration.cases],
+            warning_list)
+    fused = fuse_sources(calibration, score_types=score_types)
+    warning_list.extend(fused.warnings)
+    return _reliability_from_choices(
+        fused.source_choices, gold,
+        [len(case) for case in fused.cases], warning_list)
 
 
 def _validate_bins(bins):

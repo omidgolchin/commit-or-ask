@@ -155,9 +155,18 @@ names it — cap the cheaper tier with `ask_capacity`/
 is what makes all three actions reachable).
 
 ## Conflicting sources, stale context, gamed patterns
-Two sources over the same candidates: `fuse_sources` +
-`apply_disagreement`, then gate as usual (`docs/multisource.md`).
-Aging context: run `age_report` first; only use
-`age_weighted_cases`/`stale_triage` when error rises with age
-(`docs/staleness.md`). Suspicious score rows: `anomaly_flags` /
-`triage_anomalies`, detection-only (`docs/anomaly.md`).
+Two sources over the same candidates: `fuse_sources`, then
+`earned_penalty(calibration, gold)` so the disagreement
+penalty applies only when calibration dissent predicts error
+(it abstains otherwise; `apply_disagreement` is the always-on
+form), or `disagreement_triage` to rank conflict without
+deciding; reliability weights are a declared option, not
+demonstrated (`docs/multisource.md`). Aging context: run
+`age_report` / `drift_diagnosis` first; `gated_age_weighted_cases`
+weights only on a within-window age gradient with measured
+benefit and abstains otherwise, `period_shift_alarm` watches
+the unlabelled score distribution (`docs/staleness.md`).
+Suspicious score rows: `anomaly_flags` / `triage_anomalies`,
+detection-only; near-duplicate/pattern checks are auto-off at
+<= 4 candidates by default, `calibrate_anomaly_thresholds`
+fits thresholds on a trusted clean sample (`docs/anomaly.md`).

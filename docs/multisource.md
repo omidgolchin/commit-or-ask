@@ -115,10 +115,91 @@ rows = triage(test.penalised(), score_type="probabilities")
 
 `weights` are per-source trust weights, normalised; weight 0
 excludes a source from fusion *and* disagreement, with a
-warning. Weights, fusion rule and strength are chosen by the
-caller, not learned here — checking a choice on a calibration
-split is the discipline, and choosing them on test outcomes
-invalidates delta_L like any other test-set fitting.
+warning. Plain weights, the fusion rule and strength are
+chosen by the caller, not learned here — checking a choice on
+a calibration split is the discipline, and choosing them on
+test outcomes invalidates delta_L like any other test-set
+fitting. The one declared exception is reliability weighting
+below, estimated from calibration accuracy only.
+
+## Earned penalty, triage-only, reliability weights
+
+The always-on penalty helped on BANKING77 and was not
+demonstrated on AG News, FEVER or HotpotQA (measured sections
+below): dissent is only worth pricing when the weaker
+source's dissent is itself informative. Three pieces follow.
+
+```python
+from commit_or_ask.multisource import (
+    disagreement_triage, earned_penalty, fuse_sources,
+    reliability_weights)
+
+# (a) Earned penalty: verdict from calibration dissent only.
+verdict = earned_penalty(cal, cal_gold)   # or cal.earned_penalty(cal_gold)
+print(verdict.summary())                  # apply / abstain, with evidence
+gate.fit(verdict.apply(cal), cal_gold, ask_budget=0.10)
+result = evaluate(gate, verdict.apply(test), test_gold,
+                  threshold_names=["ask_budget=0.1"])
+
+# (b) Triage-only: rank conflict for review, decide nothing.
+rows = disagreement_triage(test, share=0.10)   # or test.disagreement_triage(...)
+rows = earned_penalty(cal, cal_gold, mode="triage_only").triage(test)
+
+# (c) Reliability weights: declared option, calibration only.
+cal = fuse_sources([cal_a, cal_b], weights="reliability",
+                   calibration_gold=cal_gold)
+test = fuse_sources([test_a, test_b], weights=cal.weights)
+# ...or compute once and pass the object as weights= anywhere:
+weights = reliability_weights(cal, cal_gold)
+```
+
+**Earned penalty.** `earned_penalty(calibration, gold,
+strength=1.0, mode="penalty", min_auroc=0.55, min_subset=30)`
+estimates dissent informativeness on the calibration split
+and returns an `EarnedPenalty` with verdict `"apply"` only if
+all of the pre-stated criterion holds on known-gold
+calibration cases: at least 30 agree and 30 top-disagree
+cases, disagreement AUROC at least 0.55 (0.5 is chance), and
+fused error on disagree cases strictly above agree cases.
+Otherwise verdict `"abstain"`, effective strength 0, and
+`verdict.apply(...)` returns the fused cases unchanged — the
+margin-only comparator, chosen explicitly. No gold,
+single-class gold and thin subsets abstain. `verdict.reasons`
+states each check with its calibration numbers;
+`verdict.summary()` is the one-line version. Gold may be an
+index, a set of acceptable indices, `None`, or `"wrong"` per
+case. The criterion checks that dissent predicts error, not
+that the penalty beats the fused margin, which already
+shrinks under conflict — dissent can predict error and still
+add nothing over the margin (AG News below).
+
+**Triage-only.** `disagreement_triage(result, limit=... /
+share=... / min_disagreement=..., case_ids=...)` ranks cases
+most-conflicted first (rank, index, disagreement and its
+components, source choices, fused choice, margin, scores) and
+changes no scores and no gate decision.
+`earned_penalty(..., mode="triage_only")` forces that stance:
+verdict `"triage_only"` at strength 0 whatever the criterion
+says, evidence still reported. Whether the top of the ranking
+is where the errors are is a labelled-data question — on
+FEVER the disagreement ranking was worse than base rate
+(enrichment 0.68x in the top decile, vs 1.31x for lowest
+margin), because the dissent there anti-predicts error.
+
+**Reliability weights.** `weights="reliability"` with
+`calibration_gold=...` in `fuse_sources`, or
+`reliability_weights(calibration, gold)`: weight per source
+proportional to Laplace-smoothed calibration accuracy
+`(correct + 1) / (known + 2)`, normalised. Estimate on
+calibration, reuse `result.weights` for test; re-estimating
+on test gold is test-set fitting. `result.reliability`
+carries accuracies and counts. Honest limits: near-equal
+accuracies give near-equal weights (AG News weights were
+0.4997/0.5003 and changed no gate decision), a near-chance
+source in a few-class task still gets real weight (FEVER's
+kNN, accuracy 0.337, still got 0.374; at-or-below-chance and
+thin-calibration sources are warned about), and accuracy
+says nothing about correlation.
 
 ## When it helps, when it cannot
 
@@ -211,3 +292,43 @@ margin has not already priced it. `disagreement_report` now
 warns when disagreement anti-predicts error (AUROC < 0.5) on
 labelled data. Check the bins and that AUROC before applying
 the penalty to a new source pair.
+
+## Revival: earned penalty / triage-only / reliability (2026-12-22)
+
+Protocol frozen before the run
+(`experiments/revival-2026-12-22/multisource/`, report and
+results there); same four datasets, splits, sources and gate
+as above, and the always-on headline replicated exactly on
+all four. Same test sets with prior results known, so this
+checks guard behaviour, not independent confirmation. Budget
+delta_L differences vs margin-only, paired 95% intervals:
+
+| dataset | earned verdict (calibration AUROC) | earned vs margin | reliability vs margin | triage top-decile enrichment, disagreement vs margin |
+|---|---|---|---|---|
+| BANKING77 | apply (0.875) | -0.202 [-0.326, -0.078] helps | -0.013 [-0.039, +0.012] not demonstrated | 3.77x vs 3.33x |
+| AG News | apply (0.840) | +0.004 [-0.016, +0.021] not demonstrated | +0.000 (no gate decision changed) | 4.46x vs 4.70x |
+| FEVER | abstain (0.418) | 0 exactly, margin-only preserved | +0.009 [-0.237, +0.244] not demonstrated | 0.68x vs 1.31x |
+| HotpotQA | apply (0.592) | +0.014 [-0.043, +0.070] not demonstrated | -0.004 [-0.016, +0.002] not demonstrated | 1.86x vs 2.93x |
+
+Reading, negatives included. The earned penalty did its
+guard job and no more: it applied where calibration dissent
+predicted error (retaining the BANKING77 gain) and abstained
+on FEVER, where calibration dissent anti-predicted (AUROC
+0.418, disagree error 0.435 below agree 0.462), so the
+always-on arm's significant AUROC harm there (-0.050) was not
+bought; abstention forfeited the always-on budget point
+estimate (-0.043, interval covering 0) in exchange. It did
+not make the penalty help on AG News or HotpotQA, where
+dissent predicts error but the fused margin already prices
+it — that limit is stated in the criterion itself.
+Reliability weighting was not demonstrated on any dataset
+(weights 0.497/0.503 BANKING77, 0.500/0.500 AG News,
+0.626/0.374 FEVER, 0.505/0.495 HotpotQA); on FEVER it raised
+AUROC (+0.033 [+0.017, +0.049]) while budget delta_L moved
+the other way within a wide interval, and reliability plus
+earned on BANKING77 (-0.208 [-0.334, -0.079]) is the earned
+gain, not a weighting gain. Disagreement triage enriched the
+top decile for errors on three datasets but beat the
+lowest-margin ranking only on BANKING77, and on FEVER ranked
+worse than base rate — triage by conflict is a review queue
+to check on labelled data, not a substitute for the margin.

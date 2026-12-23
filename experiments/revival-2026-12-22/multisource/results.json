@@ -1,0 +1,1512 @@
+{
+  "protocol": "PROTOCOL.md frozen 2026-12-22 before run",
+  "seed": 20261222,
+  "datasets": [
+    {
+      "key": "banking77",
+      "title": "BANKING77 (77 intents)",
+      "source_a": "Naive Bayes (unigrams+bigrams)",
+      "source_b": "TF-IDF cosine kNN (k=15)",
+      "setup": "Same as experiments/multisource-2026-12-22: NB + TF-IDF cosine kNN trained on 8,005 rows, thresholds fitted on 1,998 calibration rows, official test split (3,080).",
+      "n_classifier_train": 8005,
+      "n_calibration": 1998,
+      "n_test": 3080,
+      "calibration": {
+        "earned_equal_weights": {
+          "verdict": "apply",
+          "mode": "penalty",
+          "strength": 1.0,
+          "requested_strength": 1.0,
+          "auroc_disagreement": 0.8749409015385863,
+          "error_rate_agree": 0.06535532994923858,
+          "error_rate_disagree": 0.6137440758293838,
+          "n_known": 1998,
+          "n_agree_known": 1576,
+          "n_disagree_known": 422,
+          "min_auroc": 0.55,
+          "min_subset": 30,
+          "reasons": [
+            "pass: known-gold subsets agree n=1576, disagree n=422, need at least 30 each",
+            "pass: calibration disagreement AUROC 0.875 vs min_auroc 0.550 (0.5 is chance; below 0.5 dissent anti-predicts error)",
+            "pass: calibration fused error disagree 0.614 vs agree 0.065"
+          ],
+          "basis": "earned penalty: apply only if calibration disagreement predicts fused error under the stated criterion (AUROC >= min_auroc, disagree-subset error rate above agree-subset, at least min_subset known-gold cases in each subset); otherwise abstain at strength 0. The criterion does not test whether the penalty beats the fused margin, which already shrinks under conflict"
+        },
+        "earned_reliability_weights": {
+          "verdict": "apply",
+          "mode": "penalty",
+          "strength": 1.0,
+          "requested_strength": 1.0,
+          "auroc_disagreement": 0.8736077194410528,
+          "error_rate_agree": 0.06535532994923858,
+          "error_rate_disagree": 0.6090047393364929,
+          "n_known": 1998,
+          "n_agree_known": 1576,
+          "n_disagree_known": 422,
+          "min_auroc": 0.55,
+          "min_subset": 30,
+          "reasons": [
+            "pass: known-gold subsets agree n=1576, disagree n=422, need at least 30 each",
+            "pass: calibration disagreement AUROC 0.874 vs min_auroc 0.550 (0.5 is chance; below 0.5 dissent anti-predicts error)",
+            "pass: calibration fused error disagree 0.609 vs agree 0.065"
+          ],
+          "basis": "earned penalty: apply only if calibration disagreement predicts fused error under the stated criterion (AUROC >= min_auroc, disagree-subset error rate above agree-subset, at least min_subset known-gold cases in each subset); otherwise abstain at strength 0. The criterion does not test whether the penalty beats the fused margin, which already shrinks under conflict"
+        },
+        "reliability": {
+          "weights": [
+            0.4969192852741836,
+            0.5030807147258164
+          ],
+          "accuracies": [
+            0.8068068068068068,
+            0.8168168168168168
+          ],
+          "n_correct": [
+            1612,
+            1632
+          ],
+          "n_known": [
+            1998,
+            1998
+          ],
+          "warnings": [],
+          "basis": "reliability weights proportional to Laplace-smoothed calibration accuracy, (correct + 1) / (known + 2) per source, normalised to sum to 1; estimated on calibration only and reused unchanged -- re-estimating on test cases would be test-set fitting. Near-equal accuracies give near-equal weights; a near-chance source still gets weight; accuracy says nothing about source correlation"
+        }
+      },
+      "test_descriptives": {
+        "source_top_agreement_rate": 0.7691558441558441,
+        "mean_disagreement": 0.2500981039358284,
+        "auroc_disagreement": 0.8754277049326554,
+        "fused_error_rate_equal_weights": 0.18019480519480519,
+        "fused_error_rate_reliability_weights": 0.18019480519480519
+      },
+      "arms": {
+        "margin_only": {
+          "name": "margin_only",
+          "error_rate": 0.18019480519480519,
+          "auroc": 0.8937175987869057,
+          "price_door": {
+            "threshold": 0.6325607212167071,
+            "delta_L": -2.974025974025974,
+            "delta_L_ci": [
+              -3.2314935064935066,
+              -2.732142857142857
+            ],
+            "ask_rate": 0.45454545454545453,
+            "wrong_commits_per_100": 0.8766233766233766,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.19528498962715718,
+            "delta_L": -1.3334415584415584,
+            "delta_L_ci": [
+              -1.5178571428571428,
+              -1.153896103896104
+            ],
+            "ask_rate": 0.1211038961038961,
+            "wrong_commits_per_100": 10.746753246753247,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "always_penalised_s1": {
+          "name": "always_penalised_s1",
+          "error_rate": 0.18019480519480519,
+          "auroc": 0.9041730443314602,
+          "price_door": {
+            "threshold": 0.549926615976846,
+            "delta_L": -2.997077922077922,
+            "delta_L_ci": [
+              -3.255844155844156,
+              -2.7438311688311687
+            ],
+            "ask_rate": 0.47045454545454546,
+            "wrong_commits_per_100": 0.6818181818181818,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.04436227445179303,
+            "delta_L": -1.535064935064935,
+            "delta_L_ci": [
+              -1.7279220779220779,
+              -1.3467532467532468
+            ],
+            "ask_rate": 0.12077922077922078,
+            "wrong_commits_per_100": 9.74025974025974,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "earned_penalty": {
+          "name": "earned_penalty",
+          "error_rate": 0.18019480519480519,
+          "auroc": 0.9041730443314602,
+          "price_door": {
+            "threshold": 0.549926615976846,
+            "delta_L": -2.997077922077922,
+            "delta_L_ci": [
+              -3.255844155844156,
+              -2.7438311688311687
+            ],
+            "ask_rate": 0.47045454545454546,
+            "wrong_commits_per_100": 0.6818181818181818,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.04436227445179303,
+            "delta_L": -1.535064935064935,
+            "delta_L_ci": [
+              -1.7279220779220779,
+              -1.3467532467532468
+            ],
+            "ask_rate": 0.12077922077922078,
+            "wrong_commits_per_100": 9.74025974025974,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "reliability_margin_only": {
+          "name": "reliability_margin_only",
+          "error_rate": 0.18019480519480519,
+          "auroc": 0.8942099723485862,
+          "price_door": {
+            "threshold": 0.6305882668423048,
+            "delta_L": -2.974025974025974,
+            "delta_L_ci": [
+              -3.2214285714285715,
+              -2.725974025974026
+            ],
+            "ask_rate": 0.45454545454545453,
+            "wrong_commits_per_100": 0.8766233766233766,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.19406441476211614,
+            "delta_L": -1.3467532467532468,
+            "delta_L_ci": [
+              -1.5311688311688312,
+              -1.167857142857143
+            ],
+            "ask_rate": 0.12077922077922078,
+            "wrong_commits_per_100": 10.681818181818182,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "reliability_earned": {
+          "name": "reliability_earned",
+          "error_rate": 0.18019480519480519,
+          "auroc": 0.9044099545089644,
+          "price_door": {
+            "threshold": 0.5494166552280998,
+            "delta_L": -3.0016233766233764,
+            "delta_L_ci": [
+              -3.270779220779221,
+              -2.7454545454545456
+            ],
+            "ask_rate": 0.4724025974025974,
+            "wrong_commits_per_100": 0.6493506493506493,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.044306221445864394,
+            "delta_L": -1.540909090909091,
+            "delta_L_ci": [
+              -1.7353896103896105,
+              -1.353896103896104
+            ],
+            "ask_rate": 0.12142857142857143,
+            "wrong_commits_per_100": 9.707792207792208,
+            "degeneracy": null
+          },
+          "warnings": []
+        }
+      },
+      "comparisons": {
+        "always_penalised_s1_minus_margin_only": {
+          "budget": {
+            "diff": -0.20162337662337662,
+            "ci95": [
+              -0.32597402597402597,
+              -0.07824675324675325
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": -0.023051948051948053,
+            "ci95": [
+              -0.05974025974025974,
+              0.008116883116883116
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 0.010455445544554465,
+            "ci95": [
+              0.006114680363474623,
+              0.014774943905106586
+            ],
+            "n_boot": 2000
+          }
+        },
+        "earned_penalty_minus_margin_only": {
+          "budget": {
+            "diff": -0.20162337662337662,
+            "ci95": [
+              -0.32597402597402597,
+              -0.07824675324675325
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": -0.023051948051948053,
+            "ci95": [
+              -0.05974025974025974,
+              0.008116883116883116
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 0.010455445544554465,
+            "ci95": [
+              0.006114680363474623,
+              0.014774943905106586
+            ],
+            "n_boot": 2000
+          }
+        },
+        "reliability_margin_only_minus_margin_only": {
+          "budget": {
+            "diff": -0.013311688311688311,
+            "ci95": [
+              -0.038636363636363635,
+              0.011688311688311689
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": 0.0,
+            "ci95": [
+              -0.01883116883116883,
+              0.019155844155844155
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 0.0004923735616805258,
+            "ci95": [
+              -0.0010949638455526323,
+              0.002055779675623315
+            ],
+            "n_boot": 2000
+          }
+        },
+        "reliability_earned_minus_margin_only": {
+          "budget": {
+            "diff": -0.20746753246753247,
+            "ci95": [
+              -0.3344155844155844,
+              -0.0788961038961039
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": -0.027597402597402596,
+            "ci95": [
+              -0.07175324675324675,
+              0.010714285714285714
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 0.010692355722058733,
+            "ci95": [
+              0.006226305045202607,
+              0.015305642102909522
+            ],
+            "n_boot": 2000
+          }
+        },
+        "earned_penalty_minus_always_penalised_s1": {
+          "budget": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          }
+        }
+      },
+      "triage": {
+        "share": 0.1,
+        "base_error_rate": 0.18019480519480524,
+        "disagreement_top": {
+          "n": 308,
+          "error_rate": 0.6785714285714286,
+          "error_capture": 0.37657657657657656,
+          "enrichment": 3.765765765765765
+        },
+        "margin_top": {
+          "n": 308,
+          "error_rate": 0.6006493506493507,
+          "error_capture": 0.3333333333333333,
+          "enrichment": 3.3333333333333326
+        }
+      },
+      "replication": {
+        "prior_budget_diff": -0.2016,
+        "replication_budget_diff": -0.20162337662337662,
+        "abs_difference": 2.337662337661972e-05,
+        "within_0_001": true
+      },
+      "fusion_warnings": []
+    },
+    {
+      "key": "agnews",
+      "title": "AG News (4 classes)",
+      "source_a": "Naive Bayes (unigrams+bigrams)",
+      "source_b": "TF-IDF cosine kNN (k=15)",
+      "setup": "Seeded stratified subsample of train.csv: 20,000 classifier-train (5,000/class) / 4,000 calibration (1,000/class), disjoint; evaluated on the full official test split (7,600). Source A: multinomial Naive Bayes, alpha=1, unigrams+bigrams, min_df=2. Source B: TF-IDF cosine kNN, unigrams, min_df=2, max_df=0.5, k=15, cosine-weighted vote shares.",
+      "n_classifier_train": 20000,
+      "n_calibration": 4000,
+      "n_test": 7600,
+      "calibration": {
+        "earned_equal_weights": {
+          "verdict": "apply",
+          "mode": "penalty",
+          "strength": 1.0,
+          "requested_strength": 1.0,
+          "auroc_disagreement": 0.8397418228592429,
+          "error_rate_agree": 0.06146001073537306,
+          "error_rate_disagree": 0.5218978102189781,
+          "n_known": 4000,
+          "n_agree_known": 3726,
+          "n_disagree_known": 274,
+          "min_auroc": 0.55,
+          "min_subset": 30,
+          "reasons": [
+            "pass: known-gold subsets agree n=3726, disagree n=274, need at least 30 each",
+            "pass: calibration disagreement AUROC 0.840 vs min_auroc 0.550 (0.5 is chance; below 0.5 dissent anti-predicts error)",
+            "pass: calibration fused error disagree 0.522 vs agree 0.061"
+          ],
+          "basis": "earned penalty: apply only if calibration disagreement predicts fused error under the stated criterion (AUROC >= min_auroc, disagree-subset error rate above agree-subset, at least min_subset known-gold cases in each subset); otherwise abstain at strength 0. The criterion does not test whether the penalty beats the fused margin, which already shrinks under conflict"
+        },
+        "earned_reliability_weights": {
+          "verdict": "apply",
+          "mode": "penalty",
+          "strength": 1.0,
+          "requested_strength": 1.0,
+          "auroc_disagreement": 0.8397418228592429,
+          "error_rate_agree": 0.06146001073537306,
+          "error_rate_disagree": 0.5218978102189781,
+          "n_known": 4000,
+          "n_agree_known": 3726,
+          "n_disagree_known": 274,
+          "min_auroc": 0.55,
+          "min_subset": 30,
+          "reasons": [
+            "pass: known-gold subsets agree n=3726, disagree n=274, need at least 30 each",
+            "pass: calibration disagreement AUROC 0.840 vs min_auroc 0.550 (0.5 is chance; below 0.5 dissent anti-predicts error)",
+            "pass: calibration fused error disagree 0.522 vs agree 0.061"
+          ],
+          "basis": "earned penalty: apply only if calibration disagreement predicts fused error under the stated criterion (AUROC >= min_auroc, disagree-subset error rate above agree-subset, at least min_subset known-gold cases in each subset); otherwise abstain at strength 0. The criterion does not test whether the penalty beats the fused margin, which already shrinks under conflict"
+        },
+        "reliability": {
+          "weights": [
+            0.49972375690607734,
+            0.5002762430939226
+          ],
+          "accuracies": [
+            0.90425,
+            0.90525
+          ],
+          "n_correct": [
+            3617,
+            3621
+          ],
+          "n_known": [
+            4000,
+            4000
+          ],
+          "warnings": [],
+          "basis": "reliability weights proportional to Laplace-smoothed calibration accuracy, (correct + 1) / (known + 2) per source, normalised to sum to 1; estimated on calibration only and reused unchanged -- re-estimating on test cases would be test-set fitting. Near-equal accuracies give near-equal weights; a near-chance source still gets weight; accuracy says nothing about source correlation"
+        }
+      },
+      "test_descriptives": {
+        "source_top_agreement_rate": 0.9264473684210527,
+        "mean_disagreement": 0.08871771564510207,
+        "auroc_disagreement": 0.8222182695283757,
+        "fused_error_rate_equal_weights": 0.10407894736842105,
+        "fused_error_rate_reliability_weights": 0.10407894736842105
+      },
+      "arms": {
+        "margin_only": {
+          "name": "margin_only",
+          "error_rate": 0.10407894736842105,
+          "auroc": 0.8436626135669697,
+          "price_door": {
+            "threshold": 0.8203777066700675,
+            "delta_L": -1.3417105263157894,
+            "delta_L_ci": [
+              -1.468157894736842,
+              -1.2303947368421053
+            ],
+            "ask_rate": 0.33460526315789474,
+            "wrong_commits_per_100": 2.026315789473684,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.5459100555351081,
+            "delta_L": -0.9268421052631579,
+            "delta_L_ci": [
+              -1.0246052631578948,
+              -0.8347368421052631
+            ],
+            "ask_rate": 0.10736842105263159,
+            "wrong_commits_per_100": 5.2368421052631575,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "always_penalised_s1": {
+          "name": "always_penalised_s1",
+          "error_rate": 0.10407894736842105,
+          "auroc": 0.8430541751556234,
+          "price_door": {
+            "threshold": 0.7750625543857353,
+            "delta_L": -1.3452631578947367,
+            "delta_L_ci": [
+              -1.4682894736842105,
+              -1.2232894736842106
+            ],
+            "ask_rate": 0.3336842105263158,
+            "wrong_commits_per_100": 2.013157894736842,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.46062357188149694,
+            "delta_L": -0.923157894736842,
+            "delta_L_ci": [
+              -1.0119736842105262,
+              -0.8296052631578947
+            ],
+            "ask_rate": 0.10578947368421053,
+            "wrong_commits_per_100": 5.2631578947368425,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "earned_penalty": {
+          "name": "earned_penalty",
+          "error_rate": 0.10407894736842105,
+          "auroc": 0.8430541751556234,
+          "price_door": {
+            "threshold": 0.7750625543857353,
+            "delta_L": -1.3452631578947367,
+            "delta_L_ci": [
+              -1.4682894736842105,
+              -1.2232894736842106
+            ],
+            "ask_rate": 0.3336842105263158,
+            "wrong_commits_per_100": 2.013157894736842,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.46062357188149694,
+            "delta_L": -0.923157894736842,
+            "delta_L_ci": [
+              -1.0119736842105262,
+              -0.8296052631578947
+            ],
+            "ask_rate": 0.10578947368421053,
+            "wrong_commits_per_100": 5.2631578947368425,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "reliability_margin_only": {
+          "name": "reliability_margin_only",
+          "error_rate": 0.10407894736842105,
+          "auroc": 0.8436633562443104,
+          "price_door": {
+            "threshold": 0.8202784678339736,
+            "delta_L": -1.3417105263157894,
+            "delta_L_ci": [
+              -1.468157894736842,
+              -1.2303947368421053
+            ],
+            "ask_rate": 0.33460526315789474,
+            "wrong_commits_per_100": 2.026315789473684,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.5456628502202805,
+            "delta_L": -0.9268421052631579,
+            "delta_L_ci": [
+              -1.0246052631578948,
+              -0.8347368421052631
+            ],
+            "ask_rate": 0.10736842105263159,
+            "wrong_commits_per_100": 5.2368421052631575,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "reliability_earned": {
+          "name": "reliability_earned",
+          "error_rate": 0.10407894736842105,
+          "auroc": 0.8430556605103048,
+          "price_door": {
+            "threshold": 0.7749656424288022,
+            "delta_L": -1.3452631578947367,
+            "delta_L_ci": [
+              -1.4682894736842105,
+              -1.2232894736842106
+            ],
+            "ask_rate": 0.3336842105263158,
+            "wrong_commits_per_100": 2.013157894736842,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.460411923438767,
+            "delta_L": -0.923157894736842,
+            "delta_L_ci": [
+              -1.0119736842105262,
+              -0.8296052631578947
+            ],
+            "ask_rate": 0.10578947368421053,
+            "wrong_commits_per_100": 5.2631578947368425,
+            "degeneracy": null
+          },
+          "warnings": []
+        }
+      },
+      "comparisons": {
+        "always_penalised_s1_minus_margin_only": {
+          "budget": {
+            "diff": 0.0036842105263157894,
+            "ci95": [
+              -0.015526315789473685,
+              0.02131578947368421
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": -0.0035526315789473684,
+            "ci95": [
+              -0.015263157894736841,
+              0.007236842105263158
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": -0.0006085312460138992,
+            "ci95": [
+              -0.0013670895578956621,
+              0.00019857335396245013
+            ],
+            "n_boot": 2000
+          }
+        },
+        "earned_penalty_minus_margin_only": {
+          "budget": {
+            "diff": 0.0036842105263157894,
+            "ci95": [
+              -0.015526315789473685,
+              0.02131578947368421
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": -0.0035526315789473684,
+            "ci95": [
+              -0.015263157894736841,
+              0.007236842105263158
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": -0.0006085312460138992,
+            "ci95": [
+              -0.0013670895578956621,
+              0.00019857335396245013
+            ],
+            "n_boot": 2000
+          }
+        },
+        "reliability_margin_only_minus_margin_only": {
+          "budget": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 7.426773407370746e-07,
+            "ci95": [
+              -4.963235294086488e-06,
+              6.077689201799963e-06
+            ],
+            "n_boot": 2000
+          }
+        },
+        "reliability_earned_minus_margin_only": {
+          "budget": {
+            "diff": 0.0036842105263157894,
+            "ci95": [
+              -0.015526315789473685,
+              0.02131578947368421
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": -0.0035526315789473684,
+            "ci95": [
+              -0.015263157894736841,
+              0.007236842105263158
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": -0.0006070458913325361,
+            "ci95": [
+              -0.0013650851613429271,
+              0.00019944764032131523
+            ],
+            "n_boot": 2000
+          }
+        },
+        "earned_penalty_minus_always_penalised_s1": {
+          "budget": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          }
+        }
+      },
+      "triage": {
+        "share": 0.1,
+        "base_error_rate": 0.10407894736842105,
+        "disagreement_top": {
+          "n": 760,
+          "error_rate": 0.4644736842105263,
+          "error_capture": 0.44627054361567636,
+          "enrichment": 4.462705436156764
+        },
+        "margin_top": {
+          "n": 760,
+          "error_rate": 0.48947368421052634,
+          "error_capture": 0.47029077117572693,
+          "enrichment": 4.70290771175727
+        }
+      },
+      "replication": {
+        "prior_budget_diff": 0.0037,
+        "replication_budget_diff": 0.0036842105263157894,
+        "abs_difference": 1.5789473684210773e-05,
+        "within_0_001": true
+      },
+      "fusion_warnings": []
+    },
+    {
+      "key": "fever",
+      "title": "FEVER (3 classes, gold evidence given)",
+      "source_a": "interaction-feature Naive Bayes",
+      "source_b": "TF-IDF cosine kNN (k=15)",
+      "setup": "Sources trained on the 6,000-row train sample; validation sample split calibration/test grouped by original_id and stratified by label (seed 20261222). Source A: interaction-feature Naive Bayes as in fever/run.py (claim tokens, shared claim/evidence tokens x2, claim-only tokens, overlap bucket, negation/number flags; alpha=1, min_df=3, uniform prior). Source B: TF-IDF cosine kNN (k=15) over pooled claim+evidence text, unigrams, min_df=2, max_df=0.5. Both see the gold evidence.",
+      "n_classifier_train": 6000,
+      "n_calibration": 1499,
+      "n_test": 1501,
+      "calibration": {
+        "earned_equal_weights": {
+          "verdict": "abstain",
+          "mode": "penalty",
+          "strength": 0.0,
+          "requested_strength": 1.0,
+          "auroc_disagreement": 0.4178084535451222,
+          "error_rate_agree": 0.46214511041009465,
+          "error_rate_disagree": 0.4346820809248555,
+          "n_known": 1499,
+          "n_agree_known": 634,
+          "n_disagree_known": 865,
+          "min_auroc": 0.55,
+          "min_subset": 30,
+          "reasons": [
+            "pass: known-gold subsets agree n=634, disagree n=865, need at least 30 each",
+            "fail: calibration disagreement AUROC 0.418 vs min_auroc 0.550 (0.5 is chance; below 0.5 dissent anti-predicts error)",
+            "fail: calibration fused error disagree 0.435 vs agree 0.462",
+            "abstaining: fused cases go to the gate unchanged (margin-only); penalising dissent that does not predict error on calibration spends asks on the wrong cases"
+          ],
+          "basis": "earned penalty: apply only if calibration disagreement predicts fused error under the stated criterion (AUROC >= min_auroc, disagree-subset error rate above agree-subset, at least min_subset known-gold cases in each subset); otherwise abstain at strength 0. The criterion does not test whether the penalty beats the fused margin, which already shrinks under conflict"
+        },
+        "earned_reliability_weights": {
+          "verdict": "abstain",
+          "mode": "penalty",
+          "strength": 0.0,
+          "requested_strength": 1.0,
+          "auroc_disagreement": 0.412834572356027,
+          "error_rate_agree": 0.46214511041009465,
+          "error_rate_disagree": 0.4138728323699422,
+          "n_known": 1499,
+          "n_agree_known": 634,
+          "n_disagree_known": 865,
+          "min_auroc": 0.55,
+          "min_subset": 30,
+          "reasons": [
+            "pass: known-gold subsets agree n=634, disagree n=865, need at least 30 each",
+            "fail: calibration disagreement AUROC 0.413 vs min_auroc 0.550 (0.5 is chance; below 0.5 dissent anti-predicts error)",
+            "fail: calibration fused error disagree 0.414 vs agree 0.462",
+            "abstaining: fused cases go to the gate unchanged (margin-only); penalising dissent that does not predict error on calibration spends asks on the wrong cases"
+          ],
+          "basis": "earned penalty: apply only if calibration disagreement predicts fused error under the stated criterion (AUROC >= min_auroc, disagree-subset error rate above agree-subset, at least min_subset known-gold cases in each subset); otherwise abstain at strength 0. The criterion does not test whether the penalty beats the fused margin, which already shrinks under conflict"
+        },
+        "reliability": {
+          "weights": [
+            0.6262924667651403,
+            0.37370753323485967
+          ],
+          "accuracies": [
+            0.5650433622414943,
+            0.33689126084056037
+          ],
+          "n_correct": [
+            847,
+            505
+          ],
+          "n_known": [
+            1499,
+            1499
+          ],
+          "warnings": [],
+          "basis": "reliability weights proportional to Laplace-smoothed calibration accuracy, (correct + 1) / (known + 2) per source, normalised to sum to 1; estimated on calibration only and reused unchanged -- re-estimating on test cases would be test-set fitting. Near-equal accuracies give near-equal weights; a near-chance source still gets weight; accuracy says nothing about source correlation"
+        }
+      },
+      "test_descriptives": {
+        "source_top_agreement_rate": 0.4117255163224517,
+        "mean_disagreement": 0.43956894229701865,
+        "auroc_disagreement": 0.40256347072338144,
+        "fused_error_rate_equal_weights": 0.4290473017988008,
+        "fused_error_rate_reliability_weights": 0.4297135243171219
+      },
+      "arms": {
+        "margin_only": {
+          "name": "margin_only",
+          "error_rate": 0.4290473017988008,
+          "auroc": 0.5600987845800387,
+          "price_door": {
+            "threshold": 0.9649417792979706,
+            "delta_L": -7.5696202531645564,
+            "delta_L_ci": [
+              -8.075949367088608,
+              -7.061958694203864
+            ],
+            "ask_rate": 0.9980013324450366,
+            "wrong_commits_per_100": 0.06662225183211193,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.07675567221180885,
+            "delta_L": -1.0099933377748167,
+            "delta_L_ci": [
+              -1.239173884077282,
+              -0.8054630246502332
+            ],
+            "ask_rate": 0.09593604263824117,
+            "wrong_commits_per_100": 37.37508327781479,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "always_penalised_s1": {
+          "name": "always_penalised_s1",
+          "error_rate": 0.4290473017988008,
+          "auroc": 0.5105778499315103,
+          "price_door": {
+            "threshold": 0.9560092522356666,
+            "delta_L": -7.5696202531645564,
+            "delta_L_ci": [
+              -8.075949367088608,
+              -7.061958694203864
+            ],
+            "ask_rate": 0.9980013324450366,
+            "wrong_commits_per_100": 0.06662225183211193,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.024718185563468775,
+            "delta_L": -1.053297801465689,
+            "delta_L_ci": [
+              -1.28580946035976,
+              -0.8341105929380414
+            ],
+            "ask_rate": 0.10592938041305797,
+            "wrong_commits_per_100": 37.10859427048634,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "earned_penalty": {
+          "name": "earned_penalty",
+          "error_rate": 0.4290473017988008,
+          "auroc": 0.5600987845800387,
+          "price_door": {
+            "threshold": 0.9649417792979706,
+            "delta_L": -7.5696202531645564,
+            "delta_L_ci": [
+              -8.075949367088608,
+              -7.061958694203864
+            ],
+            "ask_rate": 0.9980013324450366,
+            "wrong_commits_per_100": 0.06662225183211193,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.07675567221180885,
+            "delta_L": -1.0099933377748167,
+            "delta_L_ci": [
+              -1.239173884077282,
+              -0.8054630246502332
+            ],
+            "ask_rate": 0.09593604263824117,
+            "wrong_commits_per_100": 37.37508327781479,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "reliability_margin_only": {
+          "name": "reliability_margin_only",
+          "error_rate": 0.4297135243171219,
+          "auroc": 0.5929797870028255,
+          "price_door": {
+            "threshold": 0.9560866009522587,
+            "delta_L": -7.582944703530979,
+            "delta_L_ci": [
+              -8.078614257161892,
+              -7.089940039973351
+            ],
+            "ask_rate": 0.9980013324450366,
+            "wrong_commits_per_100": 0.06662225183211193,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.10867628887800507,
+            "delta_L": -1.0013324450366419,
+            "delta_L_ci": [
+              -1.2411725516322452,
+              -0.7901399067288475
+            ],
+            "ask_rate": 0.09127248500999334,
+            "wrong_commits_per_100": 37.50832778147901,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "reliability_earned": {
+          "name": "reliability_earned",
+          "error_rate": 0.4297135243171219,
+          "auroc": 0.5929797870028255,
+          "price_door": {
+            "threshold": 0.9560866009522587,
+            "delta_L": -7.582944703530979,
+            "delta_L_ci": [
+              -8.078614257161892,
+              -7.089940039973351
+            ],
+            "ask_rate": 0.9980013324450366,
+            "wrong_commits_per_100": 0.06662225183211193,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.10867628887800507,
+            "delta_L": -1.0013324450366419,
+            "delta_L_ci": [
+              -1.2411725516322452,
+              -0.7901399067288475
+            ],
+            "ask_rate": 0.09127248500999334,
+            "wrong_commits_per_100": 37.50832778147901,
+            "degeneracy": null
+          },
+          "warnings": []
+        }
+      },
+      "comparisons": {
+        "always_penalised_s1_minus_margin_only": {
+          "budget": {
+            "diff": -0.04330446369087275,
+            "ci95": [
+              -0.15789473684210525,
+              0.06728847435043304
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": -0.04952093464852836,
+            "ci95": [
+              -0.061904555220382296,
+              -0.03835388264262307
+            ],
+            "n_boot": 2000
+          }
+        },
+        "earned_penalty_minus_margin_only": {
+          "budget": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          }
+        },
+        "reliability_margin_only_minus_margin_only": {
+          "budget": {
+            "diff": 0.008660892738174551,
+            "ci95": [
+              -0.23650899400399733,
+              0.24383744170552965
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": -0.013324450366422385,
+            "ci95": [
+              -0.15989340439706862,
+              0.13324450366422386
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 0.0328810024227868,
+            "ci95": [
+              0.017111004189133583,
+              0.04861786596007245
+            ],
+            "n_boot": 2000
+          }
+        },
+        "reliability_earned_minus_margin_only": {
+          "budget": {
+            "diff": 0.008660892738174551,
+            "ci95": [
+              -0.23650899400399733,
+              0.24383744170552965
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": -0.013324450366422385,
+            "ci95": [
+              -0.15989340439706862,
+              0.13324450366422386
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 0.0328810024227868,
+            "ci95": [
+              0.017111004189133583,
+              0.04861786596007245
+            ],
+            "n_boot": 2000
+          }
+        },
+        "earned_penalty_minus_always_penalised_s1": {
+          "budget": {
+            "diff": 0.04330446369087275,
+            "ci95": [
+              -0.06728847435043304,
+              0.15789473684210525
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 0.04952093464852836,
+            "ci95": [
+              0.03835388264262307,
+              0.061904555220382296
+            ],
+            "n_boot": 2000
+          }
+        }
+      },
+      "triage": {
+        "share": 0.1,
+        "base_error_rate": 0.4290473017988008,
+        "disagreement_top": {
+          "n": 151,
+          "error_rate": 0.2913907284768212,
+          "error_capture": 0.06832298136645963,
+          "enrichment": 0.6791575829871251
+        },
+        "margin_top": {
+          "n": 151,
+          "error_rate": 0.5629139072847682,
+          "error_capture": 0.13198757763975155,
+          "enrichment": 1.312008967134219
+        }
+      },
+      "replication": {
+        "prior_budget_diff": -0.0433,
+        "replication_budget_diff": -0.04330446369087275,
+        "abs_difference": 4.463690872751058e-06,
+        "within_0_001": true
+      },
+      "fusion_warnings": []
+    },
+    {
+      "key": "hotpotqa",
+      "title": "HotpotQA (single-step paragraph retrieval)",
+      "source_a": "TF-IDF cosine retriever",
+      "source_b": "BM25 retriever",
+      "setup": "Dev distractor questions shuffled (seed 20261222), half calibration / half test; questions with fewer than 2 candidates or no gold paragraph among the candidates excluded and counted. Single-step retrieval: commit one paragraph, correct iff it is a gold supporting paragraph. Source A: TF-IDF cosine (sublinear TF, candidate-set IDF). Source B: BM25 (k1=1.5, b=0.75, candidate-set IDF, unique query terms). Both scores clipped at 0 and renormalised to shares over candidates; uniform if all zero. Retrievers are unsupervised and per-question; only gate thresholds are fitted, on calibration.",
+      "n_classifier_train": null,
+      "n_calibration": 3702,
+      "n_test": 3703,
+      "calibration": {
+        "earned_equal_weights": {
+          "verdict": "apply",
+          "mode": "penalty",
+          "strength": 1.0,
+          "requested_strength": 1.0,
+          "auroc_disagreement": 0.5916571333238,
+          "error_rate_agree": 0.11634162743779422,
+          "error_rate_disagree": 0.34065934065934067,
+          "n_known": 3702,
+          "n_agree_known": 2974,
+          "n_disagree_known": 728,
+          "min_auroc": 0.55,
+          "min_subset": 30,
+          "reasons": [
+            "pass: known-gold subsets agree n=2974, disagree n=728, need at least 30 each",
+            "pass: calibration disagreement AUROC 0.592 vs min_auroc 0.550 (0.5 is chance; below 0.5 dissent anti-predicts error)",
+            "pass: calibration fused error disagree 0.341 vs agree 0.116"
+          ],
+          "basis": "earned penalty: apply only if calibration disagreement predicts fused error under the stated criterion (AUROC >= min_auroc, disagree-subset error rate above agree-subset, at least min_subset known-gold cases in each subset); otherwise abstain at strength 0. The criterion does not test whether the penalty beats the fused margin, which already shrinks under conflict"
+        },
+        "earned_reliability_weights": {
+          "verdict": "apply",
+          "mode": "penalty",
+          "strength": 1.0,
+          "requested_strength": 1.0,
+          "auroc_disagreement": 0.5927804811644057,
+          "error_rate_agree": 0.11634162743779422,
+          "error_rate_disagree": 0.3434065934065934,
+          "n_known": 3702,
+          "n_agree_known": 2974,
+          "n_disagree_known": 728,
+          "min_auroc": 0.55,
+          "min_subset": 30,
+          "reasons": [
+            "pass: known-gold subsets agree n=2974, disagree n=728, need at least 30 each",
+            "pass: calibration disagreement AUROC 0.593 vs min_auroc 0.550 (0.5 is chance; below 0.5 dissent anti-predicts error)",
+            "pass: calibration fused error disagree 0.343 vs agree 0.116"
+          ],
+          "basis": "earned penalty: apply only if calibration disagreement predicts fused error under the stated criterion (AUROC >= min_auroc, disagree-subset error rate above agree-subset, at least min_subset known-gold cases in each subset); otherwise abstain at strength 0. The criterion does not test whether the penalty beats the fused margin, which already shrinks under conflict"
+        },
+        "reliability": {
+          "weights": [
+            0.5047231270358306,
+            0.49527687296416933
+          ],
+          "accuracies": [
+            0.8368449486763911,
+            0.8211777417612102
+          ],
+          "n_correct": [
+            3098,
+            3040
+          ],
+          "n_known": [
+            3702,
+            3702
+          ],
+          "warnings": [],
+          "basis": "reliability weights proportional to Laplace-smoothed calibration accuracy, (correct + 1) / (known + 2) per source, normalised to sum to 1; estimated on calibration only and reused unchanged -- re-estimating on test cases would be test-set fitting. Near-equal accuracies give near-equal weights; a near-chance source still gets weight; accuracy says nothing about source correlation"
+        }
+      },
+      "test_descriptives": {
+        "source_top_agreement_rate": 0.8104239805563057,
+        "mean_disagreement": 0.10147255443925665,
+        "auroc_disagreement": 0.5928772378516624,
+        "fused_error_rate_equal_weights": 0.15527950310559005,
+        "fused_error_rate_reliability_weights": 0.1555495544153389
+      },
+      "arms": {
+        "margin_only": {
+          "name": "margin_only",
+          "error_rate": 0.15527950310559005,
+          "auroc": 0.8095891248749028,
+          "price_door": {
+            "threshold": 0.09161928501262953,
+            "delta_L": -2.3175803402646498,
+            "delta_L_ci": [
+              -2.5579260059411286,
+              -2.0907372400756143
+            ],
+            "ask_rate": 0.674588171752633,
+            "wrong_commits_per_100": 0.5671077504725898,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.007375012205910719,
+            "delta_L": -0.7917904401836346,
+            "delta_L_ci": [
+              -0.9184445044558466,
+              -0.6651363759114232
+            ],
+            "ask_rate": 0.0939778557926006,
+            "wrong_commits_per_100": 11.099108830677828,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "always_penalised_s1": {
+          "name": "always_penalised_s1",
+          "error_rate": 0.15527950310559005,
+          "auroc": 0.8049371733570555,
+          "price_door": {
+            "threshold": 0.09030574247459294,
+            "delta_L": -2.32460167431812,
+            "delta_L_ci": [
+              -2.5544153389143935,
+              -2.100189035916824
+            ],
+            "ask_rate": 0.6729678638941399,
+            "wrong_commits_per_100": 0.5401026194977046,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.004399080926546534,
+            "delta_L": -0.7774777207669454,
+            "delta_L_ci": [
+              -0.9044018363489063,
+              -0.6548744261409668
+            ],
+            "ask_rate": 0.09748852281933568,
+            "wrong_commits_per_100": 11.1531190926276,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "earned_penalty": {
+          "name": "earned_penalty",
+          "error_rate": 0.15527950310559005,
+          "auroc": 0.8049371733570555,
+          "price_door": {
+            "threshold": 0.09030574247459294,
+            "delta_L": -2.32460167431812,
+            "delta_L_ci": [
+              -2.5544153389143935,
+              -2.100189035916824
+            ],
+            "ask_rate": 0.6729678638941399,
+            "wrong_commits_per_100": 0.5401026194977046,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.004399080926546534,
+            "delta_L": -0.7774777207669454,
+            "delta_L_ci": [
+              -0.9044018363489063,
+              -0.6548744261409668
+            ],
+            "ask_rate": 0.09748852281933568,
+            "wrong_commits_per_100": 11.1531190926276,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "reliability_margin_only": {
+          "name": "reliability_margin_only",
+          "error_rate": 0.1555495544153389,
+          "auroc": 0.8105867800163451,
+          "price_door": {
+            "threshold": 0.0912165928427777,
+            "delta_L": -2.3243316230083715,
+            "delta_L_ci": [
+              -2.559006211180124,
+              -2.08938698352687
+            ],
+            "ask_rate": 0.6732379152038888,
+            "wrong_commits_per_100": 0.5671077504725898,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.0074786700851978,
+            "delta_L": -0.7961112611396164,
+            "delta_L_ci": [
+              -0.9243856332703214,
+              -0.6705374021064002
+            ],
+            "ask_rate": 0.095058061031596,
+            "wrong_commits_per_100": 11.099108830677828,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "reliability_earned": {
+          "name": "reliability_earned",
+          "error_rate": 0.1555495544153389,
+          "auroc": 0.8058670228831326,
+          "price_door": {
+            "threshold": 0.09033861327554878,
+            "delta_L": -2.330272751822846,
+            "delta_L_ci": [
+              -2.559006211180124,
+              -2.108020523899541
+            ],
+            "ask_rate": 0.672697812584391,
+            "wrong_commits_per_100": 0.5401026194977046,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.004371245618811304,
+            "delta_L": -0.7780178233864432,
+            "delta_L_ci": [
+              -0.9038617337294086,
+              -0.6554145287604645
+            ],
+            "ask_rate": 0.09694842019983797,
+            "wrong_commits_per_100": 11.180124223602485,
+            "degeneracy": null
+          },
+          "warnings": []
+        }
+      },
+      "comparisons": {
+        "always_penalised_s1_minus_margin_only": {
+          "budget": {
+            "diff": 0.01431271941668917,
+            "ci95": [
+              -0.04266810694031866,
+              0.06994328922495274
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": -0.0070213340534701595,
+            "ci95": [
+              -0.01917364299216851,
+              -0.00027005130974885227
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": -0.004651951517847253,
+            "ci95": [
+              -0.00739848648301622,
+              -0.0017724897142221696
+            ],
+            "n_boot": 2000
+          }
+        },
+        "earned_penalty_minus_margin_only": {
+          "budget": {
+            "diff": 0.01431271941668917,
+            "ci95": [
+              -0.04266810694031866,
+              0.06994328922495274
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": -0.0070213340534701595,
+            "ci95": [
+              -0.01917364299216851,
+              -0.00027005130974885227
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": -0.004651951517847253,
+            "ci95": [
+              -0.00739848648301622,
+              -0.0017724897142221696
+            ],
+            "n_boot": 2000
+          }
+        },
+        "reliability_margin_only_minus_margin_only": {
+          "budget": {
+            "diff": -0.004320820955981636,
+            "ci95": [
+              -0.015933027275182286,
+              0.001890359168241966
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": -0.006751282743721307,
+            "ci95": [
+              -0.018633540372670808,
+              -0.0005401026194977045
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 0.000997655141442344,
+            "ci95": [
+              0.00026854219948846403,
+              0.002309924146840836
+            ],
+            "n_boot": 2000
+          }
+        },
+        "reliability_earned_minus_margin_only": {
+          "budget": {
+            "diff": 0.013772616797191467,
+            "ci95": [
+              -0.043478260869565216,
+              0.06967323791520388
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": -0.012692411558196058,
+            "ci95": [
+              -0.029705644072373753,
+              -0.001080205238995409
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": -0.0037221019917701437,
+            "ci95": [
+              -0.006762893725471564,
+              -0.000568074330031143
+            ],
+            "n_boot": 2000
+          }
+        },
+        "earned_penalty_minus_always_penalised_s1": {
+          "budget": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          },
+          "price": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          },
+          "auroc": {
+            "diff": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_boot": 2000
+          }
+        }
+      },
+      "triage": {
+        "share": 0.1,
+        "base_error_rate": 0.15527950310559002,
+        "disagreement_top": {
+          "n": 371,
+          "error_rate": 0.2884097035040431,
+          "error_capture": 0.18608695652173912,
+          "enrichment": 1.857358490566038
+        },
+        "margin_top": {
+          "n": 371,
+          "error_rate": 0.4555256064690027,
+          "error_capture": 0.29391304347826086,
+          "enrichment": 2.933584905660378
+        }
+      },
+      "replication": {
+        "prior_budget_diff": 0.0143,
+        "replication_budget_diff": 0.01431271941668917,
+        "abs_difference": 1.2719416689170593e-05,
+        "within_0_001": true
+      },
+      "fusion_warnings": []
+    }
+  ]
+}

@@ -77,22 +77,35 @@ from .setvalued import (
 )
 from .multisource import (
     FUSION_METHODS,
+    EarnedPenalty,
     FusionResult,
+    ReliabilityWeights,
     apply_disagreement,
     disagreement_report,
+    disagreement_triage,
+    earned_penalty,
     fuse_sources,
+    reliability_weights,
 )
 from .staleness import (
+    age_gradient_test,
     age_report,
     age_weighted_cases,
     decay_weight,
+    drift_diagnosis,
+    gated_age_weighted_cases,
     markdown_age_report,
+    period_shift_alarm,
+    recalibration_plan,
     stale_triage,
 )
 from .anomaly import (
     ANOMALY_CAVEAT,
     ANOMALY_KINDS,
+    SMALL_CANDIDATE_MAX,
+    SMALL_CANDIDATE_POLICIES,
     anomaly_flags,
+    calibrate_anomaly_thresholds,
     markdown_anomaly_report,
     triage_anomalies,
 )
@@ -110,9 +123,15 @@ __version__ = "0.5.0"
 
 __all__ = [
     "FUSION_METHODS", "FusionResult", "apply_disagreement", "disagreement_report",
-    "fuse_sources", "age_report", "age_weighted_cases",
+    "fuse_sources", "EarnedPenalty", "earned_penalty", "disagreement_triage",
+    "ReliabilityWeights", "reliability_weights",
+    "age_report", "age_weighted_cases",
     "decay_weight", "markdown_age_report", "stale_triage",
+    "drift_diagnosis", "recalibration_plan", "age_gradient_test",
+    "gated_age_weighted_cases", "period_shift_alarm",
     "ANOMALY_CAVEAT", "ANOMALY_KINDS", "anomaly_flags", "markdown_anomaly_report", "triage_anomalies",
+    "SMALL_CANDIDATE_MAX", "SMALL_CANDIDATE_POLICIES",
+    "calibrate_anomaly_thresholds",
     "SET_LOSSES",
     "SET_SIGNALS",
     "SetCase",

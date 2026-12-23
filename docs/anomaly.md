@@ -22,7 +22,8 @@ Import from the submodule (top-level export is a separate step):
 
 ```python
 from commit_or_ask.anomaly import (
-    anomaly_flags, triage_anomalies, markdown_anomaly_report)
+    anomaly_flags, calibrate_anomaly_thresholds,
+    triage_anomalies, markdown_anomaly_report)
 
 result = anomaly_flags(cases, labels=labels,
                        reference_cases=calibration_cases)
@@ -80,20 +81,72 @@ flag rate on BANKING77, see below). Identity lives in the tail
 logits. Centring makes the comparison invariant to a constant
 shift of a copied vector.
 
-**Scale.** Exact duplicates hash; near-duplicate candidate pairs
-come from coarse buckets (top candidate × runner-up × quantised
-top1/margin probability) and each case is compared only against
-up to `max_representatives=8` representatives per bucket, so
-cosine comparisons are bounded by 8 per case — linear, not
-O(n²). At 100,000 synthetic cases that was ~750k comparisons
-(bound 800k) and ~10 CPU-seconds; a same-bucket stress batch hit
-the bound exactly. The actual count is in
-`summary["diagnostics"]`. The price is approximate recall: pairs
-crossing bucket cells, swapping runner-up under jitter, or
-matching only a non-representative member of a full bucket can
-be missed. The exact hash misses nothing at its rounding.
-Duplicate/pattern checks run within the scored batch only; the
-reference supplies a distribution, not a watchlist.
+**Scale and dense-bucket recall.** Exact duplicates hash.
+Near-duplicate candidate pairs come from two generators sharing
+the `max_representatives=8` per-case comparison budget (the name
+is kept for compatibility; it is now a neighbour budget): a
+sorted neighbourhood (grouped by top × runner-up candidate,
+ordered by unsaturated margin/top1, each case paired with the
+next neighbours in sorted order) and a deterministic partition
+tree within each top-candidate group over standardised
+margin/top1/unit-vector-coordinate features (leaves of at most
+5 cases at the default budget, all pairs within a leaf).
+Cosine comparisons are bounded by 8 per case — linear, not
+O(n²); the actual count is in `summary["diagnostics"]`. This
+replaced first-come bucket representatives, which missed
+appended jittered copies in dense buckets (11.5–18% recall
+where copies were directly cosine-near their originals) because
+the original was rarely an early representative; sorted order
+and multi-dimensional partition leaves both put a copy next to
+its original. The price is still approximate recall: a pair
+whose top candidate swaps under jitter, separated by a
+partition threshold and beyond the sorted window, or whose
+cosine itself falls below the threshold can be missed. The
+exact hash misses nothing at its rounding. Duplicate/pattern
+checks run within the scored batch only; the reference supplies
+a distribution, not a watchlist.
+
+**Candidate-count-aware defaults.** Near-duplicate and
+repeated-pattern checks saturate on clean data at 3–4
+candidates (measured clean flag rates 81.3% / 28.7%, vs 1.4% at
+~9 and 0.8% at 10; centred vectors live in 2–3 dimensions and
+ranked orders number 6–24, so collisions are geometry, not
+suspicion). By default (`small_candidate_policy="auto"`) those
+two checks do not run on cases with ≤ 4 candidates
+(`SMALL_CANDIDATE_MAX`); eligibility is per case, so a mixed
+batch keeps them where candidate count supports them.
+Exact-duplicate hashing and the perfect-margin/top1 check run
+at every candidate count — they are the mechanisms that
+transferred. Disabling is never silent: `summary["disabled_checks"]`
+names each disabled kind with the cases affected, a warning is
+issued, and the markdown report states it. 5–8 candidates are
+unmeasured: not disabled, and not claimed safe — calibrate
+there. `"always"` forces the checks on at every count (use with
+calibrated thresholds); `"never"` turns them off everywhere.
+
+**Calibrating thresholds on your clean sample.**
+`calibrate_anomaly_thresholds(clean_cases, labels=...,
+score_type=..., target_rate=0.01)` chooses the least strict
+near-duplicate cosine (grid 0.999 → 0.999999, never looser than
+the default) and pattern setting (rounding 3 → 6 decimals, then
+minimum group size 3 → 50) whose clean flag rates on your
+sample each fit half the target union rate, measured with the
+same candidate pairs the detector compares. It returns
+`parameters` you can pass straight to `anomaly_flags`, the
+measured rates with a Wilson interval, and the
+exact-duplicate clean rate as a floor calibration cannot
+remove (identical vectors recurring naturally stay flagged).
+It recommends re-enabling the checks at ≤ 4 candidates
+(`small_candidate_policy="always"`) only when the target is met
+on the whole sample *and* on at least 100 low-candidate cases
+in it; otherwise the policy stays `"auto"`. If no grid point
+meets the budget it says so (`meets_target=False`) and returns
+the strictest tried, rather than widening the search until
+something passes. Two honest limits: the sample is trusted to
+be clean — gaming inside it is calibrated away, not detected —
+and calibration rates are in-sample for threshold selection, so
+measure the flag rate on a held-out clean slice before trusting
+the thresholds.
 
 ## Measured validation (2026-12-22)
 
@@ -132,12 +185,14 @@ unproven either way.
 
 ## When it misleads
 
-- **Few candidates.** With 3–4 candidates, centred vectors live
-  in a small space and cosine ≥ 0.999 occurs by chance far more
-  often; expect a higher clean flag rate, or raise
-  `near_duplicate_cosine`. Repeated patterns likewise collide
-  more when the ranked order has few permutations — raise
-  `min_pattern_count` for small candidate sets.
+- **Few candidates.** With 3–4 candidates the near-duplicate /
+  repeated-pattern checks are auto-disabled by default (above);
+  forcing them on at default thresholds reproduces the measured
+  28.7–81.3% clean flag rates. The remaining exact-duplicate
+  floor can still be large when coarse features make identical
+  score vectors recur naturally (FEVER: ~10% clean exact rate).
+  At 5–8 candidates nothing was measured; calibrate on a clean
+  sample and check the held-out flag rate.
 - **Saturated probabilities as input.** If scores arrive as
   probabilities already rounded to 1.0/0.0, the tail identity
   the log-space checks need is gone before the library sees it.
@@ -175,8 +230,55 @@ and rarely meet their original). Exact-duplicate hash caught
 100% on every source -- the only mechanism that transferred
 unchanged. Plausible boosts were mostly missed (AG News raw
 +0.10 cosine: 66.5%; HotpotQA +0.10: 7.0%; FEVER +10 logits
-trips the margin cut only 18.5%). `anomaly_flags` now warns
-when the median candidate count is <= 4. Treat the defaults as
-calibrated for ~10-candidate top-k logs; at 3-4 candidates,
-raise `near_duplicate_cosine` / `min_pattern_count` and measure
-the clean flag rate on your own reference before trusting flags.
+trips the margin cut only 18.5%). That extension is what the
+revival below responds to; its numbers are kept as the
+pre-revival record.
+
+## Revival validation (2026-12-22)
+
+Same four sources, splits, seeds, and injection arms, protocol
+frozen pre-run (`experiments/revival-2026-12-22/anomaly/`).
+Three configurations: `auto` (new defaults), `calibrated`
+(thresholds calibrated on the reference split to a 1%
+near+pattern clean union target, applied out-of-sample), and
+`always` (ablation forcing near/pattern on at default
+thresholds with the new search).
+
+Clean held-out false-positive rate under `auto`: **AG News
+0.7%** (was 28.7%), **FEVER 10.5%** (was 81.3%; almost all of
+it the 10.3% exact-duplicate floor from naturally recurring
+identical NB vectors, which exact hashing keeps by design),
+**HotpotQA 1.3%** (was 1.4%), **BANKING77 0.8%** (unchanged).
+Exact-duplicate detection stayed **100% on all four sources**.
+The cost is explicit: jittered copies at 3–4 candidates are not
+near-duplicate-flagged under `auto`.
+
+Dense-bucket recall, near-duplicate kind on jittered copies:
+HotpotQA σ=0.001 **97.0%** (was 11.5%), AG News σ=0.001
+**69.0%** under `always` (was 18.0%; off under `auto` at 4
+candidates), BANKING77 σ=0.01 **100%** / σ=0.1 **92.0%** (was
+89% / 72.5%). Forcing the checks on at 3–4 candidates with the
+better search raises clean collisions further (AG News clean
+FP 47.6%, FEVER 88.9% under `always`) — finding more true near
+pairs is exactly why the check is gated by candidate count.
+
+Calibration held its held-out near+pattern union at or under
+the 1% target where it claimed to (BANKING77 0.5%, AG News
+0.1%, HotpotQA 0.0%), and refused where it could not: FEVER
+calibration failed outright (`meets_target=False`, 17.8% union
+on the calibration sample even at the strictest grid cosine,
+plus the exact floor), so policy stayed `auto`. But
+calibration controls workload, it does not restore recall:
+AG News re-enables only at cosine 0.999999, where σ=0.001
+jittered copies are near-flagged 0.5% (vs 69.0% at the default
+cosine under `always`), and BANKING77 tightening to 0.9999
+cut σ=0.1 jitter detection from 92.0% to 34.0%. Set
+`target_rate` as the workload/recall dial it is.
+
+Boosted-margin recall did not revive: BANKING77 +10 logits
+2.0%, HotpotQA +0.10 raw 6.0%, FEVER +10 trips the margin cut
+18.5% under `auto`. The perfect check remains a
+high-precision, low-recall tail check. Scale: 100k synthetic
+cases used 592k/503k comparisons (bound 800k) at 16.7/20.8
+CPU-seconds, roughly 1.6–2.4× the prior search's CPU —
+partition overhead is the price of dense-bucket recall.

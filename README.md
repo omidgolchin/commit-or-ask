@@ -334,7 +334,23 @@ Extension to AG News / FEVER / HotpotQA (same frozen design):
 dissent anti-predicted error and penalising it hurt). The
 penalty pays only when dissent is informative and the fused
 margin has not already priced it -- check
-`disagreement_report` first. Guide: `docs/multisource.md`.
+`disagreement_report` first. Revival (2026-12-22,
+`experiments/revival-2026-12-22/multisource/`; same test sets,
+guard-behaviour check, not independent confirmation):
+`earned_penalty` applies the penalty only when calibration
+dissent predicts error (disagreement AUROC >= 0.55, disagree
+error above agree error, >= 30 known-gold cases per subset)
+and abstains at strength 0 otherwise. It retained the
+BANKING77 gain (-0.202 [-0.326, -0.078]), abstained on FEVER
+(calibration AUROC 0.418, margin-only preserved exactly), and
+stayed null on AG News (+0.004) and HotpotQA (+0.014) --
+dissent predicting error does not imply the penalty beats the
+fused margin. `disagreement_triage` ranks conflict for review
+without deciding (top-decile enrichment beat lowest-margin
+only on BANKING77; on FEVER it ranked worse than base rate,
+0.68x). Reliability weights (calibration-accuracy-proportional,
+declared option) were not demonstrated on any dataset.
+Guide: `docs/multisource.md`.
 
 **The context is old.** `age_report(cases, gold, ages)` shows
 error, margin and overconfidence by age bin with per-bin
@@ -352,9 +368,28 @@ reviews, arXiv abstracts; `experiments/validation-extension-
 weighting within the test window hurt ranking on both
 (AUROC -0.071 / -0.008): real drift was a level shift, not a
 within-window age gradient. Verify with matched-ask delta_L
-and an age-permutation control before weighting. Half-life is caller-chosen, age
-is a proxy, and confident-but-stale is undetectable per case
-without gold. Guide: `docs/staleness.md`.
+and an age-permutation control before weighting. Revival
+(2026-12-22, `experiments/revival-2026-12-22/staleness/`, same
+three real time splits, judged on the future test period):
+`drift_diagnosis`/`recalibration_plan` (level-shift diagnosis
+plus a learning-curve estimate of recent labels needed to
+refit), `gated_age_weighted_cases` (weighting only on a
+within-window age gradient with permutation-significant
+matched-ask benefit), and `period_shift_alarm` (unlabelled
+score-distribution alarm). Measured honestly: the diagnosis
+said monitor on all three datasets at the audit window -- it
+missed the recalibration that would have helped Amazon on
+test (-0.080) and also avoided the one that would have hurt
+arXiv (+0.135), so as frozen it is conservative; the age gate
+abstained on all three, avoiding the always-weighted harm
+(gated AUROC = plain 0.921/0.764/0.965 vs always-weighted
+0.850/0.756/0.965; benefit captured on real data unproven,
+apply path synthetic-tested only); the alarm fired on arXiv
+(error up) and Reuters (error flat), and only watched on
+Amazon where error rose -- the confident-but-stale miss.
+Half-life is caller-chosen, age is a proxy, and
+confident-but-stale is undetectable per case without gold.
+Guide: `docs/staleness.md`.
 
 **The scores look gamed.** `anomaly_flags(cases,
 reference_cases=...)` flags suspiciously perfect margins
@@ -370,8 +405,29 @@ perfect-margin check was weak on saturated scores (boosted
 copies 2-11%). Extension to AG News / FEVER / HotpotQA:
 defaults do **not** transfer across candidate count -- clean
 false positives 28.7% / 81.3% at 4 / 3 candidates, 1.4% at ~9;
-exact-duplicate hash caught 100% everywhere. The library now
-warns at <= 4 candidates. Guide: `docs/anomaly.md`.
+exact-duplicate hash caught 100% everywhere. Revival
+(2026-12-22, `experiments/revival-2026-12-22/anomaly/`, same
+four sources/arms): by default (`small_candidate_policy=
+"auto"`) near-duplicate/repeated-pattern checks do not run at
+<= 4 candidates (disabled checks stated in the output;
+exact-duplicate and perfect checks still run), and
+`calibrate_anomaly_thresholds` fits thresholds on a trusted
+clean sample to a caller-set near+pattern union target.
+Clean false positives under `auto`: AG News 0.7% (was 28.7%),
+FEVER 10.5% (was 81.3%; almost all the 10.3% exact-duplicate
+floor from naturally recurring identical vectors, kept by
+design), HotpotQA 1.3%, BANKING77 0.8%; exact-duplicate
+detection stayed 100% on all four. The cost: jittered copies
+at 3-4 candidates are not near-duplicate-flagged under `auto`.
+Dense-bucket near-duplicate recall improved where the check
+runs (HotpotQA jitter sigma=0.001: 97.0%, was 11.5%;
+BANKING77 sigma=0.01/0.1: 100%/92.0%). Calibration met its
+held-out 1% union target on 3 of 4 sources and refused on
+FEVER (`meets_target=False`, policy stayed `auto`); it
+controls workload, not recall -- tightening cost jitter
+recall on BANKING77/AG News. Boosted-margin recall did not
+revive. 5-8 candidates remain unmeasured. Guide:
+`docs/anomaly.md`.
 
 ## Three doors into the threshold
 
