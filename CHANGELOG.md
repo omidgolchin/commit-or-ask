@@ -1,6 +1,18 @@
 # Changelog
 
 ## Unreleased
+- Validation extension to multi-source bar (2026-12-22,
+  `experiments/validation-extension-2026-12-22/`), mostly
+  negative and reported as such: multisource disagreement
+  penalty not demonstrated on AG News/FEVER/HotpotQA (BANKING77
+  remains the one positive; FEVER dissent anti-predicted error);
+  anomaly defaults do not transfer to 3-4 candidates (clean FP
+  28.7%/81.3%, exact-duplicate hash 100% everywhere); staleness
+  on real time splits (Amazon/arXiv/Reuters): drift real but
+  age weighting hurt ranking. Guardrails added: anomaly_flags
+  warns at <=4 median candidates, disagreement_report warns
+  when disagreement anti-predicts error, age_report suggestion
+  requires matched-ask + permutation verification.
 - Three explicit doors (2026-12-22): conflicting evidence
   (`multisource.py`: fuse_sources mean_prob/geometric/rank/primary,
   disagreement signal, apply_disagreement, disagreement_report;

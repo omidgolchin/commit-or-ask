@@ -284,3 +284,12 @@ def test_original_order_and_determinism():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         anomaly_flags(cases, reference_cases=_reference())
+
+def test_small_candidate_warning():
+    import warnings as _w
+    cases = [[0.7, 0.2, 0.1], [0.6, 0.3, 0.1], [0.8, 0.1, 0.1]] * 20
+    with _w.catch_warnings(record=True) as caught:
+        _w.simplefilter("always")
+        out = anomaly_flags(cases, score_type="probabilities")
+    assert any("small candidate" in str(x.message) for x in caught)
+    assert any("small candidate" in w for w in out["summary"]["warnings"])

@@ -156,3 +156,27 @@ unproven either way.
   pattern. This module surfaces sloppy gaming and pipeline
   artefacts for review; it does not defend a system against a
   determined adversary, and must not be presented as doing so.
+
+## Extension: AG News / FEVER / HotpotQA (2026-12-22) -- defaults do not transfer
+
+Same arms, defaults untuned
+(`experiments/validation-extension-2026-12-22/anomaly/`). Clean
+false-positive rates: **AG News 28.7%** (4 candidates, TF-IDF
+cosine scores), **FEVER 81.3%** (3 candidates, NB logits),
+**HotpotQA 1.4%** (~9 candidates, TF-IDF cosines) vs BANKING77
+0.8% (10 candidates). The perfect-quantile check behaved as
+designed everywhere (clean margin/top1 flags ~0.3-1.0%); the
+failures are duplicate/pattern geometry at 3-4 candidates,
+where centred vectors collide by chance, and near-duplicate
+recall under dense buckets (jittered copies directly
+cosine-near their originals yet detected only 11.5-18% because
+appended copies compare against 8 early bucket representatives
+and rarely meet their original). Exact-duplicate hash caught
+100% on every source -- the only mechanism that transferred
+unchanged. Plausible boosts were mostly missed (AG News raw
++0.10 cosine: 66.5%; HotpotQA +0.10: 7.0%; FEVER +10 logits
+trips the margin cut only 18.5%). `anomaly_flags` now warns
+when the median candidate count is <= 4. Treat the defaults as
+calibrated for ~10-candidate top-k logs; at 3-4 candidates,
+raise `near_duplicate_cosine` / `min_pattern_count` and measure
+the clean flag rate on your own reference before trusting flags.

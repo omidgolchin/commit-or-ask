@@ -355,6 +355,19 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
               for i, scores in enumerate(cases)]
 
     warnings_list = []
+    lengths = sorted(len(c.values) for c in parsed)
+    median_candidates = lengths[len(lengths) // 2] if lengths else 0
+    if median_candidates <= 4:
+        message = (
+            "small candidate sets (median %d candidates): the "
+            "near-duplicate and repeated-pattern defaults "
+            "saturate on clean data at 3-4 candidates (measured "
+            "clean flag rates 29%% AG News / 81%% FEVER, "
+            "2026-12-22 extension); raise near_duplicate_cosine "
+            "/ min_pattern_count or read those kinds as "
+            "geometry, not suspicion" % median_candidates)
+        warnings_list.append(message)
+        warnings.warn(message, UserWarning, stacklevel=2)
     # ---- reference distribution for the perfect check ----------
     if reference_cases is not None:
         reference_cases = list(reference_cases)

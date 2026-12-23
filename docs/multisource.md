@@ -190,3 +190,24 @@ discard the confidence magnitudes the margin needs. One
 dataset, sources sharing training data: this licenses trying
 the penalty on your source pair and checking the bins, not a
 general claim.
+
+## Extension: AG News / FEVER / HotpotQA (2026-12-22) -- not demonstrated
+
+Same frozen design on three more sources
+(`experiments/validation-extension-2026-12-22/multisource/`):
+penalised minus margin-only budget delta_L was **+0.004
+[-0.016, +0.021] AG News** (NB + kNN; sources agree 92.6%,
+disagreement AUROC 0.822, but the fused margin already prices
+the conflict), **-0.043 [-0.158, +0.067] FEVER** (kNN source
+near-chance, error 0.662; its dissent anti-predicts fused error,
+disagreement AUROC 0.403, and penalising it significantly hurt
+AUROC, -0.050 [-0.062, -0.038]), and **+0.014 [-0.043, +0.070]
+HotpotQA** (TF-IDF vs BM25 retrievers; price door and AUROC
+disagree in sign). By the pre-stated decision rule the penalty
+is **not demonstrated on any of the three**; BANKING77 remains
+the one positive. Reading: penalising conflict pays only when
+the weaker source's dissent is itself informative and the fused
+margin has not already priced it. `disagreement_report` now
+warns when disagreement anti-predicts error (AUROC < 0.5) on
+labelled data. Check the bins and that AUROC before applying
+the penalty to a new source pair.

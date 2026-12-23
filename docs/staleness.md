@@ -169,3 +169,30 @@ Read honestly:
 None of this shows a real deployment drifts, or at what rate.
 It prices the mechanism under the stated drift and, just as
 importantly, prices being wrong about it.
+
+## Real time splits (2026-12-22) -- age weighting did not help
+
+Three real timestamped datasets, protocol frozen pre-run
+(`experiments/validation-extension-2026-12-22/staleness/`):
+Amazon Digital Music reviews (train 2008-12, test 2020-23),
+arXiv abstracts by category (train 2012-15, test 2021-24),
+Reuters-21578 (1987, secondary; test window too narrow to be
+informative). Drift between periods is real (Amazon error
+0.046 fresh-calibration to 0.068 test with flat margin -- the
+confident-but-stale signature; arXiv 0.175 to 0.225), **but age
+weighting within the test period hurt or did nothing on both
+primaries**: AUROC diff -0.071 [-0.086, -0.058] Amazon, -0.008
+[-0.013, -0.003] arXiv; matched-ask delta_L +0.040 / +0.020;
+age-permutation controls ~1/2. Budget-door diffs were ask-rate
+artefacts (Amazon collapsed to always-ask; arXiv's apparent win
+asked double). Plain recalibration on recent data helped Amazon,
+not arXiv; per-age recalibration added nothing. Lesson: real
+drift here is a **level shift between periods**, not an age
+gradient within the deployment window -- the opposite of the
+simulation's construction. The simulation mechanism is bounded
+to deployments where error rises with each case's own age inside
+the window. `age_report`'s between-bin gradient alone would
+have suggested weighting on Amazon, and weighting would have
+hurt; verify with matched-ask delta_L and an age-permutation
+control on held-out gold before weighting (the report's
+suggestion now says so).

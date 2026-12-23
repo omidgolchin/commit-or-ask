@@ -328,8 +328,13 @@ protocol frozen pre-run, `experiments/multisource-2026-12-22/`):
 sources disagreed on 23% of test cases with fused error 0.57
 there vs 0.06 where they agreed; penalising disagreement saved
 budget-door delta_L -0.20 [-0.33, -0.08] at the same ask rate.
-One dataset, correlated sources; fusion/weights/strength are
-declared, not learned. Guide: `docs/multisource.md`.
+Extension to AG News / FEVER / HotpotQA (same frozen design):
+**not demonstrated on any of the three** (+0.004 / -0.043 /
++0.014, intervals covering 0; on FEVER the weaker source's
+dissent anti-predicted error and penalising it hurt). The
+penalty pays only when dissent is informative and the fused
+margin has not already priced it -- check
+`disagreement_report` first. Guide: `docs/multisource.md`.
 
 **The context is old.** `age_report(cases, gold, ages)` shows
 error, margin and overconfidence by age bin with per-bin
@@ -341,8 +346,13 @@ re-verification by staleness x uncertainty. Measured honestly
 `experiments/staleness-2026-12-22/`): age weighting raised AUROC
 +0.025 under drift but did not improve budget delta_L at the
 pre-chosen half-life, and with no drift it cost AUROC -0.185 —
-so run `age_report` first and only weight age when it shows
-error actually rising with age. Half-life is caller-chosen, age
+so run `age_report` first. On real time splits (Amazon
+reviews, arXiv abstracts; `experiments/validation-extension-
+2026-12-22/staleness/`) drift between periods was real but age
+weighting within the test window hurt ranking on both
+(AUROC -0.071 / -0.008): real drift was a level shift, not a
+within-window age gradient. Verify with matched-ask delta_L
+and an age-permutation control before weighting. Half-life is caller-chosen, age
 is a proxy, and confident-but-stale is undetectable per case
 without gold. Guide: `docs/staleness.md`.
 
@@ -357,8 +367,11 @@ injected gaming on BANKING77 scores
 (`experiments/anomaly-2026-12-22/`): exact duplicates 100%,
 jittered copies 89%/72.5%, clean false positives 0.8%; the
 perfect-margin check was weak on saturated scores (boosted
-copies 2-11%) and is reported as the headline limitation.
-Guide: `docs/anomaly.md`.
+copies 2-11%). Extension to AG News / FEVER / HotpotQA:
+defaults do **not** transfer across candidate count -- clean
+false positives 28.7% / 81.3% at 4 / 3 candidates, 1.4% at ~9;
+exact-duplicate hash caught 100% everywhere. The library now
+warns at <= 4 candidates. Guide: `docs/anomaly.md`.
 
 ## Three doors into the threshold
 

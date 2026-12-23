@@ -752,6 +752,15 @@ def disagreement_report(fused, disagreement=None, gold=None,
     auroc_dis = _auroc_rows(
         [(-disagreement[i], correct[i]) for i in known_all]) \
         if known_all else None
+    if auroc_dis is not None and auroc_dis < 0.5:
+        notes.append(
+            "disagreement anti-predicts error here (AUROC %.3f "
+            "< 0.5): penalising conflict would spend asks on "
+            "the wrong cases -- a weaker source's dissent is "
+            "not informative for this pair (measured FEVER "
+            "2026-12-22, AUROC 0.403, penalty hurt AUROC). "
+            "Do not apply_disagreement for this source pair "
+            "without re-checking on held-out gold" % auroc_dis)
     pairwise = None
     if source_choices is not None:
         n_sources = len(source_choices[0])

@@ -250,3 +250,13 @@ def test_markdown_age_report():
     assert "## Caveats" in md
     assert "confident-but-stale" in md
     assert "insufficient gold" in md  # min_gold_per_bin=200 > bin n
+
+
+def test_age_report_suggestion_requires_verification():
+    cases = [[0.9, 0.1]] * 40
+    gold = [0] * 20 + [1] * 20
+    ages = list(range(20)) + list(range(100, 120))
+    report = age_report(cases, gold, ages, bins=[0, 50, 150])
+    text = " ".join(report["suggestions"])
+    assert "confident-but-stale" in text
+    assert "permutation" in text

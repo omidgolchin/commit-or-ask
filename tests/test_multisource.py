@@ -268,3 +268,13 @@ def test_validation_errors():
         disagreement_report([[0.5, 0.5]], [0.5], gold=[0, 1])
     with pytest.raises(ValueError, match="out of range"):
         disagreement_report([[0.5, 0.5]], [0.5], gold=[2])
+
+
+def test_disagreement_report_warns_when_anti_predictive():
+    # disagreement high exactly where the commit is correct
+    cases = [[0.9, 0.1]] * 20 + [[0.6, 0.4]] * 20
+    disagreement = [0.9] * 20 + [0.0] * 20
+    gold = [0] * 20 + [1] * 20
+    report = disagreement_report(cases, disagreement, gold=gold)
+    assert report["auroc_disagreement"] < 0.5
+    assert any("anti-predicts" in n for n in report["notes"])

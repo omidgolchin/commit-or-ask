@@ -32,6 +32,10 @@ rest on the recorded protocols/reports in `experiments/`.
 | Staleness: drift sim AUROC +0.025, budget delta_L +0.020 (no gain) at hl=30; no-drift AUROC -0.185; fresh-cal/stale-test ask 70% artefact | `experiments/staleness-2026-12-22/REPORT.md` + `results.json` | Labelled simulation on real BANKING77 scores, NOT a real time-split; protocol frozen pre-run, 20 replicates paired |
 | Anomaly: exact dup 100%, jittered 89.0%/72.5%, clean FP 0.8%, boosted-margin detection 2.0%/11.0% (weak) | `experiments/anomaly-2026-12-22/REPORT.md` + `results.json` | Injected gaming on real BANKING77 scores, defaults untuned; v1 failure + representation-only v2 in protocol addendum |
 
+| Multisource extension: penalised budget delta_L diff +0.004 [-0.016,+0.021] AG News, -0.043 [-0.158,+0.067] FEVER (disagreement AUROC 0.403, penalty hurt AUROC -0.050), +0.014 [-0.043,+0.070] HotpotQA -- not demonstrated on any | `experiments/validation-extension-2026-12-22/multisource/REPORT.md` + `results.json` | Same frozen design as BANKING77; paired bootstrap 2000, thresholds frozen |
+| Staleness real time splits: drift real (Amazon err 0.046->0.068 flat margin; arXiv 0.175->0.225) but age weighting AUROC -0.071/-0.008, matched-ask dL +0.040/+0.020, permutation ~1/2; Reuters uninformative | `experiments/validation-extension-2026-12-22/staleness/REPORT.md` + `results.json` | Protocol frozen pre-run; Amazon Digital Music + arXiv categories + Reuters-21578, hl a priori, 2000 paired bootstrap, 200 permutations |
+| Anomaly extension: clean FP 28.7% AG News (4 cand) / 81.3% FEVER (3) / 1.4% HotpotQA (~9); exact dup 100% all; plausible boosts mostly missed | `experiments/validation-extension-2026-12-22/anomaly/REPORT.md` + `results.json` | Same arms/defaults untuned as BANKING77; injected gaming, seed 20261222 |
+
 Unverified / not claimed: any effect on a real deployed system;
 downstream-damage weighting benefit on real data (ablated
 2026-12-22: none demonstrated on HotpotQA); live multi-step

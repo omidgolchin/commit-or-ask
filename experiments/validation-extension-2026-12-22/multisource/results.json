@@ -1,0 +1,1102 @@
+{
+  "protocol": "PROTOCOL.md frozen 2026-12-22 before run",
+  "seed": 20261222,
+  "datasets": [
+    {
+      "key": "agnews",
+      "title": "AG News (4 classes)",
+      "source_a": "Naive Bayes (unigrams+bigrams)",
+      "source_b": "TF-IDF cosine kNN (k=15)",
+      "setup": "Seeded stratified subsample of train.csv: 20,000 classifier-train (5,000/class) / 4,000 calibration (1,000/class), disjoint; evaluated on the full official test split (7,600). Source A: multinomial Naive Bayes, alpha=1, unigrams+bigrams, min_df=2. Source B: TF-IDF cosine kNN, unigrams, min_df=2, max_df=0.5, k=15, cosine-weighted vote shares.",
+      "n_classifier_train": 20000,
+      "n_calibration": 4000,
+      "n_test": 7600,
+      "arms": {
+        "source_a_only": {
+          "name": "source_a_only",
+          "error_rate": 0.10842105263157895,
+          "auroc": 0.8197689267374285,
+          "price_door": {
+            "threshold": 0.9999999999986611,
+            "delta_L": -1.3952631578947368,
+            "delta_L_ci": [
+              -1.518421052631579,
+              -1.2694736842105263
+            ],
+            "ask_rate": 0.38894736842105265,
+            "wrong_commits_per_100": 1.9210526315789473,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.9986514843077305,
+            "delta_L": -0.8323684210526316,
+            "delta_L_ci": [
+              -0.921578947368421,
+              -0.7438157894736842
+            ],
+            "ask_rate": 0.1018421052631579,
+            "wrong_commits_per_100": 6.171052631578948,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "source_b_only": {
+          "name": "source_b_only",
+          "error_rate": 0.1036842105263158,
+          "auroc": 0.830407522109386,
+          "price_door": {
+            "threshold": 0.7839940528278284,
+            "delta_L": -1.3435526315789477,
+            "delta_L_ci": [
+              -1.4667105263157896,
+              -1.2201315789473683
+            ],
+            "ask_rate": 0.46171052631578946,
+            "wrong_commits_per_100": 1.3421052631578947,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.22963274921849708,
+            "delta_L": -0.8288157894736845,
+            "delta_L_ci": [
+              -0.9197368421052632,
+              -0.7432894736842105
+            ],
+            "ask_rate": 0.10276315789473685,
+            "wrong_commits_per_100": 5.7105263157894735,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "mean_prob_margin_only": {
+          "name": "mean_prob_margin_only",
+          "error_rate": 0.10407894736842105,
+          "auroc": 0.8436626135669697,
+          "price_door": {
+            "threshold": 0.8203777066700675,
+            "delta_L": -1.3417105263157894,
+            "delta_L_ci": [
+              -1.468157894736842,
+              -1.2303947368421053
+            ],
+            "ask_rate": 0.33460526315789474,
+            "wrong_commits_per_100": 2.026315789473684,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.5459100555351081,
+            "delta_L": -0.9268421052631579,
+            "delta_L_ci": [
+              -1.0246052631578948,
+              -0.8347368421052631
+            ],
+            "ask_rate": 0.10736842105263159,
+            "wrong_commits_per_100": 5.2368421052631575,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "mean_prob_penalised_s1": {
+          "name": "mean_prob_penalised_s1",
+          "error_rate": 0.10407894736842105,
+          "auroc": 0.8430541751556234,
+          "price_door": {
+            "threshold": 0.7750625543857353,
+            "delta_L": -1.3452631578947367,
+            "delta_L_ci": [
+              -1.4682894736842105,
+              -1.2232894736842106
+            ],
+            "ask_rate": 0.3336842105263158,
+            "wrong_commits_per_100": 2.013157894736842,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.46062357188149694,
+            "delta_L": -0.923157894736842,
+            "delta_L_ci": [
+              -1.0119736842105262,
+              -0.8296052631578947
+            ],
+            "ask_rate": 0.10578947368421053,
+            "wrong_commits_per_100": 5.2631578947368425,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "geometric_penalised_s1": {
+          "name": "geometric_penalised_s1",
+          "error_rate": 0.10289473684210526,
+          "auroc": 0.8401138778875535,
+          "price_door": {
+            "threshold": 0.9609997952577104,
+            "delta_L": -1.3344736842105263,
+            "delta_L_ci": [
+              -1.460263157894737,
+              -1.2126315789473685
+            ],
+            "ask_rate": 0.4076315789473684,
+            "wrong_commits_per_100": 1.5789473684210527,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.7666455788679509,
+            "delta_L": -0.884736842105263,
+            "delta_L_ci": [
+              -0.9738157894736842,
+              -0.786578947368421
+            ],
+            "ask_rate": 0.10473684210526316,
+            "wrong_commits_per_100": 5.342105263157895,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "rank_penalised_s1": {
+          "name": "rank_penalised_s1",
+          "error_rate": 0.10684210526315789,
+          "auroc": 0.8163223966663861,
+          "price_door": {
+            "threshold": 0.14418046119141664,
+            "delta_L": -1.370657894736842,
+            "delta_L_ci": [
+              -1.5088157894736842,
+              -1.2378947368421052
+            ],
+            "ask_rate": 0.5898684210526316,
+            "wrong_commits_per_100": 0.881578947368421,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.08650400410701842,
+            "delta_L": -0.9172368421052632,
+            "delta_L_ci": [
+              -1.0146052631578948,
+              -0.8310526315789474
+            ],
+            "ask_rate": 0.10644736842105264,
+            "wrong_commits_per_100": 5.565789473684211,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "primary_a_penalised_s1": {
+          "name": "primary_a_penalised_s1",
+          "error_rate": 0.10842105263157895,
+          "auroc": 0.8503897429247717,
+          "price_door": {
+            "threshold": 0.9612030746060616,
+            "delta_L": -1.4425000000000001,
+            "delta_L_ci": [
+              -1.5660526315789474,
+              -1.3172368421052632
+            ],
+            "ask_rate": 0.4075,
+            "wrong_commits_per_100": 1.5921052631578947,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.8131288455436999,
+            "delta_L": -0.9906578947368423,
+            "delta_L_ci": [
+              -1.096578947368421,
+              -0.8948684210526315
+            ],
+            "ask_rate": 0.10407894736842105,
+            "wrong_commits_per_100": 5.368421052631579,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "mean_prob_penalised_s0.5": {
+          "name": "mean_prob_penalised_s0.5",
+          "error_rate": 0.10407894736842105,
+          "auroc": 0.8433025078914109,
+          "price_door": {
+            "threshold": 0.7951921560886562,
+            "delta_L": -1.3405263157894736,
+            "delta_L_ci": [
+              -1.4651315789473685,
+              -1.2226315789473685
+            ],
+            "ask_rate": 0.33052631578947367,
+            "wrong_commits_per_100": 2.0526315789473686,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.5044527072414401,
+            "delta_L": -0.9373684210526314,
+            "delta_L_ci": [
+              -1.0314473684210526,
+              -0.848421052631579
+            ],
+            "ask_rate": 0.10736842105263159,
+            "wrong_commits_per_100": 5.184210526315789,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "mean_prob_penalised_s2": {
+          "name": "mean_prob_penalised_s2",
+          "error_rate": 0.10407894736842105,
+          "auroc": 0.8410201675888553,
+          "price_door": {
+            "threshold": 0.8337332991081877,
+            "delta_L": -1.3576315789473683,
+            "delta_L_ci": [
+              -1.4778947368421054,
+              -1.2367105263157894
+            ],
+            "ask_rate": 0.46342105263157896,
+            "wrong_commits_per_100": 1.3026315789473684,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.38003319164682875,
+            "delta_L": -0.9019736842105261,
+            "delta_L_ci": [
+              -1.0015789473684211,
+              -0.809078947368421
+            ],
+            "ask_rate": 0.10592105263157894,
+            "wrong_commits_per_100": 5.368421052631579,
+            "degeneracy": null
+          },
+          "warnings": []
+        }
+      },
+      "headline_penalised_minus_margin_only": {
+        "budget": {
+          "diff": 0.0036842105263157894,
+          "ci95": [
+            -0.015526315789473685,
+            0.02131578947368421
+          ],
+          "n_boot": 2000
+        },
+        "price": {
+          "diff": -0.0035526315789473684,
+          "ci95": [
+            -0.015263157894736841,
+            0.007236842105263158
+          ],
+          "n_boot": 2000
+        },
+        "auroc": {
+          "diff": -0.0006085312460138992,
+          "ci95": [
+            -0.0013670895578956621,
+            0.00019857335396245013
+          ],
+          "n_boot": 2000
+        }
+      },
+      "descriptives": {
+        "source_top_agreement_rate": 0.9264473684210527,
+        "mean_disagreement": 0.08871771564510207,
+        "auroc_disagreement": 0.8222182695283757,
+        "source_a_error_rate": 0.10842105263157895,
+        "source_b_error_rate": 0.1036842105263158,
+        "fused_error_rate": 0.10407894736842105,
+        "agree": {
+          "n": 7041,
+          "fused_error_rate": 0.07044453912796478,
+          "source_a_error_rate": 0.07044453912796478,
+          "source_b_error_rate": 0.07044453912796478
+        },
+        "disagree": {
+          "n": 559,
+          "fused_error_rate": 0.5277280858676208,
+          "source_a_error_rate": 0.5867620751341681,
+          "source_b_error_rate": 0.5223613595706619,
+          "exactly_one_source_right_rate": 0.8908765652951699,
+          "both_wrong_rate": 0.10912343470483005
+        },
+        "bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.2,
+            "n": 7014,
+            "mean_disagreement": 0.037807672997800905,
+            "mean_margin": 0.8729093668779018,
+            "error_rate": 0.06900484744796122
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.4,
+            "n": 27,
+            "mean_disagreement": 0.21561797357060988,
+            "mean_margin": 0.5277907447509781,
+            "error_rate": 0.4444444444444444
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.6000000000000001,
+            "n": 46,
+            "mean_disagreement": 0.5655045388445867,
+            "mean_margin": 0.14277968366363367,
+            "error_rate": 0.4782608695652174
+          },
+          {
+            "lo": 0.6,
+            "hi": 0.8,
+            "n": 418,
+            "mean_disagreement": 0.7080561556385422,
+            "mean_margin": 0.35285122953993836,
+            "error_rate": 0.5
+          },
+          {
+            "lo": 0.8,
+            "hi": 1.0,
+            "n": 95,
+            "mean_disagreement": 0.8554658249056011,
+            "mean_margin": 0.20730239949714147,
+            "error_rate": 0.6736842105263158
+          }
+        ],
+        "fusion_warnings": []
+      },
+      "verdict_helps": false
+    },
+    {
+      "key": "fever",
+      "title": "FEVER (3 classes, gold evidence given)",
+      "source_a": "interaction-feature Naive Bayes",
+      "source_b": "TF-IDF cosine kNN (k=15)",
+      "setup": "Sources trained on the 6,000-row train sample; validation sample split calibration/test grouped by original_id and stratified by label (seed 20261222). Source A: interaction-feature Naive Bayes as in fever/run.py (claim tokens, shared claim/evidence tokens x2, claim-only tokens, overlap bucket, negation/number flags; alpha=1, min_df=3, uniform prior). Source B: TF-IDF cosine kNN (k=15) over pooled claim+evidence text, unigrams, min_df=2, max_df=0.5. Both see the gold evidence.",
+      "n_classifier_train": 6000,
+      "n_calibration": 1499,
+      "n_test": 1501,
+      "arms": {
+        "source_a_only": {
+          "name": "source_a_only",
+          "error_rate": 0.42438374417055297,
+          "auroc": 0.6371218893540322,
+          "price_door": {
+            "threshold": 0.9999999999028674,
+            "delta_L": -7.48767488341106,
+            "delta_L_ci": [
+              -7.967355096602265,
+              -7.007994670219853
+            ],
+            "ask_rate": 1.0,
+            "wrong_commits_per_100": 0.0,
+            "degeneracy": "cost ratio 20 asks on every test case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version."
+          },
+          "budget_door": {
+            "threshold": 0.15150886185352602,
+            "delta_L": -0.7101932045303139,
+            "delta_L_ci": [
+              -0.9087275149900067,
+              -0.5502998001332445
+            ],
+            "ask_rate": 0.0759493670886076,
+            "wrong_commits_per_100": 38.50766155896069,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "source_b_only": {
+          "name": "source_b_only",
+          "error_rate": 0.6622251832111925,
+          "auroc": 0.5199907531976871,
+          "price_door": {
+            "threshold": 0.8546134145786308,
+            "delta_L": -12.241172551632243,
+            "delta_L_ci": [
+              -12.70752831445703,
+              -11.722851432378414
+            ],
+            "ask_rate": 0.9900066622251832,
+            "wrong_commits_per_100": 0.06662225183211193,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.038378072131380114,
+            "delta_L": -1.169220519653562,
+            "delta_L_ci": [
+              -1.4097268487674883,
+              -0.938707528314457
+            ],
+            "ask_rate": 0.0966022651565623,
+            "wrong_commits_per_100": 59.89340439706862,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "mean_prob_margin_only": {
+          "name": "mean_prob_margin_only",
+          "error_rate": 0.4290473017988008,
+          "auroc": 0.5600987845800387,
+          "price_door": {
+            "threshold": 0.9649417792979706,
+            "delta_L": -7.5696202531645564,
+            "delta_L_ci": [
+              -8.075949367088608,
+              -7.061958694203864
+            ],
+            "ask_rate": 0.9980013324450366,
+            "wrong_commits_per_100": 0.06662225183211193,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.07675567221180885,
+            "delta_L": -1.0099933377748167,
+            "delta_L_ci": [
+              -1.239173884077282,
+              -0.8054630246502332
+            ],
+            "ask_rate": 0.09593604263824117,
+            "wrong_commits_per_100": 37.37508327781479,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "mean_prob_penalised_s1": {
+          "name": "mean_prob_penalised_s1",
+          "error_rate": 0.4290473017988008,
+          "auroc": 0.5105778499315103,
+          "price_door": {
+            "threshold": 0.9560092522356666,
+            "delta_L": -7.5696202531645564,
+            "delta_L_ci": [
+              -8.075949367088608,
+              -7.061958694203864
+            ],
+            "ask_rate": 0.9980013324450366,
+            "wrong_commits_per_100": 0.06662225183211193,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.024718185563468775,
+            "delta_L": -1.053297801465689,
+            "delta_L_ci": [
+              -1.28580946035976,
+              -0.8341105929380414
+            ],
+            "ask_rate": 0.10592938041305797,
+            "wrong_commits_per_100": 37.10859427048634,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "geometric_penalised_s1": {
+          "name": "geometric_penalised_s1",
+          "error_rate": 0.4290473017988008,
+          "auroc": 0.541684483645825,
+          "price_door": {
+            "threshold": 0.9595795131239506,
+            "delta_L": -7.572951365756163,
+            "delta_L_ci": [
+              -8.064623584277149,
+              -7.055296469020653
+            ],
+            "ask_rate": 0.9946702198534311,
+            "wrong_commits_per_100": 0.06662225183211193,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.036737345338172744,
+            "delta_L": -1.0659560293137904,
+            "delta_L_ci": [
+              -1.28580946035976,
+              -0.8560959360426382
+            ],
+            "ask_rate": 0.10659560293137908,
+            "wrong_commits_per_100": 37.04197201865423,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "rank_penalised_s1": {
+          "name": "rank_penalised_s1",
+          "error_rate": 0.5849433710859427,
+          "auroc": 0.6288917245893008,
+          "price_door": {
+            "threshold": Infinity,
+            "delta_L": -10.698867421718855,
+            "delta_L_ci": [
+              -11.191872085276483,
+              -10.179213857428381
+            ],
+            "ask_rate": 1.0,
+            "wrong_commits_per_100": 0.0,
+            "degeneracy": "cost ratio 20 asks on every test case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version."
+          },
+          "budget_door": {
+            "threshold": 0.0,
+            "delta_L": -1.7763568394002505e-15,
+            "delta_L_ci": [
+              0.0,
+              0.0
+            ],
+            "ask_rate": 0.0,
+            "wrong_commits_per_100": 58.49433710859427,
+            "degeneracy": "ask_budget=0.1 asks on no test case (ask rate 0.0): the gate never acts, so delta_L is 0 by construction. A higher cost ratio or a budget door would make it ask somewhere."
+          },
+          "warnings": [
+            "cost ratio 20 asks on every calibration case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version."
+          ]
+        },
+        "primary_a_penalised_s1": {
+          "name": "primary_a_penalised_s1",
+          "error_rate": 0.42438374417055297,
+          "auroc": 0.5285772428629572,
+          "price_door": {
+            "threshold": Infinity,
+            "delta_L": -7.48767488341106,
+            "delta_L_ci": [
+              -7.967355096602265,
+              -7.007994670219853
+            ],
+            "ask_rate": 1.0,
+            "wrong_commits_per_100": 0.0,
+            "degeneracy": "cost ratio 20 asks on every test case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version."
+          },
+          "budget_door": {
+            "threshold": 0.07748039061197182,
+            "delta_L": -0.7694870086608931,
+            "delta_L_ci": [
+              -0.9713524317121919,
+              -0.5876082611592272
+            ],
+            "ask_rate": 0.0832778147901399,
+            "wrong_commits_per_100": 38.17455029980013,
+            "degeneracy": null
+          },
+          "warnings": [
+            "cost ratio 20 asks on every calibration case (ask rate 1.0): at this price asking everything is cheapest, so delta_L prices always-asking, not evidence the signal works. A budget door (ask_budget=...) or a lower cost ratio is usually the deployable version."
+          ]
+        },
+        "mean_prob_penalised_s0.5": {
+          "name": "mean_prob_penalised_s0.5",
+          "error_rate": 0.4290473017988008,
+          "auroc": 0.5356979786486153,
+          "price_door": {
+            "threshold": 0.9604755157668187,
+            "delta_L": -7.5696202531645564,
+            "delta_L_ci": [
+              -8.075949367088608,
+              -7.061958694203864
+            ],
+            "ask_rate": 0.9980013324450366,
+            "wrong_commits_per_100": 0.06662225183211193,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.05368639644736206,
+            "delta_L": -1.0093271152564958,
+            "delta_L_ci": [
+              -1.2398401065956028,
+              -0.8041305796135909
+            ],
+            "ask_rate": 0.0966022651565623,
+            "wrong_commits_per_100": 37.37508327781479,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "mean_prob_penalised_s2": {
+          "name": "mean_prob_penalised_s2",
+          "error_rate": 0.4290473017988008,
+          "auroc": 0.521907636780043,
+          "price_door": {
+            "threshold": 0.9470767251733626,
+            "delta_L": -7.5696202531645564,
+            "delta_L_ci": [
+              -8.075949367088608,
+              -7.061958694203864
+            ],
+            "ask_rate": 0.9980013324450366,
+            "wrong_commits_per_100": 0.06662225183211193,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 8.000418772291518e-05,
+            "delta_L": -1.0346435709526984,
+            "delta_L_ci": [
+              -1.257161892071952,
+              -0.8254497001998667
+            ],
+            "ask_rate": 0.09793471019320453,
+            "wrong_commits_per_100": 37.241838774150565,
+            "degeneracy": null
+          },
+          "warnings": []
+        }
+      },
+      "headline_penalised_minus_margin_only": {
+        "budget": {
+          "diff": -0.04330446369087275,
+          "ci95": [
+            -0.15789473684210525,
+            0.06728847435043304
+          ],
+          "n_boot": 2000
+        },
+        "price": {
+          "diff": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n_boot": 2000
+        },
+        "auroc": {
+          "diff": -0.04952093464852836,
+          "ci95": [
+            -0.061904555220382296,
+            -0.03835388264262307
+          ],
+          "n_boot": 2000
+        }
+      },
+      "descriptives": {
+        "source_top_agreement_rate": 0.4117255163224517,
+        "mean_disagreement": 0.43956894229701865,
+        "auroc_disagreement": 0.40256347072338144,
+        "source_a_error_rate": 0.42438374417055297,
+        "source_b_error_rate": 0.6622251832111925,
+        "fused_error_rate": 0.4290473017988008,
+        "agree": {
+          "n": 618,
+          "fused_error_rate": 0.4692556634304207,
+          "source_a_error_rate": 0.4692556634304207,
+          "source_b_error_rate": 0.4692556634304207
+        },
+        "disagree": {
+          "n": 883,
+          "fused_error_rate": 0.40090600226500567,
+          "source_a_error_rate": 0.3929784824462061,
+          "source_b_error_rate": 0.797281993204983,
+          "exactly_one_source_right_rate": 0.8097395243488109,
+          "both_wrong_rate": 0.19026047565118911
+        },
+        "bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.2,
+            "n": 614,
+            "mean_disagreement": 0.08237626508824414,
+            "mean_margin": 0.527914001794584,
+            "error_rate": 0.46905537459283386
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.4,
+            "n": 4,
+            "mean_disagreement": 0.203495730504306,
+            "mean_margin": 0.5171514129454701,
+            "error_rate": 0.5
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.6000000000000001,
+            "n": 178,
+            "mean_disagreement": 0.561606713182993,
+            "mean_margin": 0.12330468217999123,
+            "error_rate": 0.5730337078651685
+          },
+          {
+            "lo": 0.6,
+            "hi": 0.8,
+            "n": 604,
+            "mean_disagreement": 0.6995652080008127,
+            "mean_margin": 0.2789362530119804,
+            "error_rate": 0.36423841059602646
+          },
+          {
+            "lo": 0.8,
+            "hi": 1.0,
+            "n": 101,
+            "mean_disagreement": 0.8504613081441806,
+            "mean_margin": 0.2192214842015314,
+            "error_rate": 0.31683168316831684
+          }
+        ],
+        "fusion_warnings": []
+      },
+      "verdict_helps": false
+    },
+    {
+      "key": "hotpotqa",
+      "title": "HotpotQA (single-step paragraph retrieval)",
+      "source_a": "TF-IDF cosine retriever",
+      "source_b": "BM25 retriever",
+      "setup": "Dev distractor questions shuffled (seed 20261222), half calibration / half test; questions with fewer than 2 candidates or no gold paragraph among the candidates excluded and counted. Single-step retrieval: commit one paragraph, correct iff it is a gold supporting paragraph. Source A: TF-IDF cosine (sublinear TF, candidate-set IDF). Source B: BM25 (k1=1.5, b=0.75, candidate-set IDF, unique query terms). Both scores clipped at 0 and renormalised to shares over candidates; uniform if all zero. Retrievers are unsupervised and per-question; only gate thresholds are fitted, on calibration.",
+      "n_classifier_train": null,
+      "n_calibration": 3702,
+      "n_test": 3703,
+      "arms": {
+        "source_a_only": {
+          "name": "source_a_only",
+          "error_rate": 0.16176073453956252,
+          "auroc": 0.8131755244995955,
+          "price_door": {
+            "threshold": 0.07653395388758309,
+            "delta_L": -2.4458547123953553,
+            "delta_L_ci": [
+              -2.689711045098569,
+              -2.234404536862004
+            ],
+            "ask_rate": 0.6705374021064002,
+            "wrong_commits_per_100": 0.594112881447475,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.006391471763494222,
+            "delta_L": -0.7483121793140697,
+            "delta_L_ci": [
+              -0.881177423710505,
+              -0.6219281663516069
+            ],
+            "ask_rate": 0.0888468809073724,
+            "wrong_commits_per_100": 11.990278152849042,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "source_b_only": {
+          "name": "source_b_only",
+          "error_rate": 0.16959222252227923,
+          "auroc": 0.7869266221324633,
+          "price_door": {
+            "threshold": 0.09838913829704657,
+            "delta_L": -2.563327032136106,
+            "delta_L_ci": [
+              -2.77882797731569,
+              -2.3310829057520928
+            ],
+            "ask_rate": 0.6556845800702134,
+            "wrong_commits_per_100": 0.8641641911963273,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.008358832208401556,
+            "delta_L": -0.6610856062651904,
+            "delta_L_ci": [
+              -0.784229003510667,
+              -0.559276262489873
+            ],
+            "ask_rate": 0.095058061031596,
+            "wrong_commits_per_100": 13.178503915743992,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "mean_prob_margin_only": {
+          "name": "mean_prob_margin_only",
+          "error_rate": 0.15527950310559005,
+          "auroc": 0.8095891248749028,
+          "price_door": {
+            "threshold": 0.09161928501262953,
+            "delta_L": -2.3175803402646498,
+            "delta_L_ci": [
+              -2.5579260059411286,
+              -2.0907372400756143
+            ],
+            "ask_rate": 0.674588171752633,
+            "wrong_commits_per_100": 0.5671077504725898,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.007375012205910719,
+            "delta_L": -0.7917904401836346,
+            "delta_L_ci": [
+              -0.9184445044558466,
+              -0.6651363759114232
+            ],
+            "ask_rate": 0.0939778557926006,
+            "wrong_commits_per_100": 11.099108830677828,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "mean_prob_penalised_s1": {
+          "name": "mean_prob_penalised_s1",
+          "error_rate": 0.15527950310559005,
+          "auroc": 0.8049371733570555,
+          "price_door": {
+            "threshold": 0.09030574247459294,
+            "delta_L": -2.32460167431812,
+            "delta_L_ci": [
+              -2.5544153389143935,
+              -2.100189035916824
+            ],
+            "ask_rate": 0.6729678638941399,
+            "wrong_commits_per_100": 0.5401026194977046,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.004399080926546534,
+            "delta_L": -0.7774777207669454,
+            "delta_L_ci": [
+              -0.9044018363489063,
+              -0.6548744261409668
+            ],
+            "ask_rate": 0.09748852281933568,
+            "wrong_commits_per_100": 11.1531190926276,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "geometric_penalised_s1": {
+          "name": "geometric_penalised_s1",
+          "error_rate": 0.1533891439373481,
+          "auroc": 0.8007839701686996,
+          "price_door": {
+            "threshold": 0.09153058692980784,
+            "delta_L": -2.279233054280313,
+            "delta_L_ci": [
+              -2.500945179584121,
+              -2.0650823656494732
+            ],
+            "ask_rate": 0.6805293005671077,
+            "wrong_commits_per_100": 0.5401026194977046,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.004358612479498397,
+            "delta_L": -0.7556035646772883,
+            "delta_L_ci": [
+              -0.8860383472859843,
+              -0.6340804752903052
+            ],
+            "ask_rate": 0.09775857412908452,
+            "wrong_commits_per_100": 11.072103699702943,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "rank_penalised_s1": {
+          "name": "rank_penalised_s1",
+          "error_rate": 0.166351606805293,
+          "auroc": 0.6235091439173072,
+          "price_door": {
+            "threshold": 0.14904482007829378,
+            "delta_L": -2.3300027005130977,
+            "delta_L_ci": [
+              -2.5733189305968134,
+              -2.0864164191196326
+            ],
+            "ask_rate": 0.9970294355927626,
+            "wrong_commits_per_100": 0.0,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.0,
+            "delta_L": -4.440892098500626e-16,
+            "delta_L_ci": [
+              0.0,
+              0.0
+            ],
+            "ask_rate": 0.0,
+            "wrong_commits_per_100": 16.6351606805293,
+            "degeneracy": "ask_budget=0.1 asks on no test case (ask rate 0.0): the gate never acts, so delta_L is 0 by construction. A higher cost ratio or a budget door would make it ask somewhere."
+          },
+          "warnings": []
+        },
+        "primary_a_penalised_s1": {
+          "name": "primary_a_penalised_s1",
+          "error_rate": 0.16176073453956252,
+          "auroc": 0.8175459959038259,
+          "price_door": {
+            "threshold": 0.07612055810202804,
+            "delta_L": -2.4420739940588714,
+            "delta_L_ci": [
+              -2.6789089927086147,
+              -2.213880637321091
+            ],
+            "ask_rate": 0.6743181204428842,
+            "wrong_commits_per_100": 0.594112881447475,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.004096963863737535,
+            "delta_L": -0.7731568998109641,
+            "delta_L_ci": [
+              -0.8892789630029706,
+              -0.6497434512557386
+            ],
+            "ask_rate": 0.08560626519038618,
+            "wrong_commits_per_100": 11.8822576289495,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "mean_prob_penalised_s0.5": {
+          "name": "mean_prob_penalised_s0.5",
+          "error_rate": 0.15527950310559005,
+          "auroc": 0.8078605582119426,
+          "price_door": {
+            "threshold": 0.09069912253891696,
+            "delta_L": -2.32460167431812,
+            "delta_L_ci": [
+              -2.5457736970024305,
+              -2.103969754253308
+            ],
+            "ask_rate": 0.6729678638941399,
+            "wrong_commits_per_100": 0.5401026194977046,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 0.006084886832057268,
+            "delta_L": -0.7677558736159869,
+            "delta_L_ci": [
+              -0.8952200918174453,
+              -0.6419119632730219
+            ],
+            "ask_rate": 0.09640831758034027,
+            "wrong_commits_per_100": 11.20712935457737,
+            "degeneracy": null
+          },
+          "warnings": []
+        },
+        "mean_prob_penalised_s2": {
+          "name": "mean_prob_penalised_s2",
+          "error_rate": 0.15527950310559005,
+          "auroc": 0.7995018347603692,
+          "price_door": {
+            "threshold": 0.09002846585944378,
+            "delta_L": -2.324061571698622,
+            "delta_L_ci": [
+              -2.5460437483121794,
+              -2.104239805563057
+            ],
+            "ask_rate": 0.6735079665136376,
+            "wrong_commits_per_100": 0.5401026194977046,
+            "degeneracy": null
+          },
+          "budget_door": {
+            "threshold": 9.53791374165569e-06,
+            "delta_L": -0.7842290035106667,
+            "delta_L_ci": [
+              -0.9098028625438833,
+              -0.6635160680529301
+            ],
+            "ask_rate": 0.09613826627059141,
+            "wrong_commits_per_100": 11.126113961652713,
+            "degeneracy": null
+          },
+          "warnings": []
+        }
+      },
+      "headline_penalised_minus_margin_only": {
+        "budget": {
+          "diff": 0.01431271941668917,
+          "ci95": [
+            -0.04266810694031866,
+            0.06994328922495274
+          ],
+          "n_boot": 2000
+        },
+        "price": {
+          "diff": -0.0070213340534701595,
+          "ci95": [
+            -0.01917364299216851,
+            -0.00027005130974885227
+          ],
+          "n_boot": 2000
+        },
+        "auroc": {
+          "diff": -0.004651951517847253,
+          "ci95": [
+            -0.00739848648301622,
+            -0.0017724897142221696
+          ],
+          "n_boot": 2000
+        }
+      },
+      "descriptives": {
+        "source_top_agreement_rate": 0.8104239805563057,
+        "mean_disagreement": 0.10147255443925665,
+        "auroc_disagreement": 0.5928772378516624,
+        "source_a_error_rate": 0.16176073453956252,
+        "source_b_error_rate": 0.16959222252227923,
+        "fused_error_rate": 0.15527950310559005,
+        "agree": {
+          "n": 3001,
+          "fused_error_rate": 0.11096301232922359,
+          "source_a_error_rate": 0.11096301232922359,
+          "source_b_error_rate": 0.11096301232922359
+        },
+        "disagree": {
+          "n": 702,
+          "fused_error_rate": 0.34472934472934474,
+          "source_a_error_rate": 0.3789173789173789,
+          "source_b_error_rate": 0.4202279202279202,
+          "exactly_one_source_right_rate": 0.5455840455840456,
+          "both_wrong_rate": 0.1267806267806268
+        },
+        "bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.2,
+            "n": 3001,
+            "mean_disagreement": 0.006777068108274823,
+            "mean_margin": 0.09407580467834213,
+            "error_rate": 0.11096301232922359
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.4,
+            "n": 0,
+            "mean_disagreement": null,
+            "mean_margin": null,
+            "error_rate": null
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.6000000000000001,
+            "n": 702,
+            "mean_disagreement": 0.5062890138114454,
+            "mean_margin": 0.014386717669543997,
+            "error_rate": 0.34472934472934474
+          },
+          {
+            "lo": 0.6,
+            "hi": 0.8,
+            "n": 0,
+            "mean_disagreement": null,
+            "mean_margin": null,
+            "error_rate": null
+          },
+          {
+            "lo": 0.8,
+            "hi": 1.0,
+            "n": 0,
+            "mean_disagreement": null,
+            "mean_margin": null,
+            "error_rate": null
+          }
+        ],
+        "fusion_warnings": []
+      },
+      "verdict_helps": false,
+      "excluded": {
+        "cal": 0,
+        "test": 0
+      },
+      "n_questions_total": 7405
+    }
+  ],
+  "gold_encoding_verification": {
+    "plain": {
+      "price_threshold": 0.8203777066700675,
+      "budget_threshold": 0.5459100555351081,
+      "budget_delta_L": -0.9268421052631579,
+      "price_delta_L": -1.3417105263157894,
+      "error_rate": 0.10407894736842105,
+      "auroc": 0.8436626135669697
+    },
+    "encoded": {
+      "price_threshold": 0.8203777066700675,
+      "budget_threshold": 0.5459100555351081,
+      "budget_delta_L": -0.9268421052631579,
+      "price_delta_L": -1.3417105263157894,
+      "error_rate": 0.10407894736842105,
+      "auroc": 0.8436626135669697
+    },
+    "identical": true
+  }
+}

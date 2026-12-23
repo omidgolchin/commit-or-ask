@@ -680,7 +680,14 @@ def age_report(cases, gold, ages, bins=5,
             "these errors coming from the scores alone. "
             "Candidate defences: age_weighted_cases before the "
             "gate, per-age thresholds where bins have enough "
-            "gold, or refreshing context past an age limit"
+            "gold, or refreshing context past an age limit. "
+            "Verify before weighting: a between-bin gradient "
+            "can be a level shift between periods, not an "
+            "age gradient within the deployment window -- on "
+            "real time splits (Amazon/arXiv, 2026-12-22) age "
+            "weighting hurt ranking despite this signature. "
+            "Check matched-ask delta_L and an age-permutation "
+            "control on held-out gold first"
             % (trend["error_rate_youngest"],
                trend["error_rate_oldest"], margin_diff))
     elif error_diff > 0.02:

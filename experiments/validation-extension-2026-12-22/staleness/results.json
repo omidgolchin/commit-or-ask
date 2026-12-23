@@ -1,0 +1,2385 @@
+{
+  "kind": "real time-split validation (observed ages and drift; permutation control only is simulated)",
+  "protocol": "PROTOCOL.md frozen 2026-12-22 before run",
+  "n_boot": 2000,
+  "n_perm": 200,
+  "seed_boot": 20261222,
+  "seed_perm": 20261223,
+  "classifier": "multinomial logistic on sublinear TF-IDF (df>=5, vocab cap 12000), sum NLL + 0.5||W||^2, L-BFGS-B, numpy/scipy, no sklearn",
+  "datasets": {
+    "amazon_digital_music": {
+      "labels": [
+        "negative",
+        "positive"
+      ],
+      "meta": {
+        "source": "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/review_categories/Digital_Music.jsonl.gz",
+        "download": "cached",
+        "bytes": 26071111,
+        "sha256": "a598c5448cd55e9c1044aa8e1cb198642d5339190ae12b950397fc7b666c3f23",
+        "dropped": {
+          "outside_periods": 26223,
+          "rating3": 6392,
+          "too_short": 1797
+        },
+        "label_rule": "rating>=4 positive, <=2 negative, 3 dropped"
+      },
+      "unit": "years",
+      "reference_date": "2013-01-01",
+      "vocab_size": 12000,
+      "fit": {
+        "success": true,
+        "nit": 53,
+        "final_loss": 1580.3546771845276
+      },
+      "half_life_primary": 4.331136721391994,
+      "half_lives": {
+        "primary": 4.331136721391994,
+        "half": 2.165568360695997,
+        "double": 8.662273442783988
+      },
+      "period_stats": {
+        "train": {
+          "label": "2008-2012",
+          "n": 12000,
+          "date_min": "2008-01-02",
+          "date_max": "2012-12-31",
+          "age_min": -4.998615357314878,
+          "age_median": -1.8566401278931224,
+          "age_max": -0.00033085532486627626,
+          "error_rate": 0.036833333333333336,
+          "mean_margin": 0.8867619876725206,
+          "mean_top1": 0.9433809938362603,
+          "auroc": 0.9748666767411105,
+          "label_counts": {
+            "negative": 835,
+            "positive": 11165
+          }
+        },
+        "cal_fresh": {
+          "label": "2013",
+          "n": 6000,
+          "date_min": "2013-01-01",
+          "date_max": "2013-12-31",
+          "age_min": 0.00039233021522549246,
+          "age_median": 0.4627168098968236,
+          "age_max": 0.9989963431946662,
+          "error_rate": 0.04566666666666667,
+          "mean_margin": 0.8913688563686789,
+          "mean_top1": 0.9456844281843394,
+          "auroc": 0.9235635378131765,
+          "label_counts": {
+            "negative": 389,
+            "positive": 5611
+          }
+        },
+        "cal_age": {
+          "label": "2015-2018",
+          "n": 8000,
+          "date_min": "2015-01-01",
+          "date_max": "2018-12-31",
+          "age_min": 1.9986344018556543,
+          "age_median": 3.7360655436408345,
+          "age_max": 5.9982462317793495,
+          "error_rate": 0.050875,
+          "mean_margin": 0.9088948757313976,
+          "mean_top1": 0.9544474378656989,
+          "auroc": 0.9352413366636994,
+          "label_counts": {
+            "negative": 543,
+            "positive": 7457
+          }
+        },
+        "test": {
+          "label": "2020-2023",
+          "n": 8000,
+          "date_min": "2020-01-01",
+          "date_max": "2023-09-01",
+          "age_min": 6.997971033380232,
+          "age_median": 8.662273442783988,
+          "age_max": 10.666620980682941,
+          "error_rate": 0.06775,
+          "mean_margin": 0.8882462054904018,
+          "mean_top1": 0.9441231027452008,
+          "auroc": 0.9208997198580192,
+          "label_counts": {
+            "negative": 744,
+            "positive": 7256
+          }
+        }
+      },
+      "test_by_year": {
+        "2020": {
+          "n": 2036,
+          "error_rate": 0.07170923379174853,
+          "mean_margin": 0.8845444886690648,
+          "mean_age": 7.489394336480219
+        },
+        "2021": {
+          "n": 2735,
+          "error_rate": 0.06288848263254114,
+          "mean_margin": 0.8929574893745146,
+          "mean_age": 8.470639011930466
+        },
+        "2022": {
+          "n": 2297,
+          "error_rate": 0.07488027862429256,
+          "mean_margin": 0.8860985233600546,
+          "mean_age": 9.497613977223812
+        },
+        "2023": {
+          "n": 932,
+          "error_rate": 0.055793991416309016,
+          "mean_margin": 0.8878004542871837,
+          "mean_age": 10.204181886166753
+        }
+      },
+      "arms": {
+        "A_plain": {
+          "auroc": 0.9208997198580192,
+          "error_rate": 0.06775,
+          "delta_L_cost20": -0.980625,
+          "ask_rate_cost20": 0.254375,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.869,
+          "ask_rate_budget10": 0.1385,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.7773501495381852,
+          "threshold_cost20": 0.8926560904181668
+        },
+        "A_weighted_half": {
+          "auroc": 0.7881615521706303,
+          "error_rate": 0.06775,
+          "delta_L_cost20": -0.355,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -0.355,
+          "ask_rate_budget10": 1.0,
+          "always_ask_budget10": true,
+          "threshold_budget10": 0.15330265258880954,
+          "threshold_cost20": 0.2115315847090829
+        },
+        "A_weighted_primary": {
+          "auroc": 0.8495659333101778,
+          "error_rate": 0.06775,
+          "delta_L_cost20": -0.355,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -0.355,
+          "ask_rate_budget10": 1.0,
+          "always_ask_budget10": true,
+          "threshold_budget10": 0.36949597098521697,
+          "threshold_cost20": 0.385745555190474
+        },
+        "A_weighted_double": {
+          "auroc": 0.8921275254586818,
+          "error_rate": 0.06775,
+          "delta_L_cost20": -0.355,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -0.392625,
+          "ask_rate_budget10": 0.962375,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.5506820725932493,
+          "threshold_cost20": 0.580714966931728
+        },
+        "B_plain": {
+          "auroc": 0.9208997198580192,
+          "error_rate": 0.06775,
+          "delta_L_cost20": -0.961875,
+          "ask_rate_cost20": 0.198125,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.788875,
+          "ask_rate_budget10": 0.113625,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.7252360992280564,
+          "threshold_cost20": 0.8561481701779159
+        },
+        "B_weighted_primary": {
+          "auroc": 0.8495659333101778,
+          "error_rate": 0.06775,
+          "delta_L_cost20": -0.355,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -0.355,
+          "ask_rate_budget10": 1.0,
+          "always_ask_budget10": true,
+          "threshold_budget10": 0.7252360992280564,
+          "threshold_cost20": 0.8561481701779159
+        },
+        "Bconsistent_weighted_primary": {
+          "auroc": 0.8495659333101778,
+          "error_rate": 0.06775,
+          "delta_L_cost20": -0.355,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -0.355,
+          "ask_rate_budget10": 1.0,
+          "always_ask_budget10": true,
+          "threshold_budget10": 0.6685899388106894,
+          "threshold_cost20": 0.7396327262297258
+        }
+      },
+      "per_age_recalibration": {
+        "bin_thresholds": [
+          {
+            "age_low": 1.9986344018556543,
+            "age_high": 2.797788844842447,
+            "n_cal": 2000,
+            "cal_error_rate": 0.0415,
+            "threshold_budget10": 0.8046090432471151,
+            "cal_ask_rate": 0.1
+          },
+          {
+            "age_low": 2.797788844842447,
+            "age_high": 3.7360655436408345,
+            "n_cal": 2000,
+            "cal_error_rate": 0.0535,
+            "threshold_budget10": 0.7863981095941982,
+            "cal_ask_rate": 0.1
+          },
+          {
+            "age_low": 3.7360655436408345,
+            "age_high": 4.72759050565474,
+            "n_cal": 2000,
+            "cal_error_rate": 0.049,
+            "threshold_budget10": 0.7809147275939499,
+            "cal_ask_rate": 0.1
+          },
+          {
+            "age_low": 4.72759050565474,
+            "age_high": 5.9982462317793495,
+            "n_cal": 2000,
+            "cal_error_rate": 0.0595,
+            "threshold_budget10": 0.7284900101590167,
+            "cal_ask_rate": 0.1
+          }
+        ],
+        "applied_threshold": 0.7284900101590167,
+        "note": "all test ages exceed cal_age ages; oldest bin's threshold applied to every test case (extrapolation)",
+        "delta_L_budget10": -0.79725,
+        "ask_rate_budget10": 0.11525
+      },
+      "matched_ask10": {
+        "plain": {
+          "k": 800,
+          "ask_rate": 0.1,
+          "delta_L": -0.745,
+          "asked_error_rate": 0.4225
+        },
+        "weighted_primary": {
+          "k": 800,
+          "ask_rate": 0.1,
+          "delta_L": -0.705,
+          "asked_error_rate": 0.4025
+        },
+        "delta_L_diff_weighted_minus_plain": 0.040000000000000036
+      },
+      "auroc_plain": 0.9208997198580192,
+      "auroc_weighted_primary": 0.8495659333101778,
+      "auroc_diff": -0.0713337865478414,
+      "bootstrap": {
+        "auroc_weighted_minus_plain": {
+          "mean": -0.07130037997150285,
+          "ci95": [
+            -0.08550910924147911,
+            -0.05770766158585993
+          ],
+          "n_boot_used": 2000
+        },
+        "matched_delta_L_weighted_minus_plain": {
+          "mean": 0.039564999999999996,
+          "ci95": [
+            0.0050000000000000044,
+            0.07250000000000001
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_half_budget_delta_L_diff": {
+          "mean": 0.514008,
+          "ci95": [
+            0.456746875,
+            0.570134375
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_half_cost20_delta_L_diff": {
+          "mean": 0.6259355000000001,
+          "ci95": [
+            0.5922499999999999,
+            0.657878125
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_primary_budget_delta_L_diff": {
+          "mean": 0.514008,
+          "ci95": [
+            0.456746875,
+            0.570134375
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_primary_cost20_delta_L_diff": {
+          "mean": 0.6259355000000001,
+          "ci95": [
+            0.5922499999999999,
+            0.657878125
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_double_budget_delta_L_diff": {
+          "mean": 0.47632975,
+          "ci95": [
+            0.419246875,
+            0.531628125
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_double_cost20_delta_L_diff": {
+          "mean": 0.6259355000000001,
+          "ci95": [
+            0.5922499999999999,
+            0.657878125
+          ],
+          "n_boot_used": 2000
+        },
+        "B_weighted_primary_budget_delta_L_diff": {
+          "mean": 0.4337059375,
+          "ci95": [
+            0.366375,
+            0.4972593749999999
+          ],
+          "n_boot_used": 2000
+        },
+        "B_weighted_primary_cost20_delta_L_diff": {
+          "mean": 0.606841125,
+          "ci95": [
+            0.560121875,
+            0.648253125
+          ],
+          "n_boot_used": 2000
+        },
+        "Bconsistent_weighted_primary_budget_delta_L_diff": {
+          "mean": 0.4337059375,
+          "ci95": [
+            0.366375,
+            0.4972593749999999
+          ],
+          "n_boot_used": 2000
+        },
+        "Bconsistent_weighted_primary_cost20_delta_L_diff": {
+          "mean": 0.606841125,
+          "ci95": [
+            0.560121875,
+            0.648253125
+          ],
+          "n_boot_used": 2000
+        }
+      },
+      "permutation_control": {
+        "auroc_diff": {
+          "mean": -0.06968541668522078,
+          "sd": 0.005528996664926866,
+          "observed": -0.0713337865478414,
+          "frac_perm_at_least_as_favourable": 0.62,
+          "n_perm": 200
+        },
+        "matched_delta_L_diff": {
+          "mean": 0.040900000000000006,
+          "sd": 0.012730475246431306,
+          "observed": 0.040000000000000036,
+          "frac_perm_at_least_as_favourable": 0.515,
+          "n_perm": 200
+        },
+        "A_budget_delta_L_diff": {
+          "mean": 0.5140000000000002,
+          "sd": 2.220446049250313e-16,
+          "observed": 0.514,
+          "frac_perm_at_least_as_favourable": 1.0,
+          "n_perm": 200
+        }
+      },
+      "age_report_post_train": {
+        "n": 22000,
+        "n_known_gold": 22000,
+        "n_unknown_gold": 0,
+        "error_rate": 0.055590909090909094,
+        "auroc": 0.9263965150155227,
+        "age_min": 0.00039233021522549246,
+        "age_max": 10.666620980682941,
+        "age_mean": 4.6829202972730775,
+        "score_type": "probabilities",
+        "cost_ratio": 20.0,
+        "ask_budget": 0.1,
+        "min_gold_per_bin": 100,
+        "bin_edges": [
+          0.0,
+          1.0,
+          2.0,
+          4.0,
+          6.0,
+          8.0,
+          11.5
+        ],
+        "bins": [
+          {
+            "bin": 0,
+            "age_low": 0.0,
+            "age_high": 1.0,
+            "age_mean": 0.48351989885690505,
+            "n": 6000,
+            "n_known_gold": 6000,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.04566666666666667,
+            "mean_margin": 0.8913688563686789,
+            "mean_top1": 0.9456844281843394,
+            "mean_entropy": 0.23933210399954147,
+            "auroc": 0.9235635378131765,
+            "overconfidence_gap": -0.008648905148993968,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.856148 at cost_ratio=20 (ask rate 0.185 on this bin), or 0.725236 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.836 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.8561481701779159,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.18483333333333332,
+              "threshold_ask_budget": 0.7252360992280564,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.1,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 6000,
+              "min_gold_per_bin": 100,
+              "temperature": 0.8358005017837769,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 6000
+            }
+          },
+          {
+            "bin": 1,
+            "age_low": 1.0,
+            "age_high": 2.0,
+            "age_mean": 1.9988740060503123,
+            "n": 3,
+            "n_known_gold": 3,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.0,
+            "mean_margin": 0.966300841311326,
+            "mean_top1": 0.983150420655663,
+            "mean_entropy": 0.12169280918111312,
+            "auroc": null,
+            "overconfidence_gap": -0.01684957934433695,
+            "recalibration": {
+              "n_known_gold": 3,
+              "min_gold_per_bin": 100,
+              "status": "insufficient_gold",
+              "suggestion": "insufficient gold in this age bin (3 known-gold, need >= 100): do not recalibrate on this bin alone -- pool adjacent bins, label more cases at this age, or keep the global threshold and say so"
+            }
+          },
+          {
+            "bin": 2,
+            "age_low": 2.0,
+            "age_high": 4.0,
+            "age_mean": 2.9552897843644153,
+            "n": 4567,
+            "n_known_gold": 4567,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.046419969345303264,
+            "mean_margin": 0.912835846710984,
+            "mean_top1": 0.9564179233554919,
+            "mean_entropy": 0.19806683346210988,
+            "auroc": 0.9346337976301367,
+            "overconfidence_gap": 0.0028378927007951527,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.900638 at cost_ratio=20 (ask rate 0.199 on this bin), or 0.797523 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.93 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.9006376547220263,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.1992555287935187,
+              "threshold_ask_budget": 0.7975230815461302,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09984672651631268,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 4567,
+              "min_gold_per_bin": 100,
+              "temperature": 0.9300151731746793,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 4567
+            }
+          },
+          {
+            "bin": 3,
+            "age_low": 4.0,
+            "age_high": 6.0,
+            "age_mean": 4.92081652751072,
+            "n": 3430,
+            "n_known_gold": 3430,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.056851311953352766,
+            "mean_margin": 0.9035973152764384,
+            "mean_top1": 0.9517986576382192,
+            "mean_entropy": 0.2135515450916378,
+            "auroc": 0.9351610985614077,
+            "overconfidence_gap": 0.008649969591572049,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.875953 at cost_ratio=20 (ask rate 0.185 on this bin), or 0.748146 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.966 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.8759533805390196,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.18542274052478133,
+              "threshold_ask_budget": 0.7481464157108608,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.1,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 3430,
+              "min_gold_per_bin": 100,
+              "temperature": 0.9657789989077822,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 3430
+            }
+          },
+          {
+            "bin": 4,
+            "age_low": 6.0,
+            "age_high": 8.0,
+            "age_mean": 7.489394336480219,
+            "n": 2036,
+            "n_known_gold": 2036,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.07170923379174853,
+            "mean_margin": 0.8845444886690648,
+            "mean_top1": 0.9422722443345324,
+            "mean_entropy": 0.23980898939079268,
+            "auroc": 0.9279626005653403,
+            "overconfidence_gap": 0.013981478126280922,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.894176 at cost_ratio=20 (ask rate 0.268 on this bin), or 0.687199 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.998 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.8941758665380055,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.2676817288801572,
+              "threshold_ask_budget": 0.6871986693999295,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09970530451866405,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 2036,
+              "min_gold_per_bin": 100,
+              "temperature": 0.9979428612502814,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 2036
+            }
+          },
+          {
+            "bin": 5,
+            "age_low": 8.0,
+            "age_high": 11.5,
+            "age_mean": 9.13707486941991,
+            "n": 5964,
+            "n_known_gold": 5964,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.06639839034205232,
+            "mean_margin": 0.8895099035870219,
+            "mean_top1": 0.9447549517935109,
+            "mean_entropy": 0.23321982629212992,
+            "auroc": 0.918245629789272,
+            "overconfidence_gap": 0.011153342135563182,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.885247 at cost_ratio=20 (ask rate 0.238 on this bin), or 0.686726 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.997 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.885247291783082,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.23775989268947015,
+              "threshold_ask_budget": 0.6867262766150912,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.0999329309188464,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 5964,
+              "min_gold_per_bin": 100,
+              "temperature": 0.9974289654994777,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 5964
+            }
+          }
+        ],
+        "trend": {
+          "youngest_bin": 0,
+          "oldest_bin": 5,
+          "error_rate_youngest": 0.04566666666666667,
+          "error_rate_oldest": 0.06639839034205232,
+          "error_rate_diff_oldest_minus_youngest": 0.02073172367538565,
+          "mean_margin_youngest": 0.8913688563686789,
+          "mean_margin_oldest": 0.8895099035870219,
+          "mean_margin_diff_oldest_minus_youngest": -0.0018589527816570417,
+          "basis": "descriptive youngest-vs-oldest bin comparison; no significance claim -- read the bin counts"
+        },
+        "suggestions": [
+          "confident-but-stale signature: error rises with age (0.046 youngest bin to 0.066 oldest) while mean margin barely moves (-0.002) -- the gate cannot see these errors coming from the scores alone. Candidate defences: age_weighted_cases before the gate, per-age thresholds where bins have enough gold, or refreshing context past an age limit",
+          "bins [1] have insufficient gold for per-bin recalibration (need >= 100 known-gold per bin); pool adjacent bins or label more cases at those ages instead of fitting thresholds on noise"
+        ],
+        "caveats": [
+          "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold",
+          "age bins describe this labelled sample; case mix can confound age (old cases may be harder for reasons unrelated to staleness)",
+          "per-bin thresholds/temperatures are fitted and measured on the same bin; validate held-out before deploying per-age recalibration",
+          "unknown-gold cases are excluded from error rates; if unknownness correlates with age or difficulty, the age gradient is biased"
+        ],
+        "basis": "error/margin by context-age bin on labelled cases; ages in the caller's units"
+      },
+      "age_report_test_only": {
+        "n": 8000,
+        "n_known_gold": 8000,
+        "n_unknown_gold": 0,
+        "error_rate": 0.06775,
+        "auroc": 0.9208997198580192,
+        "age_min": 6.997971033380232,
+        "age_max": 10.666620980682941,
+        "age_mean": 8.717740173786758,
+        "score_type": "probabilities",
+        "cost_ratio": 20.0,
+        "ask_budget": 0.1,
+        "min_gold_per_bin": 100,
+        "bin_edges": [
+          6.9979710323802315,
+          7.98827032268772,
+          8.662273442783988,
+          9.551170951205098,
+          10.666620981682941
+        ],
+        "bins": [
+          {
+            "bin": 0,
+            "age_low": 6.9979710323802315,
+            "age_high": 7.98827032268772,
+            "age_mean": 7.480312855561228,
+            "n": 2000,
+            "n_known_gold": 2000,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.071,
+            "mean_margin": 0.8847923360933757,
+            "mean_top1": 0.9423961680466879,
+            "mean_entropy": 0.23914033955926398,
+            "auroc": 0.9278377476917479,
+            "overconfidence_gap": 0.013396168046687862,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.894176 at cost_ratio=20 (ask rate 0.267 on this bin), or 0.693288 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.995 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.8941758665380055,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.2665,
+              "threshold_ask_budget": 0.6932879610460684,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.1,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 2000,
+              "min_gold_per_bin": 100,
+              "temperature": 0.9950937574082103,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 2000
+            }
+          },
+          {
+            "bin": 1,
+            "age_low": 7.98827032268772,
+            "age_high": 8.662273442783988,
+            "age_mean": 8.321490288273743,
+            "n": 2000,
+            "n_known_gold": 2000,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.06,
+            "mean_margin": 0.8944201730519272,
+            "mean_top1": 0.9472100865259637,
+            "mean_entropy": 0.2282257725857213,
+            "auroc": 0.912061170212766,
+            "overconfidence_gap": 0.007210086525963777,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.917329 at cost_ratio=20 (ask rate 0.302 on this bin), or 0.710395 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.987 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.9173293207507693,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.3025,
+              "threshold_ask_budget": 0.7103953453406688,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.1,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 2000,
+              "min_gold_per_bin": 100,
+              "temperature": 0.9866281368766141,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 2000
+            }
+          },
+          {
+            "bin": 2,
+            "age_low": 8.662273442783988,
+            "age_high": 9.551170951205098,
+            "age_mean": 9.091580689576123,
+            "n": 2000,
+            "n_known_gold": 2000,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.078,
+            "mean_margin": 0.8838729213137784,
+            "mean_top1": 0.9419364606568893,
+            "mean_entropy": 0.24020656110749083,
+            "auroc": 0.9226806273986318,
+            "overconfidence_gap": 0.019936460656889254,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.871593 at cost_ratio=20 (ask rate 0.222 on this bin), or 0.655072 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 1.04 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.8715926207985155,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.222,
+              "threshold_ask_budget": 0.6550719485343075,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.1,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 2000,
+              "min_gold_per_bin": 100,
+              "temperature": 1.041181161143732,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 2000
+            }
+          },
+          {
+            "bin": 3,
+            "age_low": 9.551170951205098,
+            "age_high": 10.666620981682941,
+            "age_mean": 9.977576861735937,
+            "n": 2000,
+            "n_known_gold": 2000,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.062,
+            "mean_margin": 0.8898993915025254,
+            "mean_top1": 0.9449496957512628,
+            "mean_entropy": 0.2320143999504823,
+            "auroc": 0.9182973381938235,
+            "overconfidence_gap": 0.006949695751262808,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.885247 at cost_ratio=20 (ask rate 0.236 on this bin), or 0.703712 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.966 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.885247291783082,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.236,
+              "threshold_ask_budget": 0.7037122539990741,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.1,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 2000,
+              "min_gold_per_bin": 100,
+              "temperature": 0.9656403731510167,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 2000
+            }
+          }
+        ],
+        "trend": {
+          "youngest_bin": 0,
+          "oldest_bin": 3,
+          "error_rate_youngest": 0.071,
+          "error_rate_oldest": 0.062,
+          "error_rate_diff_oldest_minus_youngest": -0.008999999999999994,
+          "mean_margin_youngest": 0.8847923360933757,
+          "mean_margin_oldest": 0.8898993915025254,
+          "mean_margin_diff_oldest_minus_youngest": 0.005107055409149686,
+          "basis": "descriptive youngest-vs-oldest bin comparison; no significance claim -- read the bin counts"
+        },
+        "suggestions": [
+          "no clear error gradient by age on this labelled sample (youngest 0.071, oldest 0.062): the age-weighting assumption is unsupported here, whatever the intuition -- weighting would spend asks on old cases without measured benefit"
+        ],
+        "caveats": [
+          "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold",
+          "age bins describe this labelled sample; case mix can confound age (old cases may be harder for reasons unrelated to staleness)",
+          "per-bin thresholds/temperatures are fitted and measured on the same bin; validate held-out before deploying per-age recalibration",
+          "unknown-gold cases are excluded from error rates; if unknownness correlates with age or difficulty, the age gradient is biased"
+        ],
+        "basis": "error/margin by context-age bin on labelled cases; ages in the caller's units"
+      },
+      "triage_top10": {
+        "k": 800,
+        "stale_triage_error": 0.42125,
+        "plain_triage_error": 0.4225,
+        "test_error_rate": 0.06775
+      }
+    },
+    "arxiv_abstracts": {
+      "labels": [
+        "cs.AI",
+        "cs.CL",
+        "cs.CV",
+        "cs.LG"
+      ],
+      "meta": {
+        "source": "HF datasets-server /filter on librarian-bots/arxiv-metadata-snapshot (CC0); export.arxiv.org API rate-limited (429) on 2026-12-22",
+        "download": "cached",
+        "cache_rows": 12063,
+        "dropped_v1_year_outside_periods": 3,
+        "sampling": "per category-year: pages at offset 0/middle/end, dedup, sort by v1 date, systematic cap; classes balanced by design except early cs.CL cells below cap (kept whole)"
+      },
+      "unit": "years",
+      "reference_date": "2016-01-01",
+      "vocab_size": 5409,
+      "fit": {
+        "success": true,
+        "nit": 68,
+        "final_loss": 2190.11430317859
+      },
+      "half_life_primary": 3.4968880871802672,
+      "half_lives": {
+        "primary": 3.4968880871802672,
+        "half": 1.7484440435901336,
+        "double": 6.9937761743605344
+      },
+      "period_stats": {
+        "train": {
+          "label": "2012-2015",
+          "n": 3870,
+          "date_min": "2012-01-01",
+          "date_max": "2015-12-31",
+          "age_min": -3.9994955256420006,
+          "age_median": -1.9597421540294573,
+          "age_max": -0.00016401754252541386,
+          "error_rate": 0.03953488372093023,
+          "mean_margin": 0.5836851321955017,
+          "mean_top1": 0.7313881504110453,
+          "auroc": 0.9062723645641558,
+          "label_counts": {
+            "cs.AI": 1002,
+            "cs.CL": 864,
+            "cs.CV": 1000,
+            "cs.LG": 1004
+          }
+        },
+        "cal_fresh": {
+          "label": "2016",
+          "n": 999,
+          "date_min": "2016-01-01",
+          "date_max": "2016-12-31",
+          "age_min": 0.002505418663016199,
+          "age_median": 0.4460213704464218,
+          "age_max": 1.001781821177783,
+          "error_rate": 0.17517517517517517,
+          "mean_margin": 0.4812684424165683,
+          "mean_top1": 0.6605185664516451,
+          "auroc": 0.7780929264909847,
+          "label_counts": {
+            "cs.AI": 248,
+            "cs.CL": 253,
+            "cs.CV": 252,
+            "cs.LG": 246
+          }
+        },
+        "cal_age": {
+          "label": "2017-2020",
+          "n": 3212,
+          "date_min": "2017-01-01",
+          "date_max": "2020-12-31",
+          "age_min": 1.0026579334296652,
+          "age_median": 3.0010371986462845,
+          "age_max": 5.001788475676224,
+          "error_rate": 0.20080946450809464,
+          "mean_margin": 0.4481162412028511,
+          "mean_top1": 0.6378781468391135,
+          "auroc": 0.8104498660699456,
+          "label_counts": {
+            "cs.AI": 803,
+            "cs.CL": 801,
+            "cs.CV": 801,
+            "cs.LG": 807
+          }
+        },
+        "test": {
+          "label": "2021-2024",
+          "n": 3979,
+          "date_min": "2021-01-01",
+          "date_max": "2024-12-25",
+          "age_min": 5.002203241057622,
+          "age_median": 6.9937761743605344,
+          "age_max": 8.983496590361751,
+          "error_rate": 0.225182206584569,
+          "mean_margin": 0.3939982339250973,
+          "mean_top1": 0.5991389042734516,
+          "auroc": 0.7640021170242343,
+          "label_counts": {
+            "cs.AI": 997,
+            "cs.CL": 995,
+            "cs.CV": 995,
+            "cs.LG": 992
+          }
+        }
+      },
+      "test_by_year": {
+        "2021": {
+          "n": 1001,
+          "error_rate": 0.22277722277722278,
+          "mean_margin": 0.41073199750210415,
+          "mean_age": 5.423026561113488
+        },
+        "2022": {
+          "n": 1019,
+          "error_rate": 0.20510304219823355,
+          "mean_margin": 0.3974719250985136,
+          "mean_age": 6.453629743520162
+        },
+        "2023": {
+          "n": 1041,
+          "error_rate": 0.2430355427473583,
+          "mean_margin": 0.3934441933213636,
+          "mean_age": 7.481964980821433
+        },
+        "2024": {
+          "n": 918,
+          "error_rate": 0.2298474945533769,
+          "mean_margin": 0.37252390671615576,
+          "mean_age": 8.449701689653025
+        }
+      },
+      "arms": {
+        "A_plain": {
+          "auroc": 0.7640021170242343,
+          "error_rate": 0.225182206584569,
+          "delta_L_cost20": -3.5772807237999498,
+          "ask_rate_cost20": 0.7956773058557427,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.2231716511686357,
+          "ask_rate_budget10": 0.12892686604674541,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.07810018277658809,
+          "threshold_cost20": 0.6463331639235644
+        },
+        "A_weighted_half": {
+          "auroc": 0.7354917954450674,
+          "error_rate": 0.225182206584569,
+          "delta_L_cost20": -3.50364413169138,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.9331490324202063,
+          "ask_rate_budget10": 0.5099271173661724,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.02207755625005775,
+          "threshold_cost20": 0.281014166658608
+        },
+        "A_weighted_primary": {
+          "auroc": 0.7558084223390946,
+          "error_rate": 0.225182206584569,
+          "delta_L_cost20": -3.50364413169138,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -1.995978889168133,
+          "ask_rate_budget10": 0.2558431766775572,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.04242806127089749,
+          "threshold_cost20": 0.39620367259334943
+        },
+        "A_weighted_double": {
+          "auroc": 0.7622384128399982,
+          "error_rate": 0.225182206584569,
+          "delta_L_cost20": -3.5317919075144513,
+          "ask_rate_cost20": 0.9517466700175924,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.5699924604171906,
+          "ask_rate_budget10": 0.1791907514450867,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.057540590387944346,
+          "threshold_cost20": 0.44487345246101245
+        },
+        "B_plain": {
+          "auroc": 0.7640021170242343,
+          "error_rate": 0.225182206584569,
+          "delta_L_cost20": -3.550640864538829,
+          "ask_rate_cost20": 0.7670268911786882,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -1.3586328223171655,
+          "ask_rate_budget10": 0.1442573510932395,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.0887227850556595,
+          "threshold_cost20": 0.6137345192204025
+        },
+        "B_weighted_primary": {
+          "auroc": 0.7558084223390946,
+          "error_rate": 0.225182206584569,
+          "delta_L_cost20": -3.50364413169138,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -3.0588087459160596,
+          "ask_rate_budget10": 0.49484795174667,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.0887227850556595,
+          "threshold_cost20": 0.6137345192204025
+        },
+        "Bconsistent_weighted_primary": {
+          "auroc": 0.7558084223390946,
+          "error_rate": 0.225182206584569,
+          "delta_L_cost20": -3.50364413169138,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -2.9620507665242526,
+          "ask_rate_budget10": 0.46091982910278967,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.08170993719905606,
+          "threshold_cost20": 0.6852131666063981
+        }
+      },
+      "per_age_recalibration": {
+        "bin_thresholds": [
+          {
+            "age_low": 1.0026579334296652,
+            "age_high": 1.9926973375668617,
+            "n_cal": 803,
+            "cal_error_rate": 0.18929016189290163,
+            "threshold_budget10": 0.08889310318669885,
+            "cal_ask_rate": 0.099626400996264
+          },
+          {
+            "age_low": 1.9926973375668617,
+            "age_high": 3.0010371986462845,
+            "n_cal": 803,
+            "cal_error_rate": 0.22291407222914073,
+            "threshold_budget10": 0.06247975655955784,
+            "cal_ask_rate": 0.099626400996264
+          },
+          {
+            "age_low": 3.0010371986462845,
+            "age_high": 4.000625213894593,
+            "n_cal": 803,
+            "cal_error_rate": 0.18679950186799502,
+            "threshold_budget10": 0.09308380167366626,
+            "cal_ask_rate": 0.099626400996264
+          },
+          {
+            "age_low": 4.000625213894593,
+            "age_high": 5.001788475676224,
+            "n_cal": 803,
+            "cal_error_rate": 0.20423412204234123,
+            "threshold_budget10": 0.07374174976853021,
+            "cal_ask_rate": 0.099626400996264
+          }
+        ],
+        "applied_threshold": 0.07374174976853021,
+        "note": "all test ages exceed cal_age ages; oldest bin's threshold applied to every test case (extrapolation)",
+        "delta_L_budget10": -1.1801960291530538,
+        "ask_rate_budget10": 0.12163860266398592
+      },
+      "matched_ask10": {
+        "plain": {
+          "k": 398,
+          "ask_rate": 0.10002513194269917,
+          "delta_L": -1.0057803468208095,
+          "asked_error_rate": 0.5527638190954773
+        },
+        "weighted_primary": {
+          "k": 398,
+          "ask_rate": 0.10002513194269917,
+          "delta_L": -0.9856747926614728,
+          "asked_error_rate": 0.542713567839196
+        },
+        "delta_L_diff_weighted_minus_plain": 0.02010555415933668
+      },
+      "auroc_plain": 0.7640021170242343,
+      "auroc_weighted_primary": 0.7558084223390946,
+      "auroc_diff": -0.00819369468513964,
+      "bootstrap": {
+        "auroc_weighted_minus_plain": {
+          "mean": -0.008185063587460668,
+          "ci95": [
+            -0.013497738064425547,
+            -0.0029725716807699728
+          ],
+          "n_boot_used": 2000
+        },
+        "matched_delta_L_weighted_minus_plain": {
+          "mean": 0.020854486051771804,
+          "ci95": [
+            -0.02010555415933668,
+            0.0603166624780096
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_half_budget_delta_L_diff": {
+          "mean": -1.711416184971098,
+          "ci95": [
+            -1.890996481528022,
+            -1.5335071626036696
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_half_cost20_delta_L_diff": {
+          "mean": 0.07326627293289772,
+          "ci95": [
+            0.01910027645136969,
+            0.11938301080673544
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_primary_budget_delta_L_diff": {
+          "mean": -0.7740840663483286,
+          "ci95": [
+            -0.9017466700175926,
+            -0.6546745413420461
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_primary_cost20_delta_L_diff": {
+          "mean": 0.07326627293289772,
+          "ci95": [
+            0.01910027645136969,
+            0.11938301080673544
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_double_budget_delta_L_diff": {
+          "mean": -0.34635423473234483,
+          "ci95": [
+            -0.4312767026891179,
+            -0.26363407891430013
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_double_cost20_delta_L_diff": {
+          "mean": 0.044979014827846185,
+          "ci95": [
+            -0.0025131942699170295,
+            0.08921839658205588
+          ],
+          "n_boot_used": 2000
+        },
+        "B_weighted_primary_budget_delta_L_diff": {
+          "mean": -1.7028318673033425,
+          "ci95": [
+            -1.8816599648152803,
+            -1.5214689620507664
+          ],
+          "n_boot_used": 2000
+        },
+        "B_weighted_primary_cost20_delta_L_diff": {
+          "mean": 0.04732608695652174,
+          "ci95": [
+            -0.014331490324201956,
+            0.10178436793164103
+          ],
+          "n_boot_used": 2000
+        },
+        "Bconsistent_weighted_primary_budget_delta_L_diff": {
+          "mean": -1.6061009047499375,
+          "ci95": [
+            -1.776595878361397,
+            -1.4319552651419958
+          ],
+          "n_boot_used": 2000
+        },
+        "Bconsistent_weighted_primary_cost20_delta_L_diff": {
+          "mean": 0.04732608695652174,
+          "ci95": [
+            -0.014331490324201956,
+            0.10178436793164103
+          ],
+          "n_boot_used": 2000
+        }
+      },
+      "permutation_control": {
+        "auroc_diff": {
+          "mean": -0.00958980483411332,
+          "sd": 0.002617632050141968,
+          "observed": -0.00819369468513964,
+          "frac_perm_at_least_as_favourable": 0.26,
+          "n_perm": 200
+        },
+        "matched_delta_L_diff": {
+          "mean": 0.02043226941442577,
+          "sd": 0.017962413229893923,
+          "observed": 0.02010555415933668,
+          "frac_perm_at_least_as_favourable": 0.55,
+          "n_perm": 200
+        },
+        "A_budget_delta_L_diff": {
+          "mean": -0.82090474993717,
+          "sd": 0.04114713501394438,
+          "observed": -0.7728072379994972,
+          "frac_perm_at_least_as_favourable": 0.88,
+          "n_perm": 200
+        }
+      },
+      "age_report_post_train": {
+        "n": 8190,
+        "n_known_gold": 8190,
+        "n_unknown_gold": 0,
+        "error_rate": 0.20952380952380953,
+        "auroc": 0.7846805907510264,
+        "age_min": 0.002505418663016199,
+        "age_max": 8.983496590361751,
+        "age_mean": 4.569728183877453,
+        "score_type": "probabilities",
+        "cost_ratio": 20.0,
+        "ask_budget": 0.1,
+        "min_gold_per_bin": 100,
+        "bin_edges": [
+          0.0,
+          1.0,
+          2.0,
+          4.0,
+          6.0,
+          9.5
+        ],
+        "bins": [
+          {
+            "bin": 0,
+            "age_low": 0.0,
+            "age_high": 1.0,
+            "age_mean": 0.4433174777490966,
+            "n": 994,
+            "n_known_gold": 994,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.176056338028169,
+            "mean_margin": 0.48048302145137894,
+            "mean_top1": 0.6599868115452425,
+            "mean_entropy": 0.6437199498663432,
+            "auroc": 0.7777149834292691,
+            "overconfidence_gap": -0.16395685042658847,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.613735 at cost_ratio=20 (ask rate 0.628 on this bin), or 0.0887228 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.545 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.6137345192204025,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.6277665995975855,
+              "threshold_ask_budget": 0.0887227850556595,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09959758551307847,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 994,
+              "min_gold_per_bin": 100,
+              "temperature": 0.5445336060411284,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 994
+            }
+          },
+          {
+            "bin": 1,
+            "age_low": 1.0,
+            "age_high": 2.0,
+            "age_mean": 1.4368710623963195,
+            "n": 817,
+            "n_known_gold": 817,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.18604651162790697,
+            "mean_margin": 0.4551301255780773,
+            "mean_top1": 0.6436468588183902,
+            "mean_entropy": 0.663176354742948,
+            "auroc": 0.8268203403244955,
+            "overconfidence_gap": -0.1703066295537028,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.512837 at cost_ratio=20 (ask rate 0.572 on this bin), or 0.0894825 at ask_budget=0.1 (achieved ask rate 0.099); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.475 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.5128374494665868,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.5716034271725826,
+              "threshold_ask_budget": 0.0894825378938034,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09914320685434516,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 817,
+              "min_gold_per_bin": 100,
+              "temperature": 0.4751514211184942,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 817
+            }
+          },
+          {
+            "bin": 2,
+            "age_low": 2.0,
+            "age_high": 4.0,
+            "age_mean": 2.93847160883138,
+            "n": 1596,
+            "n_known_gold": 1596,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.20614035087719298,
+            "mean_margin": 0.45158392586435075,
+            "mean_top1": 0.6409957920962779,
+            "mean_entropy": 0.6678353050058939,
+            "auroc": 0.7994064911729356,
+            "overconfidence_gap": -0.15286385702652916,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.645888 at cost_ratio=20 (ask rate 0.707 on this bin), or 0.075251 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.526 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.6458883604649976,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.706766917293233,
+              "threshold_ask_budget": 0.07525102721628463,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09962406015037593,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 1596,
+              "min_gold_per_bin": 100,
+              "temperature": 0.5259380225969005,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 1596
+            }
+          },
+          {
+            "bin": 3,
+            "age_low": 4.0,
+            "age_high": 6.0,
+            "age_mean": 4.983270086269059,
+            "n": 1800,
+            "n_known_gold": 1800,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.21444444444444444,
+            "mean_margin": 0.4209441466584056,
+            "mean_top1": 0.616728461109611,
+            "mean_entropy": 0.7035151794357977,
+            "auroc": 0.7875720954774974,
+            "overconfidence_gap": -0.16882709444594457,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.58359 at cost_ratio=20 (ask rate 0.685 on this bin), or 0.0690642 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.532 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.5835899196244196,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.685,
+              "threshold_ask_budget": 0.06906424444201814,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.1,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 1800,
+              "min_gold_per_bin": 100,
+              "temperature": 0.5319431437482423,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 1800
+            }
+          },
+          {
+            "bin": 4,
+            "age_low": 6.0,
+            "age_high": 9.5,
+            "age_mean": 7.426016008084735,
+            "n": 2983,
+            "n_known_gold": 2983,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.2259470331880657,
+            "mean_margin": 0.38886579548142064,
+            "mean_top1": 0.5959334452306185,
+            "mean_entropy": 0.7281250678695809,
+            "auroc": 0.7645710951726762,
+            "overconfidence_gap": -0.17811952158131572,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.642564 at cost_ratio=20 (ask rate 0.800 on this bin), or 0.0574481 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.525 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.6425642181191425,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.7998659068052296,
+              "threshold_ask_budget": 0.0574480946102538,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09989943010392223,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 2983,
+              "min_gold_per_bin": 100,
+              "temperature": 0.5251420005674673,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 2983
+            }
+          }
+        ],
+        "trend": {
+          "youngest_bin": 0,
+          "oldest_bin": 4,
+          "error_rate_youngest": 0.176056338028169,
+          "error_rate_oldest": 0.2259470331880657,
+          "error_rate_diff_oldest_minus_youngest": 0.04989069515989669,
+          "mean_margin_youngest": 0.48048302145137894,
+          "mean_margin_oldest": 0.38886579548142064,
+          "mean_margin_diff_oldest_minus_youngest": -0.0916172259699583,
+          "basis": "descriptive youngest-vs-oldest bin comparison; no significance claim -- read the bin counts"
+        },
+        "suggestions": [
+          "error rises with age (0.176 to 0.226) and margin falls with it (-0.092): the signal already sees part of the staleness. Per-age recalibration where bins allow, and age weighting as a sensitivity check, are the candidate defences"
+        ],
+        "caveats": [
+          "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold",
+          "age bins describe this labelled sample; case mix can confound age (old cases may be harder for reasons unrelated to staleness)",
+          "per-bin thresholds/temperatures are fitted and measured on the same bin; validate held-out before deploying per-age recalibration",
+          "unknown-gold cases are excluded from error rates; if unknownness correlates with age or difficulty, the age gradient is biased"
+        ],
+        "basis": "error/margin by context-age bin on labelled cases; ages in the caller's units"
+      },
+      "age_report_test_only": {
+        "n": 3979,
+        "n_known_gold": 3979,
+        "n_unknown_gold": 0,
+        "error_rate": 0.225182206584569,
+        "auroc": 0.7640021170242343,
+        "age_min": 5.002203241057622,
+        "age_max": 8.983496590361751,
+        "age_mean": 6.9239130415828685,
+        "score_type": "probabilities",
+        "cost_ratio": 20.0,
+        "ask_budget": 0.1,
+        "min_gold_per_bin": 100,
+        "bin_edges": [
+          5.0022032400576215,
+          5.9995021642963975,
+          6.9937761743605344,
+          7.969081013765305,
+          8.983496591361751
+        ],
+        "bins": [
+          {
+            "bin": 0,
+            "age_low": 5.0022032400576215,
+            "age_high": 5.9995021642963975,
+            "age_mean": 5.419542388056336,
+            "n": 995,
+            "n_known_gold": 995,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.22311557788944725,
+            "mean_margin": 0.40965926845952794,
+            "mean_top1": 0.6088735728597934,
+            "mean_entropy": 0.7123102451026216,
+            "auroc": 0.7631609617379346,
+            "overconfidence_gap": -0.16801084925075938,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.5787 at cost_ratio=20 (ask rate 0.706 on this bin), or 0.0608553 at ask_budget=0.1 (achieved ask rate 0.099); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.564 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.5787001396346174,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.7055276381909548,
+              "threshold_ask_budget": 0.06085534375337004,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09949748743718594,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 995,
+              "min_gold_per_bin": 100,
+              "temperature": 0.5639108569868726,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 995
+            }
+          },
+          {
+            "bin": 1,
+            "age_low": 5.9995021642963975,
+            "age_high": 6.9937761743605344,
+            "age_mean": 6.4339096737879045,
+            "n": 994,
+            "n_known_gold": 994,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.20321931589537223,
+            "mean_margin": 0.3985926092449062,
+            "mean_top1": 0.6038294251746598,
+            "mean_entropy": 0.7155255165363726,
+            "auroc": 0.7849472447244724,
+            "overconfidence_gap": -0.192951258929968,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.637452 at cost_ratio=20 (ask rate 0.771 on this bin), or 0.0582161 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.479 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.6374523655094925,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.7706237424547284,
+              "threshold_ask_budget": 0.05821609549102269,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09959758551307847,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 994,
+              "min_gold_per_bin": 100,
+              "temperature": 0.4789668209265956,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 994
+            }
+          },
+          {
+            "bin": 2,
+            "age_low": 6.9937761743605344,
+            "age_high": 7.969081013765305,
+            "age_mean": 7.427244240538765,
+            "n": 995,
+            "n_known_gold": 995,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.25025125628140704,
+            "mean_margin": 0.39220414012610033,
+            "mean_top1": 0.5991695554387848,
+            "mean_entropy": 0.7250120515336776,
+            "auroc": 0.7426219623803525,
+            "overconfidence_gap": -0.1505791882798082,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.809234 at cost_ratio=20 (ask rate 0.931 on this bin), or 0.0582656 at ask_budget=0.1 (achieved ask rate 0.099); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.588 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.8092339785909279,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.9306532663316583,
+              "threshold_ask_budget": 0.05826557224169632,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09949748743718594,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 995,
+              "min_gold_per_bin": 100,
+              "temperature": 0.5879736485237487,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 995
+            }
+          },
+          {
+            "bin": 3,
+            "age_low": 7.969081013765305,
+            "age_high": 8.983496591361751,
+            "age_mean": 8.414463398252193,
+            "n": 995,
+            "n_known_gold": 995,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.2241206030150754,
+            "mean_margin": 0.3755415353324878,
+            "mean_top1": 0.5846877777119265,
+            "mean_entropy": 0.7439145174811345,
+            "auroc": 0.7694358604986176,
+            "overconfidence_gap": -0.1911916192729981,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.664737 at cost_ratio=20 (ask rate 0.843 on this bin), or 0.0557432 at ask_budget=0.1 (achieved ask rate 0.099); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.504 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.664736652153351,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.84321608040201,
+              "threshold_ask_budget": 0.05574318465847505,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09949748743718594,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 995,
+              "min_gold_per_bin": 100,
+              "temperature": 0.504477735255665,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 995
+            }
+          }
+        ],
+        "trend": {
+          "youngest_bin": 0,
+          "oldest_bin": 3,
+          "error_rate_youngest": 0.22311557788944725,
+          "error_rate_oldest": 0.2241206030150754,
+          "error_rate_diff_oldest_minus_youngest": 0.0010050251256281395,
+          "mean_margin_youngest": 0.40965926845952794,
+          "mean_margin_oldest": 0.3755415353324878,
+          "mean_margin_diff_oldest_minus_youngest": -0.03411773312704014,
+          "basis": "descriptive youngest-vs-oldest bin comparison; no significance claim -- read the bin counts"
+        },
+        "suggestions": [
+          "no clear error gradient by age on this labelled sample (youngest 0.223, oldest 0.224): the age-weighting assumption is unsupported here, whatever the intuition -- weighting would spend asks on old cases without measured benefit"
+        ],
+        "caveats": [
+          "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold",
+          "age bins describe this labelled sample; case mix can confound age (old cases may be harder for reasons unrelated to staleness)",
+          "per-bin thresholds/temperatures are fitted and measured on the same bin; validate held-out before deploying per-age recalibration",
+          "unknown-gold cases are excluded from error rates; if unknownness correlates with age or difficulty, the age gradient is biased"
+        ],
+        "basis": "error/margin by context-age bin on labelled cases; ages in the caller's units"
+      },
+      "triage_top10": {
+        "k": 398,
+        "stale_triage_error": 0.5201005025125628,
+        "plain_triage_error": 0.5527638190954773,
+        "test_error_rate": 0.225182206584569
+      }
+    },
+    "reuters21578": {
+      "labels": [
+        "earn",
+        "acq",
+        "crude",
+        "trade",
+        "money-fx",
+        "interest",
+        "money-supply",
+        "ship"
+      ],
+      "meta": {
+        "source": "https://archive.ics.uci.edu/static/public/137/reuters+21578+text+categorization+collection.zip",
+        "download": "cached",
+        "bytes": 8166696,
+        "sha256": "c2e001fbef39c59fcdcbc72659249f420b889ffc73e9d221c7c57e578479941f",
+        "dropped": {
+          "not_single_top8": 13591,
+          "outside_periods": 109,
+          "too_short": 408
+        },
+        "label_rule": "single-topic stories, top-8 topics"
+      },
+      "unit": "months",
+      "reference_date": "1987-04-01",
+      "vocab_size": 4729,
+      "fit": {
+        "success": true,
+        "nit": 65,
+        "final_loss": 1521.2057158671437
+      },
+      "half_life_primary": 3.316482622252643,
+      "half_lives": {
+        "primary": 3.316482622252643,
+        "half": 1.6582413111263214,
+        "double": 6.632965244505286
+      },
+      "period_stats": {
+        "train": {
+          "label": "Mar 1987",
+          "n": 4527,
+          "date_min": "1987-03-01",
+          "date_max": "1987-03-31",
+          "age_min": -1.0156825614115141,
+          "age_median": -0.4740006844626968,
+          "age_max": -0.0006114533424595026,
+          "error_rate": 0.013916500994035786,
+          "mean_margin": 0.8093933758690417,
+          "mean_top1": 0.8672627652576728,
+          "auroc": 0.959663196222336,
+          "label_counts": {
+            "earn": 2396,
+            "acq": 1285,
+            "crude": 221,
+            "trade": 216,
+            "money-fx": 154,
+            "interest": 93,
+            "money-supply": 70,
+            "ship": 92
+          }
+        },
+        "cal_fresh": {
+          "label": "Apr 1987",
+          "n": 1641,
+          "date_min": "1987-04-01",
+          "date_max": "1987-04-29",
+          "age_min": 5.0574188151190206e-05,
+          "age_median": 0.24800327021066243,
+          "age_max": 0.9464491596319112,
+          "error_rate": 0.051188299817184646,
+          "mean_margin": 0.7387048524644083,
+          "mean_top1": 0.8170450808774845,
+          "auroc": 0.9483362387986666,
+          "label_counts": {
+            "earn": 764,
+            "acq": 483,
+            "crude": 64,
+            "trade": 91,
+            "money-fx": 68,
+            "interest": 109,
+            "money-supply": 34,
+            "ship": 28
+          }
+        },
+        "cal_age": {
+          "label": "Jun 1987",
+          "n": 665,
+          "date_min": "1987-06-01",
+          "date_max": "1987-06-29",
+          "age_min": 2.004672218419652,
+          "age_median": 2.5775195832382694,
+          "age_max": 2.9532922655715264,
+          "error_rate": 0.04360902255639098,
+          "mean_margin": 0.7522576043443158,
+          "mean_top1": 0.8268234541563552,
+          "auroc": 0.939167208848406,
+          "label_counts": {
+            "earn": 166,
+            "acq": 335,
+            "crude": 66,
+            "trade": 29,
+            "money-fx": 13,
+            "interest": 28,
+            "money-supply": 4,
+            "ship": 24
+          }
+        },
+        "test": {
+          "label": "Oct 1987",
+          "n": 637,
+          "date_min": "1987-10-19",
+          "date_max": "1987-10-20",
+          "age_min": 6.604474865008746,
+          "age_median": 6.632965244505286,
+          "age_max": 6.6629549775648345,
+          "error_rate": 0.04866562009419152,
+          "mean_margin": 0.8207486254081581,
+          "mean_top1": 0.8704578214580238,
+          "auroc": 0.9648674544873842,
+          "label_counts": {
+            "earn": 406,
+            "acq": 121,
+            "crude": 33,
+            "trade": 11,
+            "money-fx": 38,
+            "interest": 15,
+            "money-supply": 2,
+            "ship": 11
+          }
+        }
+      },
+      "test_by_year": {
+        "1987": {
+          "n": 637,
+          "error_rate": 0.04866562009419152,
+          "mean_margin": 0.8207486254081581,
+          "mean_age": 6.637839263015269
+        }
+      },
+      "arms": {
+        "A_plain": {
+          "auroc": 0.9648674544873842,
+          "error_rate": 0.04866562009419152,
+          "delta_L_cost20": -0.8100470957613815,
+          "ask_rate_cost20": 0.13186813186813187,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.7676609105180533,
+          "ask_rate_budget10": 0.11145996860282574,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.28294641630653883,
+          "threshold_cost20": 0.4131333438086032
+        },
+        "A_weighted_half": {
+          "auroc": 0.9650271478760779,
+          "error_rate": 0.04866562009419152,
+          "delta_L_cost20": 0.02668759811616961,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": 0.02668759811616961,
+          "ask_rate_budget10": 1.0,
+          "always_ask_budget10": true,
+          "threshold_budget10": 0.09949970796826757,
+          "threshold_cost20": 0.1347210179310517
+        },
+        "A_weighted_primary": {
+          "auroc": 0.9650271478760779,
+          "error_rate": 0.04866562009419152,
+          "delta_L_cost20": -0.5729984301412872,
+          "ask_rate_cost20": 0.4003139717425432,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.7535321821036106,
+          "ask_rate_budget10": 0.18838304552590268,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.16329928836235996,
+          "threshold_cost20": 0.2335224766322849
+        },
+        "A_weighted_double": {
+          "auroc": 0.9649206856169488,
+          "error_rate": 0.04866562009419152,
+          "delta_L_cost20": -0.7676609105180533,
+          "ask_rate_cost20": 0.17425431711145997,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.8084772370486656,
+          "ask_rate_budget10": 0.13343799058084774,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.21172119707146542,
+          "threshold_cost20": 0.3061424953110442
+        },
+        "B_plain": {
+          "auroc": 0.9648674544873842,
+          "error_rate": 0.04866562009419152,
+          "delta_L_cost20": -0.8163265306122448,
+          "ask_rate_cost20": 0.12558869701726844,
+          "always_ask_cost20": false,
+          "delta_L_budget10": -0.6703296703296703,
+          "ask_rate_budget10": 0.08320251177394035,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.20627789839952093,
+          "threshold_cost20": 0.3790335611069577
+        },
+        "B_weighted_primary": {
+          "auroc": 0.9650271478760779,
+          "error_rate": 0.04866562009419152,
+          "delta_L_cost20": 0.02668759811616961,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -0.6875981161695447,
+          "ask_rate_budget10": 0.2543171114599686,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.20627789839952093,
+          "threshold_cost20": 0.3790335611069577
+        },
+        "Bconsistent_weighted_primary": {
+          "auroc": 0.9650271478760779,
+          "error_rate": 0.04866562009419152,
+          "delta_L_cost20": 0.02668759811616961,
+          "ask_rate_cost20": 1.0,
+          "always_ask_cost20": true,
+          "delta_L_budget10": -0.7017268445839874,
+          "ask_rate_budget10": 0.2401883830455259,
+          "always_ask_budget10": false,
+          "threshold_budget10": 0.19903258060777157,
+          "threshold_cost20": 0.36165857630901094
+        }
+      },
+      "per_age_recalibration": {
+        "bin_thresholds": [
+          {
+            "age_low": 2.004672218419652,
+            "age_high": 2.0491558293406342,
+            "n_cal": 166,
+            "cal_error_rate": 0.03614457831325301,
+            "threshold_budget10": 0.23729636330745218,
+            "cal_ask_rate": 0.0963855421686747
+          },
+          {
+            "age_low": 2.0491558293406342,
+            "age_high": 2.5775195832382694,
+            "n_cal": 166,
+            "cal_error_rate": 0.0783132530120482,
+            "threshold_budget10": 0.13538147160411423,
+            "cal_ask_rate": 0.0963855421686747
+          },
+          {
+            "age_low": 2.5775195832382694,
+            "age_high": 2.6182344664993535,
+            "n_cal": 166,
+            "cal_error_rate": 0.03614457831325301,
+            "threshold_budget10": 0.3965171567231245,
+            "cal_ask_rate": 0.0963855421686747
+          },
+          {
+            "age_low": 2.6182344664993535,
+            "age_high": 2.9532922655715264,
+            "n_cal": 167,
+            "cal_error_rate": 0.023952095808383235,
+            "threshold_budget10": 0.43523718484201335,
+            "cal_ask_rate": 0.09580838323353294
+          }
+        ],
+        "applied_threshold": 0.43523718484201335,
+        "note": "all test ages exceed cal_age ages; oldest bin's threshold applied to every test case (extrapolation)",
+        "delta_L_budget10": -0.8084772370486656,
+        "ask_rate_budget10": 0.13343799058084774
+      },
+      "matched_ask10": {
+        "plain": {
+          "k": 64,
+          "ask_rate": 0.10047095761381476,
+          "delta_L": -0.7158555729984301,
+          "asked_error_rate": 0.40625
+        },
+        "weighted_primary": {
+          "k": 64,
+          "ask_rate": 0.10047095761381476,
+          "delta_L": -0.7158555729984301,
+          "asked_error_rate": 0.40625
+        },
+        "delta_L_diff_weighted_minus_plain": 0.0
+      },
+      "auroc_plain": 0.9648674544873842,
+      "auroc_weighted_primary": 0.9650271478760779,
+      "auroc_diff": 0.00015969338869370464,
+      "bootstrap": {
+        "auroc_weighted_minus_plain": {
+          "mean": 0.00015775641174914473,
+          "ci95": [
+            0.0,
+            0.0005492170083390143
+          ],
+          "n_boot_used": 2000
+        },
+        "matched_delta_L_weighted_minus_plain": {
+          "mean": -0.00031397174254317107,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_half_budget_delta_L_diff": {
+          "mean": 0.7928932496075354,
+          "ci95": [
+            0.6750392464678179,
+            0.8854395604395603
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_half_cost20_delta_L_diff": {
+          "mean": 0.8360188383045526,
+          "ci95": [
+            0.7613814756671899,
+            0.8869701726844584
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_primary_budget_delta_L_diff": {
+          "mean": 0.013361852433281009,
+          "ci95": [
+            -0.07853218210361074,
+            0.08320251177394034
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_primary_cost20_delta_L_diff": {
+          "mean": 0.23664756671899528,
+          "ci95": [
+            0.15541601255886972,
+            0.29513343799058084
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_double_budget_delta_L_diff": {
+          "mean": -0.041572998430141284,
+          "ci95": [
+            -0.13500784929356358,
+            0.023547880690737766
+          ],
+          "n_boot_used": 2000
+        },
+        "A_weighted_double_cost20_delta_L_diff": {
+          "mean": 0.042339874411302984,
+          "ci95": [
+            0.02668759811616961,
+            0.058084772370486704
+          ],
+          "n_boot_used": 2000
+        },
+        "B_weighted_primary_budget_delta_L_diff": {
+          "mean": -0.01823155416012559,
+          "ci95": [
+            -0.1789638932496075,
+            0.11302982731554156
+          ],
+          "n_boot_used": 2000
+        },
+        "B_weighted_primary_cost20_delta_L_diff": {
+          "mean": 0.8421640502354787,
+          "ci95": [
+            0.7676609105180534,
+            0.8932496075353218
+          ],
+          "n_boot_used": 2000
+        },
+        "Bconsistent_weighted_primary_budget_delta_L_diff": {
+          "mean": -0.03234065934065934,
+          "ci95": [
+            -0.1915227629513344,
+            0.09733124018838302
+          ],
+          "n_boot_used": 2000
+        },
+        "Bconsistent_weighted_primary_cost20_delta_L_diff": {
+          "mean": 0.8421640502354787,
+          "ci95": [
+            0.7676609105180534,
+            0.8932496075353218
+          ],
+          "n_boot_used": 2000
+        }
+      },
+      "permutation_control": {
+        "auroc_diff": {
+          "mean": -4.92387948472256e-05,
+          "sd": 0.00013402595282333246,
+          "observed": 0.00015969338869370464,
+          "frac_perm_at_least_as_favourable": 0.075,
+          "n_perm": 200
+        },
+        "matched_delta_L_diff": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "observed": 0.0,
+          "frac_perm_at_least_as_favourable": 1.0,
+          "n_perm": 200
+        },
+        "A_budget_delta_L_diff": {
+          "mean": 0.013626373626373619,
+          "sd": 0.0038828544058951207,
+          "observed": 0.014128728414442682,
+          "frac_perm_at_least_as_favourable": 0.405,
+          "n_perm": 200
+        }
+      },
+      "age_report_post_train": {
+        "n": 2943,
+        "n_known_gold": 2943,
+        "n_unknown_gold": 0,
+        "error_rate": 0.04892966360856269,
+        "auroc": 0.9505527767853599,
+        "age_min": 5.0574188151190206e-05,
+        "age_max": 6.6629549775648345,
+        "age_mean": 2.1404396062257964,
+        "score_type": "probabilities",
+        "cost_ratio": 20.0,
+        "ask_budget": 0.1,
+        "min_gold_per_bin": 100,
+        "bin_edges": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          6.0,
+          7.5
+        ],
+        "bins": [
+          {
+            "bin": 0,
+            "age_low": 0.0,
+            "age_high": 1.0,
+            "age_mean": 0.2681069040453187,
+            "n": 1641,
+            "n_known_gold": 1641,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.051188299817184646,
+            "mean_margin": 0.7387048524644083,
+            "mean_top1": 0.8170450808774845,
+            "mean_entropy": 0.300281334150586,
+            "auroc": 0.9483362387986666,
+            "overconfidence_gap": -0.13176661930533085,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.379034 at cost_ratio=20 (ask rate 0.153 on this bin), or 0.206278 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.414 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.3790335611069577,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.15295551492992077,
+              "threshold_ask_budget": 0.20627789839952093,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09993906154783669,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 1641,
+              "min_gold_per_bin": 100,
+              "temperature": 0.41396361131168896,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 1641
+            }
+          },
+          {
+            "bin": 1,
+            "age_low": 1.0,
+            "age_high": 2.0,
+            "age_mean": null,
+            "n": 0,
+            "n_known_gold": 0,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": null,
+            "mean_margin": null,
+            "mean_top1": null,
+            "mean_entropy": null,
+            "auroc": null,
+            "overconfidence_gap": null,
+            "recalibration": {
+              "status": "insufficient_gold",
+              "n_known_gold": 0,
+              "min_gold_per_bin": 100,
+              "suggestion": "no cases in this age bin"
+            }
+          },
+          {
+            "bin": 2,
+            "age_low": 2.0,
+            "age_high": 3.0,
+            "age_mean": 2.452701836155527,
+            "n": 665,
+            "n_known_gold": 665,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.04360902255639098,
+            "mean_margin": 0.7522576043443158,
+            "mean_top1": 0.8268234541563552,
+            "mean_entropy": 0.2925950133258195,
+            "auroc": 0.939167208848406,
+            "overconfidence_gap": -0.12956752328725385,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.413133 at cost_ratio=20 (ask rate 0.137 on this bin), or 0.282946 at ask_budget=0.1 (achieved ask rate 0.099); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.432 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.4131333438086032,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.1368421052631579,
+              "threshold_ask_budget": 0.28294641630653883,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09924812030075188,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 665,
+              "min_gold_per_bin": 100,
+              "temperature": 0.4316288056801696,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 665
+            }
+          },
+          {
+            "bin": 3,
+            "age_low": 3.0,
+            "age_high": 6.0,
+            "age_mean": null,
+            "n": 0,
+            "n_known_gold": 0,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": null,
+            "mean_margin": null,
+            "mean_top1": null,
+            "mean_entropy": null,
+            "auroc": null,
+            "overconfidence_gap": null,
+            "recalibration": {
+              "status": "insufficient_gold",
+              "n_known_gold": 0,
+              "min_gold_per_bin": 100,
+              "suggestion": "no cases in this age bin"
+            }
+          },
+          {
+            "bin": 4,
+            "age_low": 6.0,
+            "age_high": 7.5,
+            "age_mean": 6.637839263015268,
+            "n": 637,
+            "n_known_gold": 637,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.04866562009419152,
+            "mean_margin": 0.8207486254081581,
+            "mean_top1": 0.8704578214580238,
+            "mean_entropy": 0.2102471653197088,
+            "auroc": 0.9648674544873842,
+            "overconfidence_gap": -0.08087655844778474,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.349615 at cost_ratio=20 (ask rate 0.122 on this bin), or 0.24785 at ask_budget=0.1 (achieved ask rate 0.099); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.397 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.34961509476182384,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.12244897959183673,
+              "threshold_ask_budget": 0.24785006149125113,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.0989010989010989,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 637,
+              "min_gold_per_bin": 100,
+              "temperature": 0.3970851034278973,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 637
+            }
+          }
+        ],
+        "trend": {
+          "youngest_bin": 0,
+          "oldest_bin": 4,
+          "error_rate_youngest": 0.051188299817184646,
+          "error_rate_oldest": 0.04866562009419152,
+          "error_rate_diff_oldest_minus_youngest": -0.0025226797229931236,
+          "mean_margin_youngest": 0.7387048524644083,
+          "mean_margin_oldest": 0.8207486254081581,
+          "mean_margin_diff_oldest_minus_youngest": 0.08204377294374976,
+          "basis": "descriptive youngest-vs-oldest bin comparison; no significance claim -- read the bin counts"
+        },
+        "suggestions": [
+          "no clear error gradient by age on this labelled sample (youngest 0.051, oldest 0.049): the age-weighting assumption is unsupported here, whatever the intuition -- weighting would spend asks on old cases without measured benefit"
+        ],
+        "caveats": [
+          "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold",
+          "age bins describe this labelled sample; case mix can confound age (old cases may be harder for reasons unrelated to staleness)",
+          "per-bin thresholds/temperatures are fitted and measured on the same bin; validate held-out before deploying per-age recalibration",
+          "unknown-gold cases are excluded from error rates; if unknownness correlates with age or difficulty, the age gradient is biased"
+        ],
+        "basis": "error/margin by context-age bin on labelled cases; ages in the caller's units"
+      },
+      "age_report_test_only": {
+        "n": 637,
+        "n_known_gold": 637,
+        "n_unknown_gold": 0,
+        "error_rate": 0.04866562009419152,
+        "auroc": 0.9648674544873842,
+        "age_min": 6.604474865008746,
+        "age_max": 6.6629549775648345,
+        "age_mean": 6.637839263015268,
+        "score_type": "probabilities",
+        "cost_ratio": 20.0,
+        "ask_budget": 0.1,
+        "min_gold_per_bin": 100,
+        "bin_edges": [
+          6.604474864008746,
+          6.6214750171115675,
+          6.632965244505286,
+          6.654856262833675,
+          6.6629549785648345
+        ],
+        "bins": [
+          {
+            "bin": 0,
+            "age_low": 6.604474864008746,
+            "age_high": 6.6214750171115675,
+            "age_mean": 6.617934214094766,
+            "n": 159,
+            "n_known_gold": 159,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.03773584905660377,
+            "mean_margin": 0.8026359564469755,
+            "mean_top1": 0.8599395679984789,
+            "mean_entropy": 0.2244292591180352,
+            "auroc": 0.9575163398692811,
+            "overconfidence_gap": -0.10232458294491731,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.402726 at cost_ratio=20 (ask rate 0.126 on this bin), or 0.219756 at ask_budget=0.1 (achieved ask rate 0.094); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.319 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.40272644230338644,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.12578616352201258,
+              "threshold_ask_budget": 0.21975553602517023,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09433962264150944,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 159,
+              "min_gold_per_bin": 100,
+              "temperature": 0.31852879280991714,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 159
+            }
+          },
+          {
+            "bin": 1,
+            "age_low": 6.6214750171115675,
+            "age_high": 6.632965244505286,
+            "age_mean": 6.624759084436677,
+            "n": 159,
+            "n_known_gold": 159,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.0440251572327044,
+            "mean_margin": 0.8071751009193227,
+            "mean_top1": 0.8608134980686549,
+            "mean_entropy": 0.22888226186186236,
+            "auroc": 0.9699248120300752,
+            "overconfidence_gap": -0.09516134469864068,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.349615 at cost_ratio=20 (ask rate 0.119 on this bin), or 0.25699 at ask_budget=0.1 (achieved ask rate 0.094); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.361 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.34961509476182384,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.11949685534591195,
+              "threshold_ask_budget": 0.25698973803509767,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09433962264150944,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 159,
+              "min_gold_per_bin": 100,
+              "temperature": 0.36129284044921306,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 159
+            }
+          },
+          {
+            "bin": 2,
+            "age_low": 6.632965244505286,
+            "age_high": 6.654856262833675,
+            "age_mean": 6.650236460098599,
+            "n": 159,
+            "n_known_gold": 159,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.06918238993710692,
+            "mean_margin": 0.8086482043633554,
+            "mean_top1": 0.8584660704091291,
+            "mean_entropy": 0.2188653027865002,
+            "auroc": 0.9613022113022113,
+            "overconfidence_gap": -0.07235153965376395,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.299304 at cost_ratio=20 (ask rate 0.151 on this bin), or 0.178772 at ask_budget=0.1 (achieved ask rate 0.094); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.416 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.2993041180560059,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.1509433962264151,
+              "threshold_ask_budget": 0.17877150035136463,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.09433962264150944,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 159,
+              "min_gold_per_bin": 100,
+              "temperature": 0.41569598010998826,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 159
+            }
+          },
+          {
+            "bin": 3,
+            "age_low": 6.654856262833675,
+            "age_high": 6.6629549785648345,
+            "age_mean": 6.658298618240932,
+            "n": 160,
+            "n_known_gold": 160,
+            "n_unknown_gold": 0,
+            "n_known_wrong": 0,
+            "error_rate": 0.04375,
+            "mean_margin": 0.8642615735623865,
+            "mean_top1": 0.9024111848064706,
+            "mean_entropy": 0.16907080831123292,
+            "auroc": 0.972922502334267,
+            "overconfidence_gap": -0.0538388151935294,
+            "recalibration": {
+              "status": "ok",
+              "suggestion": "enough gold to recalibrate this bin: margin threshold 0.181232 at cost_ratio=20 (ask rate 0.044 on this bin), or 0.523115 at ask_budget=0.1 (achieved ask rate 0.100); fitted and measured on the same bin, so treat as a starting point and validate held-out before deploying per-age thresholds. Temperature 0.502 on log-probabilities (T > 1 softens overconfident margins at this age)",
+              "threshold_cost_ratio": 0.1812320878089199,
+              "threshold_always_ask": false,
+              "ask_rate_at_threshold": 0.04375,
+              "threshold_ask_budget": 0.5231152956195255,
+              "budget_always_ask": false,
+              "ask_rate_at_budget_threshold": 0.1,
+              "cost_ratio": 20.0,
+              "ask_budget": 0.1,
+              "n_known_gold": 160,
+              "min_gold_per_bin": 100,
+              "temperature": 0.5019910931180489,
+              "temperature_scale": "log-probabilities",
+              "temperature_n": 160
+            }
+          }
+        ],
+        "trend": {
+          "youngest_bin": 0,
+          "oldest_bin": 3,
+          "error_rate_youngest": 0.03773584905660377,
+          "error_rate_oldest": 0.04375,
+          "error_rate_diff_oldest_minus_youngest": 0.006014150943396225,
+          "mean_margin_youngest": 0.8026359564469755,
+          "mean_margin_oldest": 0.8642615735623865,
+          "mean_margin_diff_oldest_minus_youngest": 0.061625617115411035,
+          "basis": "descriptive youngest-vs-oldest bin comparison; no significance claim -- read the bin counts"
+        },
+        "suggestions": [
+          "no clear error gradient by age on this labelled sample (youngest 0.038, oldest 0.044): the age-weighting assumption is unsupported here, whatever the intuition -- weighting would spend asks on old cases without measured benefit"
+        ],
+        "caveats": [
+          "age is a proxy for staleness, not a measurement; half_life is caller-chosen, not learned; a confident-but-stale case cannot be identified per case without gold",
+          "age bins describe this labelled sample; case mix can confound age (old cases may be harder for reasons unrelated to staleness)",
+          "per-bin thresholds/temperatures are fitted and measured on the same bin; validate held-out before deploying per-age recalibration",
+          "unknown-gold cases are excluded from error rates; if unknownness correlates with age or difficulty, the age gradient is biased"
+        ],
+        "basis": "error/margin by context-age bin on labelled cases; ages in the caller's units"
+      },
+      "triage_top10": {
+        "k": 64,
+        "stale_triage_error": 0.40625,
+        "plain_triage_error": 0.40625,
+        "test_error_rate": 0.04866562009419152
+      }
+    }
+  }
+}
