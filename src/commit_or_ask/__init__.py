@@ -132,6 +132,7 @@ from .groups import (
     evaluate_group_gate,
     fit_group_thresholds,
 )
+from .referral import REFERRAL_CAVEAT, ScreeningGate
 from .partial import (
     export_review_queue,
     flag_cases,
@@ -150,6 +151,7 @@ __all__ = [
     "from_action_logs",
     "SCREENING_CAVEAT", "ScreenCandidate", "compare_ask_vs_test",
     "GROUP_CAVEAT", "evaluate_group_gate", "fit_group_thresholds",
+    "REFERRAL_CAVEAT", "ScreeningGate",
     "evaluate_screening", "select_batch", "value_of_test",
     "FUSION_METHODS", "FusionResult", "apply_disagreement", "disagreement_report",
     "fuse_sources", "EarnedPenalty", "earned_penalty", "disagreement_triage",

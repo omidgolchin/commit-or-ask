@@ -56,3 +56,10 @@ calibration = train half, held-out = test half. Compare per-group
 vs single threshold worst-group wrong rate, ask rate, loss at
 cost 20. Success: worst-group held-out wrong rate lower under
 group thresholds without ask rate exploding (>2x single = fail).
+
+## Addendum 3 — referral door (before its run)
+ScreeningGate on AI4I failure probabilities (NB, train/test
+halves), fn=100 fp=5 ask=1, sensitivity floor 0.95, quality =
+synthetic ungradable score (labelled). Compare held-out loss/
+sensitivity/ask vs symmetric single-threshold commit/ask at
+matched ask rate. Success: floor met held-out, loss <= symmetric.

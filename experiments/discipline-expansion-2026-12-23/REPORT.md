@@ -58,3 +58,8 @@ superconductivity zips from UCI into `data/`, run
 AI4I product types L/M/H, ceiling 1%: held-out worst-group wrong
 rate 1.15% single -> 1.00% group; groups meeting ceiling 2/3 ->
 3/3; ask 20.6% -> 21.0%; loss@20 0.394 -> 0.382.
+
+## Screening referral (addendum 3)
+AI4I, fn=100/fp=5/ask=1, floor 0.95: calibration sensitivity
+95.6% ask 37.1%; held-out sensitivity 94.2% (floor missed),
+ask 36.6%, loss 0.546.

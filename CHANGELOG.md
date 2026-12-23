@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- Screening referral (2026-12-23, `referral.py`: ScreeningGate):
+  two thresholds, asymmetric FN/FP costs, sensitivity floor /
+  ask capacity constraints with infeasibility reported,
+  ungradable mandatory-ask channel. AI4I held-out sensitivity
+  94.2% vs 95% floor (missed, documented). Guide docs/referral.md;
+  admission entry O.
 - Group-constrained thresholds (2026-12-23, `groups.py`:
   fit_group_thresholds/evaluate_group_gate): per-group least-asking
   threshold under a declared wrong-commit ceiling, small/unseen

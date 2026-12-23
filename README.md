@@ -345,7 +345,10 @@ Guide: `docs/screening.md`; example: `examples/screening.py`.
 `fit_group_thresholds` fits a per-group threshold under a
 declared wrong-commit ceiling so one site/subgroup does not
 carry the harm an overall budget hides; `evaluate_group_gate`
-compares worst-group rates held-out (`docs/groups.md`).
+compares worst-group rates held-out (`docs/groups.md`). **Binary screening referral:**
+`ScreeningGate` fits two thresholds under asymmetric FN/FP
+costs and a sensitivity floor, with an ungradable mandatory-ask
+channel (`docs/referral.md`; not a medical device).
 Measured: superconductivity screening at tau=77K, VoI payoff
 783.8 vs mean 764.3 / random 511.9 / no-test 433.3 over
 replicated pools (wide intervals, modest conditional edge);

@@ -271,3 +271,13 @@ overall threshold; governance/permissibility declared caller's,
 no fairness claim. Validation: AI4I product types, worst-group
 held-out wrong rate 1.15% -> 1.00%, all groups meet 1% ceiling,
 ask rate ~unchanged (synthetic dataset, labelled).
+
+**O. Screening referral (`referral.py`, 2026-12-23) -- admitted.**
+Source: ranked research -- clinical screening (DR instance)
+needs direction-specific costs, sensitivity floor, ungradable
+channel; symmetric cost_ratio cannot express it. Stranger: any
+binary screening/triage queue. No-study-numbers: calibration
+probabilities + declared costs/floor. Removal: screening users
+hand-pick operating points. Complexity: one small module;
+not-a-medical-device framing mandatory. Validation: AI4I
+held-out sensitivity 94.2% vs 95% floor -- missed, documented.

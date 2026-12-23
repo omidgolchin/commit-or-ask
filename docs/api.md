@@ -416,3 +416,10 @@ ceiling on calibration; small groups get overall threshold and
 are named. Evaluation: group vs single threshold overall/
 worst-group wrong and ask rates, loss, ceiling compliance
 held-out. Not a fairness certification. Guide: `docs/groups.md`.
+
+### `ScreeningGate(fn_cost=100.0, fp_cost=5.0, ask_cost=1.0, sensitivity_floor=None, ask_capacity=None, quality_threshold=None)`
+Binary screening: fit two thresholds on calibration
+probabilities minimising declared loss subject to floor/capacity;
+commit_negative / commit_positive / ask, ungradable mandatory
+ask. Infeasibility reported, fitted ask-all. Not a medical
+device. Guide: `docs/referral.md`.
