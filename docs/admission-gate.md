@@ -145,3 +145,52 @@ Validation: scores hidden on four real sources
 (`experiments/scorefree-2026-12-22/`); degradation reported,
 including budget-door tie undershoot and plurality error
 inflation, which motivated `candidate="first"`.
+
+**G. Perturbation calibration (`perturb.py`, 2026-12-22) — admitted.**
+Source: the deterministic-black-box gap inside score-free mode
+itself — `BlackBoxSampler(perturb=...)` shipped with no way to
+choose perturbation strength, and docs/scorefree.md named
+"too weak / too strong" as the failure mode with no instrument.
+Stranger: anyone with a deterministic label-only system (vendor
+API, planner) who must vary inputs to get an agreement signal.
+No-study-numbers: seeded text perturbations + agreement/flip/
+AUROC/accuracy-drop measurement on the user's own labelled
+cases; criteria pre-stated, defaults documented. Removal:
+strength is guessed, and both failure modes (unanimous, or
+disagreement-about-the-perturbation) look like "score-free
+doesn't work" or, worse, like signal. Source: adoption gap in a
+shipped mode, not a study finding. Complexity: one module
+reusing BlackBoxSampler/Gate/net_delta_l; no new claim type —
+agreement remains labelled stability, and the routine's honest
+output includes a no-signal floor verdict. Validation:
+deterministic NB argmax on BANKING77 / AG News / FEVER
+claim-only (`experiments/perturbation-2026-12-22/`, protocol
+frozen pre-run): usable band on two sources at strengths
+differing 4.5x, no-signal floor on FEVER, budget-door tie
+collapse at strong rungs reported, not hidden.
+
+**H. Set-valued commits (`setvalued.py`, 2026-12-22) — admitted.**
+Source: user problem stated directly -- systems committing a
+top-k shortlist, retrieved set, multi-label tag set or plan
+cannot use the single-candidate gate, and the top1-top2 margin
+is blind to every member after the first (measured AUROC 0.522
+vs wrong HotpotQA top-2 sets). Stranger: anyone whose system
+emits a set and faces commit-the-set-or-ask. No-study-numbers:
+signals/losses computable from candidate scores + gold sets
+alone; synthetic example self-contained. Removal: set committers
+hand-tune a boundary cutoff with no priced evaluation, or gate
+the top pick and ignore the rest of the set. Source: adoption
+gap, not a study finding. Complexity: one module reusing the
+gate's threshold/bootstrap machinery and loss model; the new
+claim surface is the declared loss mode (missing / any_false /
+exact / exact_ordered, binary per case, partial credit
+explicitly out of scope) and signal choice by loss/scale.
+Validation: protocol frozen pre-run
+(`experiments/setvalued-2026-12-22/`) on HotpotQA top-2,
+BANKING77 top-3, FEVER top-2. The predeclared primary signal
+set_margin inverted on saturated NB probabilities (AUROC
+0.152/0.451, budget door worse than random) while coverage won
+the budget door on all three arms; default signal changed to
+coverage and a calibration-inversion warning added, disclosed
+as a post-run addendum. exact/any_false as distinct modes have
+real-data evidence only from a secondary arm -- stated in docs.

@@ -1,6 +1,43 @@
 # Changelog
 
 ## Unreleased
+- Set-valued commits (2026-12-22, `docs/setvalued.md`,
+  `experiments/setvalued-2026-12-22/`): for systems committing a
+  top-k shortlist, retrieved set, multi-label tag set or plan
+  instead of one candidate. `SetGate` prices commit-the-set vs
+  ask under a declared loss mode (`missing` / `any_false` /
+  `exact` / `exact_ordered`, binary per case) with price and
+  budget doors; `from_ranked_sets` adapts ranked scores + gold
+  sets (top-k or emitted `committed_sets`, known-wrong partial
+  gold); `evaluate_setvalued` reports delta_L vs always-commit
+  and vs a random gate at the matched ask rate, both with
+  bootstrap CIs, wrong sets per 100 and missing/false-member
+  diagnostics; `triage_setvalued` ranks sets with no gold.
+  Validation (protocol frozen pre-run): coverage (mass in set)
+  won the budget door on HotpotQA top-2 (-1.704), BANKING77
+  top-3 (-0.953) and FEVER top-2 (-0.318), beating random each
+  time; the predeclared primary set_margin inverted on saturated
+  NB probabilities (AUROC 0.152/0.451), so coverage is the
+  default and `fit()` warns on a calibration-inverted signal
+  (post-run change, disclosed in the protocol addendum).
+- Perturbation calibration (2026-12-22, `docs/perturbation.md`,
+  `experiments/perturbation-2026-12-22/`): for deterministic
+  label-only systems, where resampling identical input is
+  unanimous and says nothing. `make_perturbation(strength,
+  kind=...)` is a seeded zero-dependency text ladder (mixed
+  surface/stopword/synonym/dropout/typo/swap, plus
+  single-mechanism kinds) for `BlackBoxSampler(perturb=...)`;
+  `calibrate_perturbation()` measures agreement distribution,
+  unanimous/flip rates, AUROC of disagreement vs error,
+  accuracy drop and split-half budget-door delta_L per strength
+  and recommends the weakest strength meeting pre-stated
+  criteria, or an honest no-signal floor (all-too-weak /
+  AUROC-never-reaches / signal-only-destructive).
+  `perturb_for_strength=` covers non-text modalities.
+  Validation on deterministic NB argmax: usable at 0.10
+  BANKING77 (AUROC 0.705, dL -0.740), 0.45 AG News (0.673,
+  -0.416), no-signal floor FEVER claim-only (AUROC 0.53-0.56);
+  budget-door tie collapse at strong rungs reported.
 - Score-free mode (2026-12-22, `docs/scorefree.md`,
   `experiments/scorefree-2026-12-22/`): for systems exposing no
   candidate scores. `BlackBoxSampler` resamples a label-only

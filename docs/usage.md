@@ -55,7 +55,28 @@ into gate cases (`Gate(score_type="probabilities")`, or
 answer). Extra calls are priced in ask units; read `net_delta_l`,
 not gross. Deterministic + identical inputs = unanimous = no
 signal (warned). Guide and measured degradation:
-`docs/scorefree.md`.
+`docs/scorefree.md`. Deterministic system? Perturb the input:
+`make_perturbation(strength, kind="mixed")` is a seeded text
+ladder for `perturb=`, and `calibrate_perturbation(predict,
+inputs, gold)` measures unanimous/flip/AUROC/accuracy-drop/
+budget-door delta_L per strength and recommends the weakest
+usable strength — or an honest no-signal floor. Guide:
+`docs/perturbation.md`.
+
+## Committing a set? Set-valued mode
+`from_ranked_sets(scores, gold_sets=..., labels=..., k=2)` (or
+`committed_sets=[...]` for emitted plans/tag sets) builds
+`SetCase`s; `SetGate(signal="coverage", loss="missing",
+cost_ratio=20)` fits price/budget doors on calibration sets and
+`evaluate_setvalued` reports delta_L vs always-commit and vs a
+random gate at the matched ask rate, wrong sets per 100, and
+mean missing/false members. Declare the loss mode first:
+`missing` (extras free), `any_false` (omissions free), `exact`,
+`exact_ordered` (plans). Signal: `coverage` (mass in set) is the
+measured default; `set_margin`/`weakest` invert on saturated
+probability scales (`fit()` warns when calibration AUROC < 0.5).
+No gold: `triage_setvalued` ranks sets most-uncertain first.
+Guide and measured numbers: `docs/setvalued.md`.
 
 ## Choosing a threshold door
 The doors combine in one `fit()` (and in the CLI): `--cost-ratio`

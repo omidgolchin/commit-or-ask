@@ -84,7 +84,11 @@ Cannot help when:
 - **Perturbations are too weak or too strong.** Too weak:
   unanimous, no signal. Too strong: disagreement measures the
   perturbation, not the case. Perturbation strength sets the
-  signal and must be calibrated like any other choice.
+  signal and must be calibrated like any other choice — see
+  [perturbation.md](perturbation.md): a seeded text-perturbation
+  strength ladder plus `calibrate_perturbation()`, which
+  recommends the weakest usable strength or reports an honest
+  no-signal floor.
 - **Resolution matters.** Vote share takes n+1 values. Ties
   are common, budget doors undershoot (achieved ask rate is
   the number to read), and n=5 ranks errors measurably worse

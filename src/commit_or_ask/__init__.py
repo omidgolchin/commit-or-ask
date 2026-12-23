@@ -55,6 +55,26 @@ from .scorefree import (
     rank_by_text_uncertainty,
     text_signals,
 )
+from .perturb import (
+    PERTURBATION_KINDS,
+    STRENGTH_LADDER,
+    calibrate_perturbation,
+    make_perturbation,
+    markdown_perturbation_report,
+    perturbation_levels,
+)
+from .setvalued import (
+    SET_LOSSES,
+    SET_SIGNALS,
+    SetCase,
+    SetDecision,
+    SetGate,
+    evaluate_setvalued,
+    from_ranked_sets,
+    set_is_wrong,
+    set_signals,
+    triage_setvalued,
+)
 from .partial import (
     export_review_queue,
     flag_cases,
@@ -68,6 +88,23 @@ from .partial import (
 __version__ = "0.5.0"
 
 __all__ = [
+    "SET_LOSSES",
+    "SET_SIGNALS",
+    "SetCase",
+    "SetDecision",
+    "SetGate",
+    "evaluate_setvalued",
+    "from_ranked_sets",
+    "set_is_wrong",
+    "set_signals",
+    "triage_setvalued",
+    # perturbation calibration (perturb.py)
+    "PERTURBATION_KINDS",
+    "STRENGTH_LADDER",
+    "calibrate_perturbation",
+    "make_perturbation",
+    "markdown_perturbation_report",
+    "perturbation_levels",
     "text_signals",
     "rank_by_text_uncertainty",
     "net_delta_l",

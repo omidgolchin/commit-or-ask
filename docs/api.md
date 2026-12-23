@@ -282,3 +282,85 @@ Gross delta_L minus the resampling cost that bought it.
 
 Weak output-only signals (length/hedging), labelled weak;
 suspicion ranking only, measured near chance.
+
+## `perturb`
+
+### `make_perturbation(strength, kind='mixed')`
+
+Seeded text perturbation `perturb(x, rng, i)` for
+`BlackBoxSampler(perturb=...)`. Strength in [0, 1], 0 = identity.
+Kinds: `mixed` (staged ladder), `surface`, `stopword_drop`,
+`synonym`, `word_dropout`, `word_swap`, `char_typo`,
+`truncation`, `none` (`PERTURBATION_KINDS`, `STRENGTH_LADDER`,
+`perturbation_levels()`). Never returns empty text for non-empty
+input; non-string input raises TypeError with non-text guidance.
+
+### `calibrate_perturbation(predict, inputs, gold, strengths=STRENGTH_LADDER, kind='mixed', n_samples=5, seed=0, ask_budget=0.10, cost_ratio=20, call_cost_in_asks=0.0, max_unanimous=0.90, min_auroc=0.60, max_flip_rate=0.50, max_accuracy_drop=0.20, perturb_for_strength=None)`
+
+Run the strength ladder on labelled cases through a deterministic
+label-only `predict`. Per strength: agreement distribution,
+unanimous rate, flip rate, AUROC of disagreement vs original
+error, perturbed accuracy/drop, split-half budget-door gate
+delta_L gross and net. Recommendation = weakest strength meeting
+all criteria, or `no_signal_floor` classified
+all_too_weak / auroc_never_reaches / signal_only_destructive /
+insufficient_labels. `perturb_for_strength` (strength -> perturb)
+covers non-text modalities. Guide: `docs/perturbation.md`.
+
+### `markdown_perturbation_report(report)`
+
+Markdown table + recommendation from `calibrate_perturbation`.
+
+## `setvalued`
+
+### `SetGate(signal='coverage', cost_ratio=20.0, loss='missing', score_type='logits', answer_reliability=1.0, k=None)`
+
+Priced threshold on one set signal for set commits (top-k,
+multi-label, plan). Loss modes: `missing` / `any_false` /
+`exact` / `exact_ordered` (declared, binary per case). Signals:
+`coverage` (default, mass in set), `set_margin` (weakest member
+minus strongest excluded; inverts on saturated probability
+scales), `weakest`, `mean_member` (= coverage/k on probability
+scales at fixed k). `k` is the default top-k for plain score
+lists.
+
+- `fit(self, cases, gold_sets=None, labels=None, k=None, committed_sets=None, cost_ratios=None, ask_budget=None)` — Price door (cost_ratios grid) + budget door (`ask_budget=0.10` stored as `ask_budget=0.1`); warns on degenerate price doors and on a signal ranking wrong sets backwards on calibration (AUROC < 0.5, in `fit_info["calibration_auroc"]`).
+- `decide(self, case, committed=None, labels=None, k=None, cost_ratio=None, threshold_name=None)` — SetDecision: action, committed indices/labels in order, confidence, threshold, weakest member, strongest excluded, boundary question, all signals.
+- `decide_many(...)` / `flag(...)` — batch decisions; flag-only dict against the fitted threshold, no action taken.
+
+### `SetCase(scores, committed, gold=None, labels=None, case_id=None, group=None)`
+
+One set case. `committed`/`gold` are indices or (with labels)
+labels; gold may be a single member, `None` (unknown), or
+`KNOWN_WRONG`. Gold outside the candidate labels collapses to
+known-wrong.
+
+### `from_ranked_sets(cases, gold_sets=None, labels=None, k=None, committed_sets=None, groups=None, case_ids=None)`
+
+Ranked scores + gold sets -> `list[SetCase]`. Committed set is
+`committed_sets[i]` (ordered) or top-k by score (k required,
+capped at candidate count). Warns when gold collapses to
+known-wrong.
+
+### `set_signals(scores, committed=None, k=None, labels=None, score_type='logits')`
+
+All set signals for one case: set_margin, weakest, coverage,
+outside_mass, mean_member, boundary members, has_excluded.
+
+### `set_is_wrong(committed, gold, loss='missing')`
+
+Wrong-set predicate under the declared loss mode; `None` gold
+returns `None`, `KNOWN_WRONG` returns True.
+
+### `evaluate_setvalued(gate, cases, gold_sets=None, labels=None, k=None, committed_sets=None, cost_ratios=None, threshold_names=None, groups=None, n_boot=1000, seed=0, answer_reliability=None, reliability_sensitivity=(1.0, 0.9, 0.8))`
+
+Held-out delta_L vs always-commit and vs random gate at the
+matched ask rate, both with bootstrap CIs; asks/wrong sets per
+100, AUROC, set diagnostics (mean missing gold / false members /
+exact-set rate), reliability sensitivity rows.
+
+### `triage_setvalued(cases, labels=None, k=None, committed_sets=None, signal='coverage', score_type='logits', limit=None, share=None, case_ids=None, groups=None, contexts=None)`
+
+Rank committed sets most-uncertain first, no gold; rows name the
+set, weakest member, strongest excluded and boundary question.
+Ranking only, not a wrong-set probability.

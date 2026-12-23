@@ -253,6 +253,65 @@ hedging/length) measured near chance (AUROC 0.50-0.53) and are
 labelled weak. Full guide: `docs/scorefree.md`; worked example:
 `examples/scorefree.py` (synthetic).
 
+Deterministic system (same input, same label)? Perturb the
+input, but calibrate the strength: too weak is unanimous, too
+strong measures the perturbation destroying the case.
+`make_perturbation(strength, kind="mixed")` is a seeded text
+ladder (surface → stopword/synonym → dropout → typos/swaps) for
+`BlackBoxSampler(perturb=...)`, and
+`calibrate_perturbation(predict, inputs, gold)` measures
+unanimous rate, flip rate, AUROC of disagreement vs error,
+accuracy drop and budget-door delta_L per strength, recommending
+the weakest usable strength — or an honest no-signal floor.
+Measured 2026-12-22 on deterministic Naive Bayes argmax
+(`experiments/perturbation-2026-12-22/`): usable at strength
+0.10 on BANKING77 (AUROC 0.705, budget delta_L -0.740) and 0.45
+on AG News (AUROC 0.673, delta_L -0.416) — no universal
+strength — and no signal at any strength on FEVER claim-only
+(AUROC 0.53-0.56), reported as a floor. Guide:
+`docs/perturbation.md`; example: `examples/perturbation.py`
+(synthetic).
+
+## Committing a set, not one candidate? Set-valued mode
+
+Top-k shortlists, retrieved paragraph sets, multi-label tag sets
+and plans are commits too, and a set can be wrong by missing a
+required member, including a false one, or both. `SetGate`
+gates the set as a whole, priced like the single-candidate gate,
+under a loss mode you declare: `missing` (some gold member not
+committed; extras free), `any_false` (some committed member not
+gold; omissions free), `exact`, or `exact_ordered` for plans.
+
+```python
+from commit_or_ask import SetGate, evaluate_setvalued, from_ranked_sets
+
+cal = from_ranked_sets(cal_scores, gold_sets=cal_gold_sets,
+                       labels=labels, k=2)   # or committed_sets=[...]
+gate = SetGate(signal="coverage", loss="missing", cost_ratio=20)
+gate.fit(cal, ask_budget=0.10)
+decision = gate.decide(scores, k=2, labels=labels,
+                       threshold_name="ask_budget=0.1")
+# decision.action / committed_labels / question ("Is p4 in the
+# set, or should p2 replace it?")
+result = evaluate_setvalued(gate, test_set_cases,
+                            threshold_names=["ask_budget=0.1"])
+```
+
+Signal choice is measured, not intuitive
+(`experiments/setvalued-2026-12-22/`, protocol frozen pre-run):
+`coverage` (probability mass in the set) won the budget door on
+HotpotQA top-2 (delta_L -1.704), BANKING77 top-3 (-0.953) and
+FEVER top-2 (-0.318), beating a random gate at the matched ask
+rate each time. The boundary signal `set_margin` (weakest member
+minus strongest excluded) had the best AUROC on HotpotQA raw
+cosines (0.715) but *inverted* on saturated NB probabilities
+(AUROC 0.152 BANKING77, 0.451 FEVER — larger boundary values
+mean a flatter distribution, a harder case); `fit()` warns when
+the chosen signal ranks wrong sets backwards on calibration.
+No-gold ranking: `triage_setvalued`. Full guide, loss-mode
+degeneracies and limits: `docs/setvalued.md`; worked example:
+`examples/setvalued.py` (synthetic).
+
 ## Three doors into the threshold
 
 Price is the principled door, but it is not how everyone thinks.
