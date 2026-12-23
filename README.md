@@ -323,7 +323,12 @@ confidence floor you declare from your own safety case (this
 library supplies no such number and certifies nothing), asks
 slower than the decision deadline are infeasible, and
 `decide_many(ask_capacity=...)` rations operator attention.
-Guide: `docs/action.md`; example: `examples/action_commit.py`.
+Calibration is enforced, not assumed:
+`ActionGate(calibration="require")` blocks commits until
+`check_calibration` passes on labelled cases (SECOM/Steel
+saturated probabilities flagged, zero commits; temperature
+alone did not fix them). Guide: `docs/action.md`; example:
+`examples/action_commit.py`.
 Measured 2026-12-23 (`experiments/discipline-expansion-2026-12-23/`):
 AI4I predictive maintenance (synthetic dataset) delta -0.903
 [-1.112, -0.713] vs always-commit; SECOM real line negative --
@@ -339,7 +344,26 @@ EVSI of a noisy test against an accept threshold,
 `select_batch` spends a test budget greedily by net VoI per cost
 (group caps and a correlated-candidate adjustment included).
 Not Bayesian optimisation: no surrogate, no design-space search.
+Wrap, don't rebuild: duck-typed adapters
+(`candidates_from_botorch_posterior`, `..._ax_predictions`,
+`..._skopt_gp`, `..._covariance`) consume a BO library's
+posterior and price test-vs-commit; exact conditional marginal
+EVSI credits spillover to correlated candidates, and
+`sequential_screen`/`should_stop` price when to stop testing
+(stopping hurt on superconductivity at one cost -- documented).
 Guide: `docs/screening.md`; example: `examples/screening.py`.
+
+**Agricultural machinery / requirements gathering.**
+`RequirementGate` prices committing a requirement
+classification vs asking the stakeholder, safety-asymmetric
+when safety/legal types are in play, with a vagueness
+text-defect override (`vagueness_scan`), top-2 clarification
+questions, `standards_mapping` with an honest no-map outcome,
+and `select_tradespace` by expected regret vs ask cost.
+Measured on PROMISE: beats always-commit and matched random,
+not always-ask at tested prices; no public labelled
+ag-machinery corpus exists yet, so transfer is stated, not
+claimed. Guide: `docs/requirements.md`.
 
 **Groups/sites with unequal consequences.**
 `fit_group_thresholds` fits a per-group threshold under a

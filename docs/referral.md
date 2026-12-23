@@ -25,6 +25,34 @@ subject to sensitivity floor / ask capacity; infeasibility
 reported and fitted ask-all, never silently relaxed. Ungradable
 quality routes to ask regardless of score.
 
+## The floor is fitted on a lower bound, not the point estimate
+
+A floor fitted on the calibration point estimate is a coin flip
+held-out: sensitivity is a binomial proportion in the number of
+calibration positives, and its sampling error does not care
+about your floor. By default (`floor_mode="lower_bound"`)
+thresholds must satisfy the exact one-sided Clopper-Pearson
+lower bound on sensitivity at `sensitivity_confidence=0.95`
+being at least the floor. Certifying 95% sensitivity at 95%
+confidence needs at least 59 calibration positives even with
+zero misses (`min_positives_to_certify(0.95) == 59`); with
+fewer, no thresholds can certify the floor and `fit()` declares
+infeasibility with the arithmetic, fits ask-all, and does not
+quietly fall back to the point estimate. `floor_mode="point"`
+restores point fitting as a declared choice. Diagnostic-study
+sample-size practice makes the same point from the design side:
+size on the acceptable lower confidence limit, not the expected
+point estimate (https://www.sciencedirect.com/science/article/abs/pii/S0895435605000892).
+
+Probabilities first: `fit_platt(probs, gold)` /
+`apply_platt(probs, fit)` recalibrate a binary score on
+held-out cases (Platt 1999); saturated scores priced in costs
+are beliefs, not probabilities.
+
+`fit_report` / `evaluate` carry `sensitivity_lower_bound`,
+`meets_floor_lower_bound`, `max_fn_allowed` and
+`min_positives_to_certify` alongside the point sensitivity.
+
 Not a medical device; clears nothing; not for clinical
 deployment without your own validation and governance.
 
@@ -34,3 +62,29 @@ fn=100/fp=5/ask=1, floor 0.95. Calibration sensitivity 95.6% at
 37.1% ask; held-out sensitivity **94.2% — floor missed held-out**,
 ask 36.6%, loss 0.546. Floors fitted on calibration are not
 guarantees; size calibration for the floor's sampling error.
+
+
+## Measured: conservative floor (2026-12-23, `experiments/model-domains-2026-12-23/action/`)
+
+Protocol frozen pre-run; NB probabilities, fn=100/fp=5/ask=1,
+floor 0.95, 20 repeated stratified splits.
+
+- **AI4I (synthetic):** point-fitted floor met held-out in
+  45% of repeats (mean sensitivity 94.7%, ask 40.4%, loss
+  0.587); lower-bound floor met in 95% (mean sensitivity
+  98.5%) at ask 70.3% and loss 0.756. The floor guarantee is
+  bought with operator asks — at these declared costs the
+  conservative gate is *more expensive*; it is insurance, not
+  a free improvement. Single split: point 94.2% held-out
+  (missed), lower-bound 98.8% at ask 54.4%.
+- **SECOM (real):** 26 calibration positives cannot certify
+  95% at 95% confidence (best possible lower bound 0.891), so
+  lower-bound fit declared infeasible in 20/20 repeats and
+  fitted ask-all. Point fitting also asked everything (the
+  model has no usable signal), so outcomes matched — but only
+  the lower-bound arm said *why* no floor claim was possible.
+- **Platt:** held-out NLL/ECE improved on both (AI4I NLL
+  0.146→0.127, ECE 0.020→0.007; SECOM NLL 21.4→0.244, ECE
+  0.678→0.002). SECOM's Platt slope is ≈0: calibrated to the
+  base rate, no signal — good ECE, useless score, stated
+  plainly.

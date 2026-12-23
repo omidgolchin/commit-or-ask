@@ -31,18 +31,53 @@ This module prices that different ask:
   They are different purchases and the numbers are not
   interchangeable.
 
+Correlated candidates (families sharing a latent offset):
+``group`` + ``shared_sd`` declare the factor model
+v_i = mean_i + shared_sd_i * g_group + idiosyncratic, g ~ N(0, 1),
+so Cov(v_i, v_j) = shared_sd_i * shared_sd_j within a group.
+Greedy selection then prices the *proper conditional* marginal
+EVSI of each next test: the expected rise in total decision
+payoff over ALL candidates (the tested one's own decision plus
+the spillover to group-mates whose accept/reject decision the
+result also informs), conditional on the tests already picked
+(batch) or already observed (sequential). Redundancy is priced
+against the already-informed baseline, not the prior: a second
+test in a family is worth less because the first already moved
+the mates' decisions, and a first test in a large family is
+worth more than its own EVSI because of spillover. An earlier
+version only shrank mates' sd after a pick -- it never credited
+spillover and priced mates against the uninformed baseline, and
+it lost to independence-assuming greedy in simulation
+(2026-12-23); that approximation is gone.
+
+Sequential screening (``ScreeningSession`` / ``sequential_screen``):
+test one (or one round), record the measured value, posterior
+means/covariances of the whole family update by exact Gaussian
+conditioning, re-price every remaining candidate, and stop when
+the best marginal EVSI no longer exceeds its cost -- the VoI
+stopping rule. One-step lookahead (knowledge-gradient style):
+it does not solve the full Bellman recursion, so under strong
+complementarities a myopic stop can be early; stated in results.
+
+Wrap, don't rebuild: BoTorch / Ax / scikit-optimize already fit
+surrogates, search design spaces and compute acquisition
+functions. The bridge adapters at the end of this module consume
+their posterior / GP / acquisition outputs by duck typing (no
+imports, zero-dep core) and price them: is the proposed batch
+worth its cost, which proposed tests are redundant, when should
+the campaign stop and commit? Core stays commit/ask pricing.
+
 Honest boundary vs Bayesian optimisation / active learning: this
-module fits no surrogate, models no correlation between candidates
-(beyond a declared group cap), and searches no design space. If
+module fits no surrogate, models correlation only through the
+declared group factor, and searches no design space. If
 candidates are points in a continuous space and each test should
 update a model of the whole space, that is Bayesian optimisation
 (BoTorch, Ax, scikit-optimize) and this module is the wrong tool.
 What it does cover is the common screening shape those tools
 overshoot: a fixed candidate list, predictive mean/sd already in
 hand, a test budget, and the question "which tests are worth
-paying for, and is testing worth it at all versus committing on
-the prediction?" Candidate correlation, if strong, makes greedy
-per-candidate VoI overstate batch value -- stated in results.
+paying for, in what order, and when is testing no longer worth
+it versus committing on the prediction?"
 """
 
 import math
@@ -51,10 +86,11 @@ from dataclasses import dataclass
 
 SCREENING_CAVEAT = (
     "VoI prices the caller's predictive mean/sd and declared "
-    "payoff shape max(v-tau,0); candidates are treated as "
-    "independent, so correlated batches overstate value. This is "
-    "not Bayesian optimisation: no surrogate is fitted and no "
-    "design space is searched."
+    "payoff shape max(v-tau,0); correlation is only the declared "
+    "group factor (shared_sd), so undeclared correlation still "
+    "overstates batch value. Stopping is one-step lookahead, not "
+    "Bellman-optimal. This is not Bayesian optimisation: no "
+    "surrogate is fitted and no design space is searched."
 )
 
 
@@ -71,6 +107,10 @@ def _expected_payoff(mean, sd, tau):
     if sd <= 0:
         return max(mean - tau, 0.0)
     z = (mean - tau) / sd
+    if z > 10.0:
+        return mean - tau
+    if z < -10.0:
+        return 0.0
     return sd * _phi(z) + (mean - tau) * _Phi(z)
 
 
@@ -82,7 +122,10 @@ class ScreenCandidate:
     cost: test cost in budget units (money, slots, days).
     true_value: known only in evaluation / simulation; never read
         by value_of_test or select_batch.
-    group: optional family/plate/cluster label for batch caps.
+    group: optional family/plate/cluster label for batch caps and
+        for the shared-latent correlation model.
+    shared_sd: the group-shared part of sd; within a group
+        Cov(v_i, v_j) = shared_sd_i * shared_sd_j.
     """
 
     mean: float
@@ -108,16 +151,23 @@ class ScreenCandidate:
 
 
 def value_of_test(candidate, tau, test_sd=0.0, test_cost_payoff=0.0):
-    """EVSI of one noisy test of this candidate.
+    """EVSI of one noisy test of this candidate, alone.
 
     Prior v ~ N(mean, sd^2). A test observes y = v + noise,
     noise sd = test_sd; posterior mean m(y) with posterior sd s.
     After the test, accept iff expected payoff of accepting is
     positive, i.e. decide on the posterior. EVSI = E_y[payoff
     under posterior decision] - payoff under prior decision.
-    Computed by deterministic quadrature over y (no sampling
-    noise in the result). test_cost_payoff is the test cost
-    already converted into payoff units by the caller.
+    Closed form: the posterior mean is marginally
+    N(mean, sd^4 / (sd^2 + test_sd^2)), so EVSI is the option
+    value at that sd minus the prior decision payoff.
+    test_cost_payoff is the test cost already converted into
+    payoff units by the caller.
+
+    This prices the candidate's own decision only. For the value
+    of a test inside a correlated family (own + spillover,
+    conditional on tests already picked/observed) use
+    marginal_value_of_test or ScreeningSession.marginal.
 
     Returns dict with evsi, evpi (test_sd=0 ceiling), net
     (evsi - test_cost_payoff), prior_payoff, and accept_now
@@ -137,11 +187,6 @@ def value_of_test(candidate, tau, test_sd=0.0, test_cost_payoff=0.0):
     elif test_sd == 0:
         evsi = evpi
     else:
-        # Posterior: m ~ N(mu, sd^4/(sd^2+test_sd^2)) marginally;
-        # posterior sd s constant. After seeing m, accept iff
-        # m > tau, expected payoff then E[max(v-tau,0)|m] but the
-        # decision payoff booked is max(m-tau,0) in expectation
-        # over v given m -- i.e. E_m[max(m-tau,0)].
         var_m = sd ** 4 / (sd ** 2 + test_sd ** 2)
         evsi = _expected_payoff(mu, math.sqrt(var_m), tau) \
             - prior_decision_payoff
@@ -201,48 +246,429 @@ def compare_ask_vs_test(candidate, tau, test_sd=0.0,
     }
 
 
+class ScreeningSession:
+    """Stateful sequential screening over a fixed candidate list.
+
+    Holds posterior means and the posterior covariance of true
+    values under the declared group-factor model. Two ways to
+    consume a test:
+
+    - ``plan(index)``: batch planning. The outcome is not known
+      yet; covariance updates exactly (Gaussian posterior
+      covariance does not depend on the observed value) and means
+      stay at their current values (expected update is zero).
+      Marginal EVSI priced after planning picks is therefore the
+      proper conditional batch value.
+    - ``record(index, measured)``: sequential screening. Means and
+      covariance both update from the actual measurement, so
+      group-mates' decisions move before the next pick is priced.
+
+    ``marginal(index)`` is the exact one-step conditional EVSI of
+    testing ``index`` next. Candidate i's posterior mean after
+    all planned-but-unobserved tests plus this one is marginally
+    N(m_i, planned_var_i + delta_i) given observed results,
+    where delta_i = Cov(v_i, v_index)^2 / (Var(v_index) +
+    test_sd^2) under the current posterior covariance; the gain
+    is E[max(m_i' - tau, 0)] at the larger variance minus at
+    planned_var_i alone. Pricing a batch pick against the prior
+    baseline instead of the already-planned baseline overstates
+    redundancy-adjusted value -- the planned_var term is what
+    makes batch marginals properly conditional. Split into
+    ``own_evsi`` (i = index) and ``spillover_evsi`` (group-mates).
+    ``next_test`` picks the best net-per-cost and applies the
+    stopping rule: stop when the best marginal net (EVSI minus
+    cost in payoff units) is <= ``min_net``.
+
+    Planned tests may later be recorded, in plan order (the
+    stored Kalman gains are sequential); recording an unplanned
+    test while planned results are outstanding raises, because
+    its gain would have to condition on unobserved outcomes.
+
+    Cost: marginal() is O(group size); a greedy round over the
+    pool is O(pool x group size). Families are normally small;
+    a single group of thousands makes greedy quadratic in pool
+    size per pick -- split such pools or cap the group.
+    """
+
+    def __init__(self, candidates, tau, test_sd=0.0,
+                 cost_in_payoff=0.0):
+        if test_sd < 0:
+            raise ValueError("test_sd must be >= 0")
+        self.candidates = list(candidates)
+        self.tau = float(tau)
+        self.test_sd = float(test_sd)
+        self.cost_in_payoff = float(cost_in_payoff)
+        self.means = [float(c.mean) for c in self.candidates]
+        self.tested = []          # indices, in order consumed
+        self._tested_set = set()
+        self._planned = []        # plan records, in plan order
+        self._planned_var = [0.0] * len(self.candidates)
+        self.spent = 0.0
+        self.history = []
+        # Covariance blocks: one per group with shared_sd > 0,
+        # singletons otherwise. _block_of[i] = (indices, matrix,
+        # position of i). Matrices are mutated in place.
+        self._block_of = [None] * len(self.candidates)
+        groups = {}
+        for i, c in enumerate(self.candidates):
+            if c.group is not None and c.shared_sd > 0:
+                groups.setdefault(c.group, []).append(i)
+        grouped = set()
+        for idxs in groups.values():
+            if len(idxs) < 2:
+                continue
+            mat = [[(self.candidates[a].sd ** 2 if a == b else
+                     self.candidates[a].shared_sd
+                     * self.candidates[b].shared_sd)
+                    for b in idxs] for a in idxs]
+            for pos, i in enumerate(idxs):
+                self._block_of[i] = (idxs, mat, pos)
+                grouped.add(i)
+        for i, c in enumerate(self.candidates):
+            if i not in grouped:
+                self._block_of[i] = ([i], [[c.sd ** 2]], 0)
+
+    # -- state queries -------------------------------------------------
+    def posterior_sd(self, index):
+        idxs, mat, pos = self._block_of[index]
+        return math.sqrt(max(mat[pos][pos], 0.0))
+
+    def expected_payoff(self):
+        """Expected decision payoff under current beliefs,
+        including planned-but-unobserved tests: sum over i of
+        E[max(m_i' - tau, 0)], m_i' ~ N(mean_i, planned_var_i).
+        With nothing planned this is sum max(mean_i - tau, 0)."""
+        return sum(_expected_payoff(m, math.sqrt(pv), self.tau)
+                   for m, pv in zip(self.means,
+                                    self._planned_var))
+
+    def decisions(self):
+        """Accept iff posterior mean > tau, per candidate."""
+        return [m > self.tau for m in self.means]
+
+    def is_tested(self, index):
+        return index in self._tested_set
+
+    # -- pricing -------------------------------------------------------
+    def marginal(self, index, _baseline=None):
+        """Conditional EVSI of testing ``index`` next (own +
+        spillover), net of its cost in payoff units."""
+        if index in self._tested_set:
+            raise ValueError("candidate %r already tested/planned"
+                             % (index,))
+        idxs, mat, pos = self._block_of[index]
+        denom = mat[pos][pos] + self.test_sd ** 2
+        own = spill = 0.0
+        if denom > 0:
+            for p, i in enumerate(idxs):
+                cov = mat[p][pos]
+                if cov == 0.0:
+                    continue
+                delta_var = cov * cov / denom
+                pv = self._planned_var[i]
+                base = _baseline[i] if _baseline is not None \
+                    else _expected_payoff(self.means[i],
+                                          math.sqrt(pv), self.tau)
+                gain = _expected_payoff(
+                    self.means[i], math.sqrt(pv + delta_var),
+                    self.tau) - base
+                if i == index:
+                    own = gain
+                else:
+                    spill += gain
+        evsi = own + spill
+        cost_payoff = self.cost_in_payoff \
+            * self.candidates[index].cost
+        return {
+            "index": index,
+            "label": self.candidates[index].label,
+            "evsi": evsi,
+            "own_evsi": own,
+            "spillover_evsi": spill,
+            "net": evsi - cost_payoff,
+            "cost": self.candidates[index].cost,
+            "cost_payoff": cost_payoff,
+            "score": (evsi - cost_payoff)
+                     / self.candidates[index].cost,
+            "group": self.candidates[index].group,
+        }
+
+    def next_test(self, budget_remaining=None, max_per_group=None,
+                  min_net=0.0):
+        """Best next test by net VoI per cost, or a stop verdict.
+
+        Stopping rule: if the best affordable marginal net is
+        <= min_net (default 0: VoI no longer exceeds cost), stop
+        and commit on current posterior means. Returns a dict;
+        ``index`` is None when stopping, with ``stop_reason`` in
+        {"voi_below_cost", "budget_exhausted", "no_candidates",
+        "group_cap_exhausted"}
+        and the best marginal found, so the caller can see how
+        close the decision was.
+        """
+        group_counts = {}
+        for i in self.tested:
+            g = self.candidates[i].group
+            if g is not None:
+                group_counts[g] = group_counts.get(g, 0) + 1
+        baseline = [_expected_payoff(m, math.sqrt(pv), self.tau)
+                    for m, pv in zip(self.means,
+                                     self._planned_var)]
+        best = None        # best score among affordable picks
+                           # whose net clears min_net
+        best_any = None    # best ignoring budget (for the reason)
+        any_left = False
+        any_uncapped = False
+        any_affordable = False
+        best_affordable = None  # highest net among affordable
+        for i, c in enumerate(self.candidates):
+            if i in self._tested_set:
+                continue
+            any_left = True
+            if max_per_group is not None and c.group is not None \
+                    and group_counts.get(c.group, 0) \
+                    >= max_per_group:
+                continue
+            any_uncapped = True
+            m = self.marginal(i, _baseline=baseline)
+            if best_any is None or m["score"] > best_any["score"]:
+                best_any = m
+            if budget_remaining is not None \
+                    and c.cost > budget_remaining:
+                continue
+            any_affordable = True
+            if best_affordable is None \
+                    or m["net"] > best_affordable["net"]:
+                best_affordable = m
+            if m["net"] > min_net and (best is None
+                                       or m["score"]
+                                       > best["score"]):
+                best = m
+        if best is not None:
+            out = dict(best)
+            out["stop_reason"] = None
+            out["caveat"] = SCREENING_CAVEAT
+            return out
+        if not any_left:
+            reason = "no_candidates"
+        elif not any_uncapped:
+            reason = "group_cap_exhausted"
+        elif not any_affordable:
+            reason = "budget_exhausted"
+        else:
+            reason = "voi_below_cost"
+        return {"index": None, "stop_reason": reason,
+                "best_marginal": best_affordable
+                if best_affordable is not None else best_any,
+                "min_net": min_net, "caveat": SCREENING_CAVEAT}
+
+    # -- consuming tests ------------------------------------------------
+    def _consume_covariance(self, index):
+        idxs, mat, pos = self._block_of[index]
+        denom = mat[pos][pos] + self.test_sd ** 2
+        col = [mat[p][pos] for p in range(len(idxs))]
+        if denom <= 0:
+            # No remaining uncertainty and a perfect test: the
+            # outcome is already known; consuming it is a no-op
+            # (record() checks consistency with the known mean).
+            return idxs, col, denom
+        for a in range(len(idxs)):
+            if col[a] == 0.0:
+                continue
+            fa = col[a] / denom
+            row = mat[a]
+            for b in range(len(idxs)):
+                row[b] -= fa * col[b]
+        # Numerical hygiene: variances never below 0.
+        for a in range(len(idxs)):
+            if mat[a][a] < 0.0 and mat[a][a] > -1e-12:
+                mat[a][a] = 0.0
+        return idxs, col, denom
+
+    def plan(self, index):
+        """Plan a batch test: covariance updates, means do not
+        (outcome unknown). Returns the marginal priced *before*
+        planning, i.e. this pick's conditional contribution.
+        The Kalman gain is stored so the result can be recorded
+        later, in plan order."""
+        m = self.marginal(index)
+        idxs, col, denom = self._consume_covariance(index)
+        gain, delta = {}, {}
+        if denom > 0:
+            for p, i in enumerate(idxs):
+                if col[p]:
+                    gain[i] = col[p] / denom
+                    delta[i] = col[p] * col[p] / denom
+                    self._planned_var[i] += delta[i]
+        self._planned.append({"index": index, "gain": gain,
+                              "delta": delta, "marginal": m,
+                              "recorded": False})
+        self.tested.append(index)
+        self._tested_set.add(index)
+        self.spent += self.candidates[index].cost
+        self.history.append(dict(m, kind="planned"))
+        return m
+
+    def record(self, index, measured):
+        """Record an actual measurement: posterior means and
+        covariance update for the whole family. Returns the
+        marginal priced before the result plus the outcome and
+        the tested candidate's posterior mean/sd after."""
+        if not math.isfinite(float(measured)):
+            raise ValueError("measured must be finite")
+        pending = [p for p in self._planned if not p["recorded"]]
+        if pending:
+            if pending[0]["index"] != index:
+                raise ValueError(
+                    "planned results must be recorded in plan "
+                    "order (next planned is %r); recording %r now "
+                    "would condition on unobserved outcomes"
+                    % (pending[0]["index"], index))
+            rec = pending[0]
+            rec["recorded"] = True
+            innov = float(measured) - self.means[index]
+            if not rec["gain"] and abs(innov) > 1e-9:
+                raise ValueError(
+                    "measured %r contradicts the declared model: "
+                    "candidate %r had no remaining uncertainty "
+                    "around %r and test_sd=0"
+                    % (measured, index, self.means[index]))
+            for i, gcoef in rec["gain"].items():
+                self.means[i] += gcoef * innov
+            for i, d in rec["delta"].items():
+                self._planned_var[i] = max(
+                    self._planned_var[i] - d, 0.0)
+            out = dict(rec["marginal"], kind="recorded",
+                       measured=float(measured),
+                       posterior_mean=self.means[index],
+                       posterior_sd=self.posterior_sd(index))
+            self.history.append(out)
+            return out
+        m = self.marginal(index)
+        idxs, col, denom = self._consume_covariance(index)
+        innov = float(measured) - self.means[index]
+        if denom <= 0:
+            if abs(innov) > 1e-9:
+                raise ValueError(
+                    "measured %r contradicts the declared model: "
+                    "candidate %r has no remaining uncertainty "
+                    "around %r and test_sd=0"
+                    % (measured, index, self.means[index]))
+        else:
+            for p, i in enumerate(idxs):
+                if col[p]:
+                    self.means[i] += col[p] / denom * innov
+        self.tested.append(index)
+        self._tested_set.add(index)
+        self.spent += self.candidates[index].cost
+        out = dict(m, kind="recorded", measured=float(measured),
+                   posterior_mean=self.means[index],
+                   posterior_sd=self.posterior_sd(index))
+        self.history.append(out)
+        return out
+
+
+def marginal_value_of_test(candidates, index, tau, test_sd=0.0,
+                           selected=(), cost_in_payoff=0.0):
+    """Conditional EVSI of testing ``index`` given the tests in
+    ``selected`` are already in the batch (outcomes unknown).
+    Own + spillover split included; see ScreeningSession."""
+    session = ScreeningSession(candidates, tau, test_sd=test_sd,
+                               cost_in_payoff=cost_in_payoff)
+    for j in selected:
+        session.plan(j)
+    out = session.marginal(index)
+    out["selected_before"] = list(selected)
+    out["caveat"] = SCREENING_CAVEAT
+    return out
+
+
+def batch_evsi(candidates, selected, tau, test_sd=0.0,
+               cost_in_payoff=0.0):
+    """Exact expected value of a test set as a set (batch chosen
+    before outcomes): total EVSI, per-pick marginal contributions
+    in the given order (the diminishing-returns curve), net of
+    cost, and expected decision payoff after the batch."""
+    session = ScreeningSession(candidates, tau, test_sd=test_sd,
+                               cost_in_payoff=cost_in_payoff)
+    baseline = session.expected_payoff()
+    picks = [session.plan(j) for j in selected]
+    total = sum(p["evsi"] for p in picks)
+    return {
+        "selected": list(selected),
+        "evsi": total,
+        "net": total - cost_in_payoff * session.spent,
+        "total_cost": session.spent,
+        "baseline_expected_payoff": baseline,
+        "expected_payoff_after": baseline + total,
+        "marginal_curve": [p["evsi"] for p in picks],
+        "picks": picks,
+        "caveat": SCREENING_CAVEAT,
+    }
+
+
+def should_stop(candidates, tau, selected=(), test_sd=0.0,
+                cost_in_payoff=0.0, budget_remaining=None,
+                max_per_group=None, min_net=0.0):
+    """VoI stopping check for a batch already containing
+    ``selected``: True when no remaining test's conditional EVSI
+    exceeds its cost (net > min_net). One-step lookahead."""
+    session = ScreeningSession(candidates, tau, test_sd=test_sd,
+                               cost_in_payoff=cost_in_payoff)
+    for j in selected:
+        session.plan(j)
+    nxt = session.next_test(budget_remaining=budget_remaining,
+                            max_per_group=max_per_group,
+                            min_net=min_net)
+    return {"stop": nxt["index"] is None,
+            "stop_reason": nxt["stop_reason"],
+            "next": nxt, "caveat": SCREENING_CAVEAT}
+
+
 def select_batch(candidates, tau, budget, test_sd=0.0,
                  cost_in_payoff=0.0, strategy="voi",
                  max_per_group=None):
     """Greedy batch selection under a test budget.
 
-    strategy: "voi" (net VoI per cost, only positive-net picks),
-    "mean" (highest predicted), "ucb" (mean + sd), "uncertainty"
-    (largest sd), "random" is deliberately absent -- use
-    evaluate_screening for the random control.
+    strategy: "voi" (proper conditional marginal EVSI -- own +
+    spillover, redundancy priced -- net per cost, positive-net
+    picks only, stopping when VoI <= cost), "mean" (highest
+    predicted), "ucb" (mean + sd), "uncertainty" (largest sd).
+    "random" is deliberately absent -- use evaluate_screening for
+    the random control.
     cost_in_payoff: conversion, payoff units per budget unit, used
     only for the voi net calculation; budget itself is in cost
     units. max_per_group caps picks per candidate.group.
     Returns dict: selected indices in pick order, per-pick rows
-    with evsi/net, total cost, unspent budget, caveat.
+    with marginal evsi/own/spillover/net and cumulative evsi (the
+    diminishing-returns curve), total cost, unspent budget,
+    stop_reason, caveat. ``expected_evsi_sum`` is the batch EVSI
+    as a set, spillover included.
     """
     if strategy not in ("voi", "mean", "ucb", "uncertainty"):
         raise ValueError("unknown strategy %r" % (strategy,))
-    if strategy == "voi" and any(c.shared_sd > 0 for c in candidates):
-        return _select_batch_correlated(
-            candidates, tau, budget, test_sd, cost_in_payoff,
-            max_per_group)
+    if strategy == "voi":
+        return _select_batch_voi(candidates, tau, budget, test_sd,
+                                 cost_in_payoff, max_per_group)
     rows = []
     for i, c in enumerate(candidates):
         v = value_of_test(c, tau, test_sd=test_sd,
                           test_cost_payoff=cost_in_payoff * c.cost)
-        if strategy == "voi":
-            score = v["net"] / c.cost
-        elif strategy == "mean":
+        if strategy == "mean":
             score = c.mean
         elif strategy == "ucb":
             score = c.mean + c.sd
         else:
             score = c.sd
         rows.append({"index": i, "label": c.label, "score": score,
-                     "evsi": v["evsi"], "net": v["net"],
-                     "cost": c.cost, "group": c.group})
+                     "evsi": v["evsi"], "own_evsi": v["evsi"],
+                     "spillover_evsi": 0.0,
+                     "net": v["net"], "cost": c.cost,
+                     "group": c.group})
     rows.sort(key=lambda r: r["score"], reverse=True)
     selected, spent, group_counts = [], 0.0, {}
     for r in rows:
         if spent + r["cost"] > budget:
-            continue
-        if strategy == "voi" and r["net"] <= 0:
             continue
         if max_per_group is not None and r["group"] is not None:
             if group_counts.get(r["group"], 0) >= max_per_group:
@@ -252,85 +678,106 @@ def select_batch(candidates, tau, budget, test_sd=0.0,
         if r["group"] is not None:
             group_counts[r["group"]] = \
                 group_counts.get(r["group"], 0) + 1
+    # Batch value as a set under the declared correlation model,
+    # whatever the selection rule was.
+    batch = batch_evsi(candidates,
+                       [r["index"] for r in selected], tau,
+                       test_sd=test_sd,
+                       cost_in_payoff=cost_in_payoff)
     return {
         "strategy": strategy,
         "selected": [r["index"] for r in selected],
         "picks": selected,
         "total_cost": spent,
         "unspent": budget - spent,
-        "expected_evsi_sum": sum(r["evsi"] for r in selected),
+        "expected_evsi_sum": batch["evsi"],
+        "marginal_curve": batch["marginal_curve"],
+        "stop_reason": None,
         "caveat": SCREENING_CAVEAT,
     }
 
 
-def _select_batch_correlated(candidates, tau, budget, test_sd,
-                             cost_in_payoff, max_per_group):
-    """Greedy VoI when tests inform untested group-mates.
-
-    Model (declared approximation): within a group, candidate
-    values share a latent offset g with sd = shared_sd; the rest
-    of each sd is idiosyncratic. Testing one candidate shrinks
-    the posterior sd of g for its group, so remaining group-mates
-    carry less uncertainty and their marginal test value falls.
-    Means are not updated (the test outcome is unknown at
-    selection time; expected update is zero). This is the
-    screening shape where an experiment creates information about
-    candidates never tested -- and where independence-assuming
-    greedy overstates batch value and over-samples one family.
-    """
-    import copy as _copy
-    pool = [_copy.copy(c) for c in candidates]
-    selected, spent, group_counts = [], 0.0, {}
+def _select_batch_voi(candidates, tau, budget, test_sd,
+                      cost_in_payoff, max_per_group):
+    session = ScreeningSession(candidates, tau, test_sd=test_sd,
+                               cost_in_payoff=cost_in_payoff)
+    picks, cumulative = [], 0.0
     while True:
-        best = None
-        for i, c in enumerate(pool):
-            if c is None or spent + c.cost > budget:
-                continue
-            if max_per_group is not None and c.group is not None \
-                    and group_counts.get(c.group, 0) >= max_per_group:
-                continue
-            v = value_of_test(c, tau, test_sd=test_sd,
-                              test_cost_payoff=cost_in_payoff * c.cost)
-            if v["net"] <= 0:
-                continue
-            score = v["net"] / c.cost
-            if best is None or score > best[0]:
-                best = (score, i, v)
-        if best is None:
+        nxt = session.next_test(
+            budget_remaining=budget - session.spent,
+            max_per_group=max_per_group)
+        if nxt["index"] is None:
+            stop_reason = nxt["stop_reason"]
             break
-        _, i, v = best
-        c = pool[i]
-        selected.append({"index": i, "label": c.label,
-                         "score": best[0], "evsi": v["evsi"],
-                         "net": v["net"], "cost": c.cost,
-                         "group": c.group})
-        spent += c.cost
-        if c.group is not None:
-            group_counts[c.group] = group_counts.get(c.group, 0) + 1
-        # Shrink group-mates' shared uncertainty.
-        if c.group is not None and c.shared_sd > 0:
-            idio2 = max(c.sd ** 2 - c.shared_sd ** 2, 0.0)
-            post_g_var = 1.0 / (1.0 / c.shared_sd ** 2
-                                + 1.0 / (idio2 + test_sd ** 2))
-            for j, other in enumerate(pool):
-                if other is None or j == i or other.group != c.group:
-                    continue
-                other_idio2 = max(other.sd ** 2
-                                  - other.shared_sd ** 2, 0.0)
-                other.shared_sd = math.sqrt(post_g_var)
-                other.sd = math.sqrt(other_idio2 + post_g_var)
-        pool[i] = None
+        m = session.plan(nxt["index"])
+        cumulative += m["evsi"]
+        picks.append(dict(m, cumulative_evsi=cumulative))
     return {
         "strategy": "voi",
-        "selected": [r["index"] for r in selected],
-        "picks": selected,
-        "total_cost": spent,
-        "unspent": budget - spent,
-        "expected_evsi_sum": sum(r["evsi"] for r in selected),
-        "correlated": True,
-        "caveat": SCREENING_CAVEAT + " Correlated greedy: group "
-                  "shared_sd shrinks after each pick (declared "
-                  "latent-offset approximation).",
+        "selected": [p["index"] for p in picks],
+        "picks": picks,
+        "total_cost": session.spent,
+        "unspent": budget - session.spent,
+        "expected_evsi_sum": cumulative,
+        "marginal_curve": [p["evsi"] for p in picks],
+        "correlated": any(c.shared_sd > 0 for c in candidates),
+        "stop_reason": stop_reason,
+        "caveat": SCREENING_CAVEAT,
+    }
+
+
+def sequential_screen(candidates, tau, observe, budget=None,
+                      test_sd=0.0, cost_in_payoff=0.0,
+                      max_per_group=None, min_net=0.0,
+                      max_tests=None):
+    """Sequential test-then-commit policy.
+
+    Loop: price every remaining candidate's conditional marginal
+    EVSI given results so far, test the best net-per-cost one via
+    ``observe(index, candidate) -> measured value``, update the
+    family posterior, repeat. Stop when the best marginal net
+    <= min_net (VoI no longer exceeds cost), the budget is spent,
+    max_tests is reached, or no candidates remain -- then commit:
+    accept iff posterior mean > tau.
+
+    observe is the caller's lab: in production it runs/awaits the
+    real test; in evaluation it returns true_value + noise. This
+    function never reads true_value itself.
+    """
+    session = ScreeningSession(candidates, tau, test_sd=test_sd,
+                               cost_in_payoff=cost_in_payoff)
+    baseline = session.expected_payoff()
+    while True:
+        if max_tests is not None \
+                and len(session.tested) >= max_tests:
+            stop_reason = "max_tests"
+            break
+        remaining = None if budget is None \
+            else budget - session.spent
+        nxt = session.next_test(budget_remaining=remaining,
+                                max_per_group=max_per_group,
+                                min_net=min_net)
+        if nxt["index"] is None:
+            stop_reason = nxt["stop_reason"]
+            break
+        i = nxt["index"]
+        measured = observe(i, candidates[i])
+        session.record(i, measured)
+    return {
+        "tested": list(session.tested),
+        "history": session.history,
+        "n_tested": len(session.tested),
+        "total_cost": session.spent,
+        "unspent": None if budget is None
+                   else budget - session.spent,
+        "stop_reason": stop_reason,
+        "decisions": session.decisions(),
+        "posterior_means": list(session.means),
+        "posterior_sds": [session.posterior_sd(i)
+                          for i in range(len(candidates))],
+        "baseline_expected_payoff": baseline,
+        "expected_payoff": session.expected_payoff(),
+        "caveat": SCREENING_CAVEAT,
     }
 
 
@@ -341,13 +788,16 @@ def evaluate_screening(candidates, tau, budget, test_sd=0.0,
     """Realised payoff of batch strategies on candidates whose
     true_value is known (held-out / simulation evaluation only).
 
-    Payoff bookkeeping: tested candidates are accepted iff their
-    measured value (true + noise, seeded) >= tau, booking
-    max(true-tau, 0) if accepted and true >= tau, else true-tau
-    (negative) if accepted below tau; untested candidates are
-    accepted iff mean > tau on the same booking. Test costs are
-    subtracted at cost_in_payoff per budget unit. Random control:
-    random feasible batches at the same budget, median reported.
+    Payoff bookkeeping: the selected batch is measured (true +
+    seeded noise), posterior means update for tested candidates
+    AND their group-mates, and every candidate is accepted iff
+    its posterior mean > tau, booking true - tau if accepted.
+    Test costs are subtracted at cost_in_payoff per budget unit.
+    All strategies share this decision rule; only selection
+    differs. (Before 2026-12-23 untested candidates were decided
+    on prior means, which made spillover unpayable and correlated
+    selection look worse than it is.) Random control: random
+    feasible batches at the same budget, median reported.
     This evaluates selection on one pool; replicate pools for
     intervals (the experiment scripts do).
     """
@@ -357,18 +807,17 @@ def evaluate_screening(candidates, tau, budget, test_sd=0.0,
     rng = random.Random(seed)
 
     def payoff(selected):
-        total = -cost_in_payoff * sum(candidates[i].cost
-                                      for i in selected)
-        chosen = set(selected)
-        for i, c in enumerate(candidates):
-            if i in chosen:
-                measured = c.true_value + rng.gauss(0, test_sd) \
-                    if test_sd else c.true_value
-                accept = measured >= tau
-            else:
-                accept = c.mean > tau
+        session = ScreeningSession(candidates, tau,
+                                   test_sd=test_sd,
+                                   cost_in_payoff=cost_in_payoff)
+        for i in selected:
+            measured = candidates[i].true_value \
+                + (rng.gauss(0, test_sd) if test_sd else 0.0)
+            session.record(i, measured)
+        total = -cost_in_payoff * session.spent
+        for i, accept in enumerate(session.decisions()):
             if accept:
-                total += c.true_value - tau
+                total += candidates[i].true_value - tau
         return total
 
     out = {}
@@ -397,4 +846,277 @@ def evaluate_screening(candidates, tau, budget, test_sd=0.0,
     out["random_median"] = {"payoff": rand[len(rand) // 2],
                             "n_tested": None, "total_cost": budget}
     out["caveat"] = SCREENING_CAVEAT
+    return out
+
+
+# ---------- BO bridge: wrap, don't rebuild ----------
+# BoTorch / Ax / scikit-optimize fit surrogates, search design
+# spaces and compute acquisition functions. This module does none
+# of that. The adapters below consume their outputs -- posterior
+# mean/variance/covariance, GP predictions, acquisition values --
+# by duck typing (no imports of those libraries, zero-dep core
+# preserved) and turn them into ScreenCandidates so the commit/
+# ask pricing above (EVSI, spillover, stopping) can price what
+# the BO loop proposes: is the next batch worth its cost, which
+# proposed tests are redundant given family correlation, and when
+# should the campaign stop and commit?
+
+
+def _float_list(values):
+    """Flatten a list / tuple / numpy array / torch tensor (duck
+    typed) to a list of floats. Tensors: detach/cpu/numpy/tolist
+    are called only if present."""
+    v = values
+    for attr in ("detach", "cpu", "numpy"):
+        fn = getattr(v, attr, None)
+        if callable(fn):
+            try:
+                v = fn()
+            except Exception:
+                break
+    tolist = getattr(v, "tolist", None)
+    if callable(tolist):
+        v = tolist()
+    if isinstance(v, (int, float)):
+        return [float(v)]
+    out = []
+
+    def walk(x):
+        if isinstance(x, (list, tuple)):
+            for item in x:
+                walk(item)
+        else:
+            out.append(float(x))
+
+    walk(v)
+    return out
+
+
+def _broadcast(values, n, default, name):
+    if values is None:
+        return [default] * n
+    if isinstance(values, (int, float)):
+        return [values] * n
+    vals = list(values)
+    if len(vals) != n:
+        raise ValueError("%s has length %d, expected %d"
+                         % (name, len(vals), n))
+    return vals
+
+
+def candidates_from_posterior(means, sds=None, variances=None,
+                              costs=None, labels=None, groups=None,
+                              shared_sds=None):
+    """ScreenCandidates from any surrogate's posterior summary.
+
+    means/sds/variances may be lists, numpy arrays or torch
+    tensors (duck typed, flattened). Exactly one of sds /
+    variances. This is the generic bridge: BoTorch posterior,
+    Ax predictions, skopt GP, or your own model all reduce to
+    mean + sd per candidate before pricing.
+    """
+    mu = _float_list(means)
+    if (sds is None) == (variances is None):
+        raise ValueError("pass exactly one of sds / variances")
+    if sds is not None:
+        sd = _float_list(sds)
+    else:
+        sd = [math.sqrt(max(v, 0.0))
+              for v in _float_list(variances)]
+    if len(sd) != len(mu):
+        raise ValueError("means/sds length mismatch: %d vs %d"
+                         % (len(mu), len(sd)))
+    n = len(mu)
+    costs = _broadcast(costs, n, 1.0, "costs")
+    labels = _broadcast(labels, n, None, "labels")
+    groups = _broadcast(groups, n, None, "groups")
+    shared = _broadcast(shared_sds, n, 0.0, "shared_sds")
+    return [ScreenCandidate(mean=mu[i], sd=sd[i], cost=costs[i],
+                            label=labels[i], group=groups[i],
+                            shared_sd=shared[i])
+            for i in range(n)]
+
+
+def candidates_from_botorch_posterior(posterior, costs=None,
+                                      labels=None, groups=None,
+                                      shared_sds=None):
+    """From a BoTorch posterior object (duck typed): reads
+    ``posterior.mean`` and ``posterior.variance`` only. No
+    BoTorch import; works with any object exposing those two
+    attributes as tensors/arrays/lists."""
+    return candidates_from_posterior(
+        posterior.mean, variances=posterior.variance,
+        costs=costs, labels=labels, groups=groups,
+        shared_sds=shared_sds)
+
+
+def candidates_from_covariance(means, covariance, groups,
+                               costs=None, labels=None):
+    """From a full posterior covariance (e.g. BoTorch
+    ``posterior.mvn.covariance_matrix``, duck typed as nested
+    lists / array / tensor) plus a group label per candidate.
+
+    sd_i = sqrt(C_ii). The group factor is approximated by
+    shared_sd_i = sqrt(mean off-diagonal covariance within i's
+    group), clipped to [0, sd_i] -- a declared approximation of
+    the BO posterior correlation, not the full covariance. If
+    the full covariance matters, price inside the BO library;
+    this bridge exists so spillover/redundancy/stopping can be
+    priced on the same candidates the BO loop proposed.
+    """
+    mu = _float_list(means)
+    n = len(mu)
+    cov_raw = covariance
+    for attr in ("detach", "cpu", "numpy"):
+        fn = getattr(cov_raw, attr, None)
+        if callable(fn):
+            try:
+                cov_raw = fn()
+            except Exception:
+                break
+    tolist = getattr(cov_raw, "tolist", None)
+    if callable(tolist):
+        cov_raw = tolist()
+    cov = [[float(x) for x in row] for row in cov_raw]
+    if len(cov) != n or any(len(r) != n for r in cov):
+        raise ValueError("covariance must be %d x %d" % (n, n))
+    groups = _broadcast(groups, n, None, "groups")
+    sds, shared = [], []
+    for i in range(n):
+        sd_i = math.sqrt(max(cov[i][i], 0.0))
+        sds.append(sd_i)
+        mates = [cov[i][j] for j in range(n)
+                 if j != i and groups[j] is not None
+                 and groups[j] == groups[i]]
+        if mates:
+            mean_off = sum(mates) / len(mates)
+            shared.append(min(sd_i,
+                              math.sqrt(max(mean_off, 0.0))))
+        else:
+            shared.append(0.0)
+    return candidates_from_posterior(
+        mu, sds=sds, costs=costs, labels=labels, groups=groups,
+        shared_sds=shared)
+
+
+def candidates_from_skopt_gp(model, X, costs=None, labels=None,
+                             groups=None, shared_sds=None):
+    """From a scikit-optimize GP (duck typed): calls
+    ``model.predict(X, return_std=True)``. ``model`` is typically
+    ``result.models[-1]`` from ``gp_minimize`` / ``Optimizer``.
+    Note skopt usually models a loss to minimise: flip signs
+    (means and tau) if your objective is a loss."""
+    means, stds = model.predict(X, return_std=True)
+    return candidates_from_posterior(
+        means, sds=stds, costs=costs, labels=labels,
+        groups=groups, shared_sds=shared_sds)
+
+
+def candidates_from_ax_predictions(means, sems=None,
+                                   covariances=None, metric=None,
+                                   costs=None):
+    """From Ax model-bridge predictions (duck typed dicts).
+
+    Ax ``predict`` returns (means, covariances) dicts keyed by
+    arm name, values either floats or {metric: float}; sems may
+    be passed instead of covariances in the same shape. Labels
+    are the arm names, in dict order. ``metric`` selects the
+    metric when values are per-metric dicts (required then).
+    """
+    def pick(d, arm):
+        v = d[arm]
+        if isinstance(v, dict):
+            if metric is None:
+                if len(v) != 1:
+                    raise ValueError(
+                        "per-metric dicts need metric= to select")
+                return float(next(iter(v.values())))
+            return float(v[metric])
+        return float(v)
+
+    arms = list(means.keys())
+    mu = [pick(means, a) for a in arms]
+    if (sems is None) == (covariances is None):
+        raise ValueError("pass exactly one of sems / covariances")
+    if sems is not None:
+        sd = [abs(pick(sems, a)) for a in arms]
+    else:
+        sd = []
+        for a in arms:
+            v = covariances[a]
+            if isinstance(v, dict):
+                # {metric: {metric: cov}} or {metric: cov}
+                inner = v[metric] if metric is not None \
+                    else next(iter(v.values()))
+                if isinstance(inner, dict):
+                    inner = inner[metric] if metric is not None \
+                        else next(iter(inner.values()))
+                var = float(inner)
+            else:
+                var = float(v)
+            sd.append(math.sqrt(max(var, 0.0)))
+    return candidates_from_posterior(mu, sds=sd, costs=costs,
+                                     labels=arms)
+
+
+def compare_acquisition_to_voi(candidates, acquisition, tau,
+                               test_sd=0.0, cost_in_payoff=0.0,
+                               budget=None):
+    """Price a BO acquisition ranking against VoI pricing.
+
+    ``acquisition`` is any per-candidate acquisition values
+    (BoTorch EI/UCB/qEI marginals, Ax, skopt -- list/array/
+    tensor, duck typed; higher = BO wants it more). Returns
+    per-candidate rows with acquisition value, conditional
+    marginal EVSI (own + spillover, priced from scratch) and
+    net, both rankings' top pick, whether they agree, and --
+    if budget is given -- the acquisition-order batch vs the
+    VoI batch and their overlap. The acquisition function says
+    where the surrogate wants data; VoI says whether the test
+    is worth its cost for the accept/reject decision and when
+    to stop. They answer different questions; disagreement is
+    information, not an error in either.
+    """
+    acq = _float_list(acquisition)
+    if len(acq) != len(candidates):
+        raise ValueError("acquisition length %d != candidates %d"
+                         % (len(acq), len(candidates)))
+    session = ScreeningSession(candidates, tau, test_sd=test_sd,
+                               cost_in_payoff=cost_in_payoff)
+    rows = []
+    for i, c in enumerate(candidates):
+        m = session.marginal(i)
+        rows.append({"index": i, "label": c.label,
+                     "acquisition": acq[i], "evsi": m["evsi"],
+                     "own_evsi": m["own_evsi"],
+                     "spillover_evsi": m["spillover_evsi"],
+                     "net": m["net"], "cost": c.cost})
+    top_acq = max(rows, key=lambda r: r["acquisition"])["index"] \
+        if rows else None
+    top_voi = max(rows, key=lambda r: r["net"] / r["cost"])["index"] \
+        if rows else None
+    out = {"rows": rows, "top_acquisition": top_acq,
+           "top_voi": top_voi,
+           "agree_on_top": top_acq == top_voi,
+           "caveat": SCREENING_CAVEAT}
+    if budget is not None:
+        order = sorted(rows, key=lambda r: -r["acquisition"])
+        acq_batch, spent = [], 0.0
+        for r in order:
+            if spent + r["cost"] <= budget:
+                acq_batch.append(r["index"])
+                spent += r["cost"]
+        voi_batch = select_batch(
+            candidates, tau, budget, test_sd=test_sd,
+            cost_in_payoff=cost_in_payoff)["selected"]
+        out["acquisition_batch"] = acq_batch
+        out["voi_batch"] = voi_batch
+        out["batch_overlap"] = len(set(acq_batch)
+                                   & set(voi_batch))
+        out["acquisition_batch_evsi"] = batch_evsi(
+            candidates, acq_batch, tau, test_sd=test_sd,
+            cost_in_payoff=cost_in_payoff)["evsi"]
+        out["voi_batch_evsi"] = batch_evsi(
+            candidates, voi_batch, tau, test_sd=test_sd,
+            cost_in_payoff=cost_in_payoff)["evsi"]
     return out

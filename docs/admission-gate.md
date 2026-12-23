@@ -281,3 +281,28 @@ probabilities + declared costs/floor. Removal: screening users
 hand-pick operating points. Complexity: one small module;
 not-a-medical-device framing mandatory. Validation: AI4I
 held-out sensitivity 94.2% vs 95% floor -- missed, documented.
+
+**P. Requirements gathering (`requirements.py`, 2026-12-23) -- admitted.**
+Source: user problem -- agricultural-machinery (and general)
+requirements work commits classifications, standards mappings
+and tradespace picks from vague stakeholder needs; wrong
+safety/legal requirement commits cost far more than asking the
+stakeholder, and text defects (vague terms, escape clauses)
+are themselves an ask signal. Stranger: anyone classifying/
+mapping requirements with candidate scores. No-study-numbers:
+caller scores + text + declared costs. Removal: hand-picked
+thresholds, forced standards mapping with no no-map outcome.
+Complexity: one module wrapping the core pricing; classifier/
+NLP stack is caller's (wrap, don't rebuild). Validation:
+PROMISE/NICE/PURE; gate beats always-commit and matched random,
+not always-ask at tested prices; no public labelled
+ag-machinery corpus found, transfer gap stated in
+docs/requirements.md.
+
+**Wrap, don't rebuild (architecture rule, 2026-12-23).** Where a
+mature library owns ranking/modelling (Bayesian optimisation:
+BoTorch/Ax/scikit-optimize; classifiers; retrievers), this
+library wraps its outputs through duck-typed adapters and
+prices only the commit/ask decision. Core stays zero-dependency;
+adapters import nothing. New discipline doors must name the
+wrapped layer or justify its absence.

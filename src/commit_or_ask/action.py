@@ -47,10 +47,20 @@ declared in every result, not a model of human error.
 
 Probabilities come from the caller's scores via the usual
 ``score_type`` handling; they are only as calibrated as the caller
-made them (see fit_temperature / check_scores). Expected-loss
-arithmetic on uncalibrated scores prices the caller's beliefs, not
-the world -- evaluate_action() on logged cases with gold is how
-that gap gets measured.
+made them. That is a prerequisite, not a footnote: measured
+2026-12-23, saturated mostly-wrong Naive Bayes probabilities on
+SECOM looked safe to commit and the gate bought nothing. So the
+gate carries its own diagnostic -- ``check_calibration(cases)``
+(top-label ECE, mean top1 vs accuracy, saturation share; Guo et
+al. 2017) -- and an enforcement policy: ``calibration="warn"``
+(default) attaches the warning to every decision,
+``calibration="require"`` refuses to commit until a calibration
+check on labelled cases passes, ``"off"`` restores the old
+behaviour. ``fit_calibration(cases)`` fits a temperature on
+labelled calibration cases and applies it thereafter (temperature
+scaling, Guo et al. 2017; for a single binary score, Platt scaling
+in referral.py). Calibration fitted and checked on the same cases
+is in-sample and optimistic -- check on held-out cases.
 """
 
 import math
@@ -58,10 +68,14 @@ import random
 import warnings
 from dataclasses import dataclass, field
 
-from .gate import KNOWN_WRONG, to_probabilities, _validate_score_type
+from dataclasses import replace as _dc_replace
+
+from .gate import (KNOWN_WRONG, fit_temperature, to_probabilities,
+                   _validate_score_type)
 
 ACTION_TIERS = ("reversible", "costly", "irreversible", "safety_critical")
 ACTIONS = ("commit", "ask", "stop", "escalate")
+CALIBRATION_POLICIES = ("warn", "require", "off")
 
 ACTION_CAVEAT = (
     "Expected losses price the caller's declared costs and score "
@@ -159,6 +173,8 @@ class ActionDecision:
     feasible: dict
     reason: str
     safety_blocked: bool = False
+    calibration_blocked: bool = False
+    calibration_warning: object = None
     caveat: str = ACTION_CAVEAT
     case_id: object = None
     context: object = None
@@ -180,11 +196,24 @@ class ActionGate:
         has no wrong_costs: cost_matrix[choice][true].
     default_wrong_cost: scalar used when neither case nor matrix
         supplies costs. Required in that situation; no silent 1.
+    calibration: "warn" (default: a failed/absent calibration
+        check is attached to each decision as
+        calibration_warning), "require" (commit is blocked until
+        check_calibration() on labelled cases passes -- the
+        SECOM lesson enforced), or "off".
+    max_ece: declared pass threshold for top-label ECE and for
+        |mean top1 - accuracy| in check_calibration. 0.05 is a
+        heuristic anchor (Guo et al. 2017 report 4-10% ECE for
+        miscalibrated modern nets), not a universal standard;
+        declare your own for high-stakes use.
+    min_calibration_n: labelled cases below which a calibration
+        check is "insufficient_data", never a pass.
     """
 
     def __init__(self, score_type="probabilities", safety_min_top1=None,
                  tier_min_top1=None, cost_matrix=None,
-                 default_wrong_cost=None):
+                 default_wrong_cost=None, calibration="warn",
+                 max_ece=0.05, min_calibration_n=30):
         _validate_score_type(score_type)
         self.score_type = score_type
         if safety_min_top1 is not None:
@@ -200,12 +229,249 @@ class ActionGate:
                 raise ValueError("tier floor must be in (0, 1]")
         self.cost_matrix = cost_matrix
         self.default_wrong_cost = default_wrong_cost
+        if calibration not in CALIBRATION_POLICIES:
+            raise ValueError("calibration must be one of %r, got %r"
+                             % (CALIBRATION_POLICIES, calibration))
+        self.calibration = calibration
+        if not 0.0 < float(max_ece) <= 1.0:
+            raise ValueError("max_ece must be in (0, 1]")
+        self.max_ece = float(max_ece)
+        if int(min_calibration_n) < 1:
+            raise ValueError("min_calibration_n must be >= 1")
+        self.min_calibration_n = int(min_calibration_n)
+        self.temperature = 1.0
+        self.calibration_report_ = None
         if score_type == "scores":
             warnings.warn(
                 "score_type='scores': probabilities are a softmax "
                 "normalisation, not calibrated; expected losses "
                 "price uncalibrated beliefs. Calibrate first "
                 "(fit_temperature) or use probabilities.")
+
+    # -- calibration prerequisite --------------------------------
+    def _probs(self, case):
+        """Case probabilities, temperature applied if fitted."""
+        if self.temperature == 1.0:
+            return to_probabilities(case.scores, self.score_type)
+        if self.score_type in ("logits", "scores"):
+            return to_probabilities(
+                [float(s) / self.temperature for s in case.scores],
+                self.score_type)
+        base = to_probabilities(case.scores, "probabilities")
+        weights = [max(p, 1e-300) ** (1.0 / self.temperature)
+                   for p in base]
+        total = sum(weights)
+        return [w / total for w in weights]
+
+    @property
+    def calibration_ok(self):
+        report = self.calibration_report_
+        return bool(report and report["verdict"] == "ok")
+
+    def _calibration_state(self, top1):
+        """(blocked, warning) for one decision at this top1."""
+        if self.calibration == "off":
+            return False, None
+        report = self.calibration_report_
+        if report is None:
+            warning = ("no calibration check on record: expected "
+                       "losses price unverified probabilities; run "
+                       "check_calibration() on labelled cases")
+            if top1 < 0.999 and self.calibration == "warn":
+                # A single unsaturated case is not evidence of
+                # miscalibration; only saturation or a failed
+                # check warns per-decision in warn mode.
+                warning = None
+            return self.calibration == "require", warning
+        if report["verdict"] == "ok":
+            return False, None
+        warning = (
+            "calibration check %s (n=%d, ECE=%.3f, mean top1=%.3f "
+            "vs accuracy=%.3f, saturated share=%.2f): %s"
+            % (report["verdict"], report["n"], report["ece"],
+               report["mean_top1"], report["accuracy"],
+               report["saturation_share"], report["recommendation"]))
+        return self.calibration == "require", warning
+
+    def check_calibration(self, cases, n_bins=10, store=True,
+                          _warn=True):
+        """Diagnose probability calibration on labelled cases.
+
+        Top-label ECE (equal-width confidence bins, Guo et al.
+        2017), mean top1 vs accuracy, saturation share
+        (top1 >= 0.99), multiclass Brier and NLL. Verdict "ok",
+        "miscalibrated" (ECE or |mean top1 - accuracy| above the
+        declared max_ece), or "insufficient_data" (fewer than
+        min_calibration_n labelled cases -- never a pass).
+        Saturated-and-wrong (the SECOM pattern: Naive Bayes pushes
+        probabilities toward 0/1, Niculescu-Mizil & Caruana 2005)
+        is named in the report. With store=True (default) the
+        report becomes the gate's calibration state, which
+        calibration="require" enforces. Check on cases the
+        temperature/thresholds were not fitted on, or the verdict
+        is in-sample optimistic.
+        """
+        if int(n_bins) < 2:
+            raise ValueError("n_bins must be >= 2")
+        n_bins = int(n_bins)
+        cases = list(cases)
+        rows = []
+        excluded = 0
+        for case in cases:
+            gold = _gold_index(case)
+            if not isinstance(gold, int):
+                excluded += 1
+                continue
+            rows.append((self._probs(case), gold))
+        n = len(rows)
+        if n == 0:
+            raise ValueError(
+                "check_calibration needs gold-labelled cases")
+        bins = [[0, 0.0, 0] for _ in range(n_bins)]  # n, top1, correct
+        correct = saturated = 0
+        top1_sum = brier = nll = 0.0
+        for probs, gold in rows:
+            choice = max(range(len(probs)), key=lambda i: probs[i])
+            top1 = probs[choice]
+            hit = 1 if choice == gold else 0
+            correct += hit
+            top1_sum += top1
+            saturated += 1 if top1 >= 0.99 else 0
+            brier += sum((p - (1.0 if i == gold else 0.0)) ** 2
+                         for i, p in enumerate(probs))
+            nll += -math.log(max(probs[gold], 1e-15))
+            b = bins[min(int(top1 * n_bins), n_bins - 1)]
+            b[0] += 1
+            b[1] += top1
+            b[2] += hit
+        ece = mce = 0.0
+        bin_rows = []
+        for i, (bn, btop, bhit) in enumerate(bins):
+            if not bn:
+                continue
+            gap = abs(bhit / bn - btop / bn)
+            ece += bn / n * gap
+            mce = max(mce, gap)
+            bin_rows.append({"bin": [i / n_bins, (i + 1) / n_bins],
+                             "n": bn, "mean_top1": btop / bn,
+                             "accuracy": bhit / bn})
+        accuracy = correct / n
+        mean_top1 = top1_sum / n
+        saturation_share = saturated / n
+        if n < self.min_calibration_n:
+            verdict = "insufficient_data"
+            recommendation = (
+                "collect at least %d labelled cases before "
+                "trusting these probabilities (ECE on n=%d is "
+                "mostly bin noise)" % (self.min_calibration_n, n))
+        elif ece > self.max_ece or abs(mean_top1 - accuracy) \
+                > self.max_ece:
+            verdict = "miscalibrated"
+            recommendation = (
+                "do not commit on raw probabilities: fit a "
+                "temperature on a separate calibration split "
+                "(fit_calibration), Platt scaling for a single "
+                "binary score (referral.fit_platt), isotonic only "
+                "with roughly 1000+ calibration cases; then "
+                "re-check on held-out cases. Calibration cannot "
+                "manufacture signal: if accuracy is near chance, "
+                "fix the model, the gate will correctly ask "
+                "almost everything.")
+        else:
+            verdict = "ok"
+            recommendation = (
+                "calibration within declared max_ece=%.3f on "
+                "these cases; re-check after any model, sensor "
+                "or population change" % self.max_ece)
+        report = {
+            "verdict": verdict, "n": n,
+            "n_excluded_no_gold": excluded,
+            "accuracy": accuracy, "mean_top1": mean_top1,
+            "overconfidence_gap": mean_top1 - accuracy,
+            "ece": ece, "mce": mce, "n_bins": n_bins,
+            "bins": bin_rows, "brier": brier / n, "nll": nll / n,
+            "saturation_share": saturation_share,
+            "saturated": saturation_share >= 0.10,
+            "max_ece": self.max_ece,
+            "temperature_applied": self.temperature,
+            "recommendation": recommendation,
+            "caveat": ACTION_CAVEAT,
+        }
+        if verdict == "miscalibrated":
+            # In-sample suggestion only; fitting belongs on a
+            # calibration split, checking on held-out cases.
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    fit = fit_temperature(
+                        [self._temperature_scores(c) for c in cases
+                         if isinstance(_gold_index(c), int)],
+                        [_gold_index(c) for c in cases
+                         if isinstance(_gold_index(c), int)])
+                report["suggested_temperature_in_sample"] = \
+                    fit["temperature"]
+            except ValueError:
+                report["suggested_temperature_in_sample"] = None
+        if store:
+            self.calibration_report_ = report
+        if _warn and verdict != "ok":
+            warnings.warn(
+                "calibration check %s: ECE=%.3f, mean top1=%.3f "
+                "vs accuracy=%.3f, saturated share=%.2f (n=%d). %s"
+                % (verdict, ece, mean_top1, accuracy,
+                   saturation_share, n, recommendation))
+        return report
+
+    def _temperature_scores(self, case):
+        if self.score_type in ("logits", "scores"):
+            return [float(s) for s in case.scores]
+        base = to_probabilities(case.scores, "probabilities")
+        return [math.log(max(p, 1e-300)) for p in base]
+
+    def fit_calibration(self, cases, method="temperature"):
+        """Fit temperature on labelled calibration cases; apply it.
+
+        One parameter dividing logits (or log-probabilities) by T
+        before softmax, chosen by NLL (Guo et al. 2017). The top
+        candidate never changes; confidence does. Returns the fit
+        plus before/after calibration reports on the same cases --
+        after is in-sample, so verify with check_calibration() on
+        held-out cases before calibration="require" trusts it.
+        For a single binary score use referral.fit_platt (Platt
+        scaling adds an intercept temperature cannot).
+        """
+        if method != "temperature":
+            raise ValueError(
+                "method must be 'temperature' (binary Platt "
+                "scaling lives in referral.fit_platt), got %r"
+                % (method,))
+        cases = list(cases)
+        labelled = [c for c in cases
+                    if isinstance(_gold_index(c), int)]
+        if not labelled:
+            raise ValueError(
+                "fit_calibration needs gold-labelled cases")
+        before = self.check_calibration(cases, store=False,
+                                        _warn=False)
+        fit = fit_temperature(
+            [self._temperature_scores(c) for c in labelled],
+            [_gold_index(c) for c in labelled])
+        self.temperature = float(fit["temperature"])
+        after = self.check_calibration(cases, store=True,
+                                       _warn=False)
+        if after["verdict"] != "ok":
+            warnings.warn(
+                "temperature %.4g fitted but in-sample check "
+                "still %s (ECE=%.3f); probabilities remain "
+                "untrusted" % (self.temperature, after["verdict"],
+                               after["ece"]))
+        return {"method": method, "temperature": self.temperature,
+                "n": fit["n"], "nll": fit["nll"],
+                "nll_at_1": fit["nll_at_1"],
+                "report_before": before, "report_after": after,
+                "in_sample": True,
+                "caveat": "report_after is in-sample; verify on "
+                          "held-out cases with check_calibration()"}
 
     def _wrong_costs(self, case, choice):
         n = len(case.scores)
@@ -228,8 +494,13 @@ class ActionGate:
             "Physical costs are declared, never assumed.")
 
     def expected_losses(self, case):
-        """(choice, top1, losses dict, feasible dict, safety_blocked)."""
-        probs = to_probabilities(case.scores, self.score_type)
+        """(choice, top1, losses dict, feasible dict, safety_blocked).
+
+        feasible["commit"] is also False when calibration=
+        "require" and no passing calibration check is on record;
+        decide() reports that as calibration_blocked.
+        """
+        probs = self._probs(case)
         choice = max(range(len(probs)), key=lambda i: probs[i])
         top1 = probs[choice]
         costs = self._wrong_costs(case, choice)
@@ -265,11 +536,15 @@ class ActionGate:
         elif floor is not None and top1 < floor:
             feasible["commit"] = False
             safety_blocked = True
+        cal_blocked, _ = self._calibration_state(top1)
+        if cal_blocked:
+            feasible["commit"] = False
         return choice, top1, losses, feasible, safety_blocked
 
     def decide(self, case):
         choice, top1, losses, feasible, blocked = \
             self.expected_losses(case)
+        cal_blocked, cal_warning = self._calibration_state(top1)
         labels = case.labels or list(range(len(case.scores)))
         options = [(losses[a], a) for a in ACTIONS
                    if feasible[a] and losses[a] is not None]
@@ -282,16 +557,24 @@ class ActionGate:
                 expected_losses=losses, feasible=feasible,
                 reason=("fail-safe stop: commit blocked and no "
                         "feasible priced alternative"
-                        if blocked else
+                        if blocked or cal_blocked else
                         "fail-safe stop: no feasible priced door"),
-                safety_blocked=blocked, case_id=case.case_id,
-                context=case.context)
+                safety_blocked=blocked,
+                calibration_blocked=cal_blocked,
+                calibration_warning=cal_warning,
+                case_id=case.case_id, context=case.context)
         options.sort()
         action = options[0][1]
-        if blocked and action != "commit":
-            reason = ("commit blocked by %s tier floor (top1=%.3f); "
+        if (blocked or cal_blocked) and action != "commit":
+            blocks = []
+            if blocked:
+                blocks.append("%s tier floor" % case.tier)
+            if cal_blocked:
+                blocks.append("calibration prerequisite "
+                              "(no passing check on record)")
+            reason = ("commit blocked by %s (top1=%.3f); "
                       "cheapest feasible door is %s"
-                      % (case.tier, top1, action))
+                      % (" and ".join(blocks), top1, action))
         elif action == "commit":
             reason = ("expected commit loss %.4g is cheapest "
                       "(top1=%.3f)" % (losses["commit"], top1))
@@ -304,6 +587,8 @@ class ActionGate:
             action=action, choice=choice, choice_label=labels[choice],
             top1=top1, tier=case.tier, expected_losses=losses,
             feasible=feasible, reason=reason, safety_blocked=blocked,
+            calibration_blocked=cal_blocked,
+            calibration_warning=cal_warning,
             case_id=case.case_id, context=case.context)
 
     def decide_many(self, cases, ask_capacity=None):
@@ -355,13 +640,8 @@ class ActionGate:
                 action = "stop"
                 reason = ("ask rationed by operator capacity and "
                           "no other feasible door; fail-safe stop")
-            decisions[i] = ActionDecision(
-                action=action, choice=d.choice,
-                choice_label=d.choice_label, top1=d.top1,
-                tier=d.tier, expected_losses=d.expected_losses,
-                feasible=d.feasible, reason=reason,
-                safety_blocked=d.safety_blocked,
-                case_id=d.case_id, context=d.context)
+            decisions[i] = _dc_replace(d, action=action,
+                                       reason=reason)
         return decisions
 
 
@@ -499,12 +779,36 @@ def evaluate_action(cases, gate, n_boot=2000, seed=0):
             1 for r in rows if r["gold"] != r["decision"].choice) / n,
         "safety_blocked": sum(1 for r in rows
                               if r["decision"].safety_blocked),
+        "calibration_blocked": sum(
+            1 for r in rows if r["decision"].calibration_blocked),
+        # Diagnostic on the evaluated cases themselves (does not
+        # change the gate's stored calibration state): a gate
+        # result on miscalibrated probabilities must say so in
+        # the same report, not in a separate check nobody ran.
+        "calibration": gate.check_calibration(
+            labelled, store=False, _warn=False),
         "ask_infeasible": sum(1 for r in rows
                               if not r["decision"].feasible["ask"]),
         "per_tier": tiers,
         "caveat": ACTION_CAVEAT + " Ask/escalate residual loss is "
                   "an expected value under declared reliability.",
     }
+
+
+def calibration_report(cases, score_type="probabilities",
+                       max_ece=0.05, min_calibration_n=30,
+                       n_bins=10):
+    """Standalone calibration diagnostic for labelled ActionCases.
+
+    Same report as ActionGate.check_calibration, without a gate:
+    verdict, ECE, mean top1 vs accuracy, saturation share, Brier,
+    NLL, bins, recommendation. Use it before wiring a gate at all.
+    """
+    gate = ActionGate(score_type=score_type, max_ece=max_ece,
+                      min_calibration_n=min_calibration_n,
+                      calibration="off")
+    return gate.check_calibration(cases, n_bins=n_bins,
+                                  store=False, _warn=False)
 
 
 def from_action_logs(rows):

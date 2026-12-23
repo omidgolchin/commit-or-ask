@@ -63,6 +63,52 @@ where the expected saving is largest.
 Operator reliability below 1 leaves residual expected loss
 `(1-r) x expected commit loss`, labelled an approximation.
 
+## Calibration is a prerequisite, enforced
+
+Expected-loss arithmetic prices probabilities as if they mean
+what they say. Saturated probabilities that are mostly wrong
+look safe to commit — measured on SECOM below, that failure
+made the gate buy nothing. So the gate diagnoses before it
+trusts:
+
+```python
+gate = ActionGate(calibration="require")   # or "warn" (default) / "off"
+report = gate.check_calibration(labelled_cases)  # ECE, accuracy vs
+        # mean top1, saturation share, Brier, NLL, verdict
+fit = gate.fit_calibration(calibration_cases)    # temperature, applied
+        # thereafter; verify on held-out cases, fit is in-sample
+decision.calibration_blocked   # require mode refused the commit
+decision.calibration_warning   # warn mode: attached, still priced
+```
+
+`check_calibration` verdicts: `ok`, `miscalibrated` (top-label
+ECE or |mean top1 − accuracy| above declared `max_ece=0.05`, a
+heuristic anchor — Guo et al. report 4–10% ECE for miscalibrated
+modern nets), `insufficient_data` (below `min_calibration_n=30`
+labelled cases; never a pass). `calibration="require"` blocks
+commit until a check passes; the case then routes to
+ask/escalate/stop under the same latency/safety rules.
+`fit_calibration` fits one temperature by NLL (temperature
+scaling, Guo et al. 2017); for a single binary score, Platt
+scaling adds an intercept temperature cannot
+(`referral.fit_platt`); isotonic needs roughly 1000+
+calibration cases (scikit-learn calibration guidance).
+Naive Bayes is the canonical saturator: unrealistic independence
+assumptions push probabilities toward 0 and 1
+(Niculescu-Mizil & Caruana 2005) — exactly the SECOM pattern.
+Calibration cannot manufacture signal: a calibrated
+signal-free model makes the gate ask almost everything, which
+is honest and unusable; fix the model.
+
+Sources: Guo, Pleiss, Sun & Weinberger (2017),
+http://proceedings.mlr.press/v70/guo17a/guo17a.pdf ;
+Niculescu-Mizil & Caruana (2005),
+https://www.cs.cornell.edu/~alexn/papers/calibration.icml05.crc.rev3.pdf ;
+scikit-learn CalibratedClassifierCV,
+https://scikit-learn.org/dev/modules/generated/sklearn.calibration.CalibratedClassifierCV.html ;
+Kaipa et al. (2016) bin-picking human intervention,
+https://www.nist.gov/publications/enhancing-robotic-unstructured-bin-picking-performance-enabling-remote-human
+
 ## Evaluation
 
 `evaluate_action(cases, gate)` on gold-labelled logs: gate vs
@@ -94,3 +140,33 @@ field efficacy.
 - **Latency/safety arm (both datasets):** safety-critical with
   ask latency past deadline routed 100% to stop, 0 wrong commits.
   Behavioural guarantee, unit-tested, not an empirical claim.
+
+## Measured: calibration prerequisite (2026-12-23, `experiments/model-domains-2026-12-23/action/`)
+
+Protocol frozen pre-run; Gaussian NB, stratified
+train/calibration/test 50/25/25, declared synthetic cost
+overlay as before. Arms: raw (warn), raw + `calibration=
+"require"`, temperature fitted on calibration only.
+
+| Dataset | Cal check | Raw gate | Require | Temperature |
+|---|---|---|---|---|
+| SECOM (real) | miscalibrated: ECE 0.734, acc 26% vs top1 0.996, 96.7% saturated | loss 8.53, ask 2.8%, wrong 66.7/100 | 0 commits, ask 100%, loss 1.00 | T=3884, test ECE 0.674→0.189 (still miscalibrated), ask 100% |
+| AI4I (synthetic) | ok: ECE 0.024 | loss 0.482, ask 22.1% | identical to raw | test ECE 0.018→0.009 but ask 62.7%, loss 0.685 — **temperature hurt gate loss** |
+| Steel Plates Faults (real, 7-class) | miscalibrated: ECE 0.327, acc 62% vs top1 0.949 | loss 11.68, wrong 26.9/100 | 0 commits, ask 100% | T=18.6, test ECE 0.358→0.107 (still miscalibrated), ask 93.1%, loss 1.01 |
+| Robot Execution Failures LP1 (real, n=88) | insufficient_data (cal n=21) | loss 0, commit 100%, test acc 100% | 0 commits, loss 1.00 — **require cost real loss here** | ask 58.3%, loss 0.583, test ECE 0→0.099 |
+
+Reading, negatives included: the diagnostic flags SECOM/Steel
+before committing; require mode never commits on a failed or
+absent check (behavioural, unit-tested). But refusal means
+asking everything — safe, not a usable inspection policy — and
+on Robot LP1 the model was actually right and require mode
+paid for unverifiability. Temperature lowered held-out ECE on
+3 of 4 datasets yet never produced a usable gate where the raw
+model was broken, and on AI4I it traded a better ECE for a
+worse loss at the declared ask price. Calibration is a
+prerequisite for trusting the arithmetic, not a repair for a
+weak model. Steel Plates Faults: UCI 198, DOI
+10.24432/C5J88N. Robot Execution Failures: UCI 138,
+https://archive.ics.uci.edu/dataset/138/robot+execution+failures
+(post-detection force/torque; routing a detected failure, not
+prevention).

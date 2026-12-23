@@ -115,3 +115,92 @@ def test_from_action_logs():
 def test_invalid_tier():
     with pytest.raises(ValueError):
         case(tier="dangerous")
+
+
+# -- calibration prerequisite --------------------------------------
+from commit_or_ask.action import calibration_report
+
+
+def saturated_cases(n=100):
+    # Confident and half wrong: the SECOM pattern in miniature.
+    return [case(scores=[0.999, 0.001], gold=i % 2)
+            for i in range(n)]
+
+
+def test_calibration_report_flags_saturated_wrong():
+    report = calibration_report(saturated_cases())
+    assert report["verdict"] == "miscalibrated"
+    assert report["saturated"] is True
+    assert report["ece"] > 0.4
+    assert report["accuracy"] == pytest.approx(0.5)
+    assert report["suggested_temperature_in_sample"] > 1.0
+
+
+def test_calibration_report_ok_when_confidence_matches():
+    cases = []
+    for i in range(200):
+        gold = 0 if i % 5 else 1  # 80% correct at top1 0.8
+        cases.append(case(scores=[0.8, 0.2], gold=gold))
+    report = calibration_report(cases)
+    assert report["verdict"] == "ok"
+    assert report["ece"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_calibration_insufficient_data_never_passes():
+    report = calibration_report(saturated_cases(10))
+    assert report["verdict"] == "insufficient_data"
+
+
+def test_require_blocks_commit_until_check_passes():
+    gate = ActionGate(calibration="require")
+    d = gate.decide(case(scores=[0.99, 0.01], wrong_costs=[0, 10]))
+    assert d.action != "commit"
+    assert d.calibration_blocked
+    assert "calibration" in d.reason
+    with pytest.warns(UserWarning, match="calibration"):
+        gate.check_calibration(saturated_cases())
+    d = gate.decide(case(scores=[0.99, 0.01], wrong_costs=[0, 10]))
+    assert d.action != "commit"
+    assert d.calibration_warning is not None
+
+
+def test_warn_mode_attaches_warning_but_still_prices():
+    gate = ActionGate()  # warn is the default
+    with pytest.warns(UserWarning, match="calibration"):
+        gate.check_calibration(saturated_cases())
+    d = gate.decide(case(scores=[0.999, 0.001], wrong_costs=[0, 10]))
+    assert d.calibration_warning is not None
+    assert not d.calibration_blocked
+
+
+def test_off_mode_restores_old_behaviour():
+    gate = ActionGate(calibration="off")
+    d = gate.decide(case(scores=[0.999, 0.001], wrong_costs=[0, 10]))
+    assert d.action == "commit"
+    assert d.calibration_warning is None
+
+
+def test_fit_calibration_softens_and_gate_asks():
+    gate = ActionGate(calibration="require")
+    with pytest.warns(UserWarning):
+        fit = gate.fit_calibration(saturated_cases())
+    assert fit["temperature"] > 1.0
+    assert fit["report_before"]["verdict"] == "miscalibrated"
+    assert fit["report_after"]["ece"] < fit["report_before"]["ece"]
+    # Calibrated to ~50/50, expected commit loss now prices the
+    # real uncertainty: ask wins instead of a confident commit.
+    d = gate.decide(case(scores=[0.999, 0.001]))
+    assert d.action == "ask"
+    assert d.top1 < 0.6
+
+
+def test_evaluate_action_reports_calibration():
+    out = evaluate_action(saturated_cases(), ActionGate(),
+                          n_boot=100)
+    assert out["calibration"]["verdict"] == "miscalibrated"
+    assert out["calibration_blocked"] == 0
+
+
+def test_invalid_calibration_policy():
+    with pytest.raises(ValueError, match="calibration"):
+        ActionGate(calibration="sometimes")

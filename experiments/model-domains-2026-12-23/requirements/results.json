@@ -1,0 +1,155 @@
+{
+  "promise_n": 625,
+  "promise_labels": {
+    "PE": 54,
+    "LF": 38,
+    "US": 67,
+    "A": 21,
+    "SE": 66,
+    "F": 255,
+    "FT": 10,
+    "SC": 21,
+    "PO": 1,
+    "O": 62,
+    "L": 13,
+    "MN": 17
+  },
+  "promise_split_full": {
+    "threshold": 0.870113,
+    "mean_loss": 1.4177215189873418,
+    "ask_rate": 0.5949367088607594,
+    "wrong_commit_rate": 0.07911392405063292,
+    "committed_accuracy": 0.8046875,
+    "always_commit_loss": 4.651898734177215,
+    "always_commit_wrong_rate": 0.37341772151898733,
+    "always_ask_loss": 1.0,
+    "random_matched_median_loss": 2.471518987341772,
+    "gate_minus_always_ci95": [
+      -3.939873417721519,
+      -2.5632911392405062
+    ],
+    "asks_by_reason": {
+      "margin": 181,
+      "text_defect": 11
+    },
+    "n_test": 316
+  },
+  "promise_split_margin_only": {
+    "threshold": 0.870113,
+    "mean_loss": 1.4588607594936709,
+    "ask_rate": 0.5727848101265823,
+    "wrong_commit_rate": 0.08227848101265822,
+    "committed_accuracy": 0.8074074074074074,
+    "always_commit_loss": 4.651898734177215,
+    "always_commit_wrong_rate": 0.37341772151898733,
+    "always_ask_loss": 1.0,
+    "random_matched_median_loss": 2.5474683544303796,
+    "gate_minus_always_ci95": [
+      -3.8860759493670884,
+      -2.528481012658228
+    ],
+    "asks_by_reason": {
+      "margin": 181
+    },
+    "n_test": 316
+  },
+  "promise_cost_grid": {
+    "3": 1.0411392405063291,
+    "10": 1.4177215189873418,
+    "30": 2.2974683544303796
+  },
+  "promise_cost_grid_always": {
+    "3": 1.3955696202531647,
+    "10": 4.651898734177215,
+    "30": 13.955696202531646
+  },
+  "vagueness_auroc_vs_error": 0.5703004622496148,
+  "error_by_flags": {
+    "0": {
+      "n": 256,
+      "error_rate": 0.33203125
+    },
+    "1": {
+      "n": 49,
+      "error_rate": 0.5714285714285714
+    },
+    ">=2": {
+      "n": 11,
+      "error_rate": 0.45454545454545453
+    }
+  },
+  "promise_lopo": {
+    "mean_loss": 1.1344,
+    "always_commit_loss": 6.8,
+    "ask_rate": 0.8944,
+    "always_commit_wrong_rate": 0.5408,
+    "n": 625
+  },
+  "nice": {
+    "n": 622,
+    "multi_quality_label": 125,
+    "binary_excluded_both_or_neither": 93,
+    "binary_arm": {
+      "threshold": 0.759703,
+      "mean_loss": 0.8981132075471698,
+      "ask_rate": 0.2188679245283019,
+      "wrong_commit_rate": 0.06792452830188679,
+      "committed_accuracy": 0.9130434782608696,
+      "always_commit_loss": 1.0566037735849056,
+      "always_commit_wrong_rate": 0.10566037735849057,
+      "always_ask_loss": 1.0,
+      "random_matched_median_loss": 1.0452830188679245,
+      "gate_minus_always_ci95": [
+        -0.37735849056603776,
+        0.045283018867924525
+      ],
+      "asks_by_reason": {
+        "margin": 51,
+        "text_defect": 8
+      },
+      "n_test": 265
+    }
+  },
+  "pure": {
+    "sentences_scanned": 995,
+    "flags_per_100_sentences": {
+      "weak_modal": 17.49,
+      "vague_term": 11.16,
+      "escape_clause": 1.91,
+      "compound": 6.93,
+      "unbounded_comparative": 0.1
+    },
+    "examples": {
+      "weak_modal": [
+        "The solution should provide detailed context-sensitive help material for all the possible actions and scenarios on all user interfaces in the application.",
+        "The solution should provide detailed context-sensitive help material for all the possible actions and scenarios on all user interfaces in the application.",
+        "The solution should provide an interface for the user to log any defects or enhancement requests on the application and track thereafter."
+      ],
+      "vague_term": [
+        "An audit trail is a record of actions taken by either the user or the system triggers. This includes actions taken by users or Administrators, or actions initiated automatically by",
+        "Once the audit trail functionality has been activated, the System must track events without manual intervention, and store in the audit trail information about them.",
+        "The System must at a minimum be able to provide reports for actions on cases organised:\n            \n                By case;\n                By user;\n                In chronologi"
+      ],
+      "escape_clause": [
+        "The System must maintain the audit trail for as long as required, which will be at least for the life of the case to which it refers.",
+        "The interfaces must be made customizable or user-configurable to the extent possible. (e.g., the displayed columns in the table, move, resize, modify the appearance). Such configur",
+        "Providing clear error messages: The content of error messages shown on the pages or special error pages should clearly state the reason why the error occurred and, if possible, act"
+      ],
+      "compound": [
+        "If a user requests access to, or searches for, a case which he does not have the right to access, the System must provide one of the following responses (selectable at configuratio",
+        "The interfaces must be made customizable or user-configurable to the extent possible. (e.g., the displayed columns in the table, move, resize, modify the appearance). Such configur",
+        "ICT accessibility: ISO 9241-20 shall be the standard for guidance on ICT accessibility. Application user interfaces to meet its requirements and recommendations. Software accessibi"
+      ],
+      "unbounded_comparative": [
+        "It shall be possible to define certain locations (e.g. tunnels) where speed increase is related to the front of the train.\n\nM"
+      ]
+    }
+  },
+  "mechanics": {
+    "safety_close_call": "ask_expert",
+    "below_floor": "no_map",
+    "clear_map": "commit_map",
+    "tradespace_close": "ask",
+    "tradespace_clear": "commit"
+  }
+}

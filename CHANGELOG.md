@@ -1,6 +1,28 @@
 # Changelog
 
 ## Unreleased
+- MODEL-domain expansion (2026-12-23,
+  `experiments/model-domains-2026-12-23/`, protocols frozen
+  pre-run, negatives kept). ActionGate calibration enforcement
+  (`calibration="warn"|"require"|"off"`, `calibration_report`,
+  temperature fit): SECOM/Steel miscalibration flagged, require
+  mode zero commits; temperature still miscalibrated there and
+  hurt AI4I loss -- documented. Referral sensitivity floor now
+  fitted on exact Clopper-Pearson lower bound (held-out floor
+  met 45% -> 95% over 20 AI4I repeats at higher ask rate;
+  SECOM infeasible declared). Screening: exact conditional
+  marginal EVSI with spillover (correlated-greedy negative
+  diagnosed/fixed), sequential test-then-commit + VoI stopping
+  (stopping negative on superconductivity, kept), BO bridge
+  adapters wrapping BoTorch/Ax/scikit-optimize posteriors
+  duck-typed, zero-dep core -- wrap, don't rebuild. New
+  requirements door (`requirements.py`, agricultural machinery
+  requirements gathering): safety-asymmetric RequirementGate,
+  vagueness text-defect override, stakeholder clarification,
+  standards mapping with no-map outcome, tradespace selection
+  by expected regret. PROMISE gate beats always-commit/random
+  but not always-ask at tested prices; no public labelled
+  ag-machinery corpus -- transfer gap stated. Admission P.
 - Screening referral (2026-12-23, `referral.py`: ScreeningGate):
   two thresholds, asymmetric FN/FP costs, sensitivity floor /
   ask capacity constraints with infeasibility reported,
