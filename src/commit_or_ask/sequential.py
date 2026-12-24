@@ -40,31 +40,70 @@ losses, so the match can be checked rather than assumed):
                   calibration episodes instead of assumed:
                   weight = error_rate * (1 + damage), where
                   error_rate is the bucket's calibration top-pick
-                  error rate and damage is the excess probability
-                  that the next step is wrong after a wrong commit
-                  here versus after a correct one, floored at 0.
+                  error rate. What damage means depends on
+                  SequentialGate's damage_estimator:
+
+                  "adjusted_cumulative" (default): cumulative
+                  excess downstream wrongs. For each downstream
+                  lag, take the excess probability that the step
+                  at that lag is wrong after a wrong commit here
+                  versus after a correct one, difficulty-adjusted
+                  (below), and sum over lags; the sum is floored
+                  at 0 and capped at steps remaining, so damage
+                  can exceed 1 -- it is a count of excess wrong
+                  steps, not a probability. Adjustment: within a
+                  bucket and lag, pairs are stratified into
+                  rank quintiles of a difficulty proxy (mean
+                  confidence of earlier steps; this step's own
+                  confidence at the first step, where there are
+                  no earlier steps) and the stratum differences
+                  are averaged weighted by pair share over usable
+                  strata. A lag falls back to its unadjusted
+                  difference when it has fewer than 100 usable
+                  pairs or usable strata cover under half of
+                  them; a lag whose difference cannot be formed
+                  at all (one conditional group empty) contributes
+                  0. Downstream confidences are never conditioned
+                  on: they are downstream of the commit being
+                  priced.
+
+                  "next_step" (legacy): the earlier estimator --
+                  damage is only the lag-1 excess probability
+                  above, unadjusted, floored at 0 (so at most 1).
+
                   For fixed-length episodes a steps-remaining bucket
                   is a position, so this is per-position weighting;
                   varying lengths pool by steps remaining. The last
                   step has damage 0 (nothing downstream), as does a
-                  bucket where damage cannot be estimated from
-                  calibration (no usable pairs, or one of the two
-                  conditional groups empty). A bucket with zero
-                  calibration errors gets weight 0.5 / n_bucket
-                  (half an error) instead of 0, so its threshold
-                  stays finite and it asks essentially never.
-                  Damage is associational, not causal: hard
-                  episodes fail at consecutive steps even when no
-                  step poisons the next, and that inflates it.
+                  bucket where the lag-1 difference cannot be
+                  estimated from calibration (no usable pairs, or
+                  one of the two conditional groups empty); such
+                  buckets are marked in estimated_damage_known.
+                  A bucket with zero calibration errors gets weight
+                  0.5 / n_bucket (half an error) instead of 0, so
+                  its threshold stays finite and it asks
+                  essentially never. Damage is associational, not
+                  causal, under either estimator: hard episodes
+                  fail at consecutive steps even when no step
+                  poisons the next, and that inflates it; the
+                  difficulty adjustment only partly removes that.
+                  Estimating it costs O(steps^2) calibration pairs
+                  per episode in the worst case.
     estimated_error
                   the ablation control for estimated: weight =
                   error_rate alone, same construction. Compare
                   estimated vs estimated_error on your calibration
                   episodes to see whether the damage term earns
-                  anything in your setting before trusting it
-                  (verification 2026-12-22: it did under strong
-                  synthetic contamination, it did not on
-                  HotpotQA -- see docs/sequential.md).
+                  anything in your setting before trusting it.
+                  Evidence so far (2026-12-23, docs/sequential.md):
+                  the adjusted-cumulative term gained a lot over
+                  err-only under strong synthetic contamination
+                  and was no worse than the legacy term point-wise
+                  on real 3-4-hop data, but the damage term still
+                  has no demonstrated value on real data -- versus
+                  err-only it point-hurt on MuSiQue (+0.046
+                  ask-units/episode) and was near zero on
+                  HotpotQA (+0.001), intervals including 0.
     oracle        asks on wrong steps first (highest downstream
                   weight first) up to a global cap of
                   round(ask_budget * total known-gold steps) asks
@@ -186,6 +225,59 @@ def _weight(remaining, propagation):
     return 1.0 + propagation * remaining
 
 
+DAMAGE_ESTIMATORS = ("adjusted_cumulative", "next_step")
+
+
+def _validate_damage_estimator(value):
+    if value not in DAMAGE_ESTIMATORS:
+        raise ValueError("damage_estimator must be one of %s, got %r"
+                         % (DAMAGE_ESTIMATORS, value))
+    return value
+
+
+def _excess_wrong(rows):
+    """rows: (this_wrong, downstream_wrong). Excess downstream
+    wrong probability after a wrong commit versus a correct one,
+    unfloored; None if either conditional group is empty."""
+    after_wrong = [down for wrong, down in rows if wrong]
+    after_correct = [down for wrong, down in rows if not wrong]
+    if not after_wrong or not after_correct:
+        return None
+    return (sum(after_wrong) / len(after_wrong)
+            - sum(after_correct) / len(after_correct))
+
+
+def _adjusted_excess_wrong(rows):
+    """Difficulty-adjusted excess wrong probability, or None.
+
+    rows: (this_wrong, downstream_wrong, proxy). Pairs are split
+    into rank quintiles of the proxy; each stratum's excess is
+    weighted by its share of the pairs in usable strata (a
+    stratum with an empty conditional group is unusable).
+    Returns None -- the caller falls back to the unadjusted
+    difference -- with fewer than 100 pairs, no usable stratum,
+    or usable strata covering under half the pairs.
+    """
+    n = len(rows)
+    if n < 100:
+        return None
+    order = sorted(range(n), key=lambda i: rows[i][2])
+    strata = [[] for _ in range(5)]
+    for rank, i in enumerate(order):
+        strata[min(4, rank * 5 // n)].append(rows[i])
+    usable = []
+    covered = 0
+    for stratum in strata:
+        diff = _excess_wrong([(wrong, down)
+                               for wrong, down, _ in stratum])
+        if diff is not None:
+            usable.append((diff, len(stratum)))
+            covered += len(stratum)
+    if not usable or covered < 0.5 * n:
+        return None
+    return sum(diff * k for diff, k in usable) / covered
+
+
 class SequentialGate:
     """Budget-allocated thresholds across episode steps.
 
@@ -197,26 +289,42 @@ class SequentialGate:
     quantile can undershoot the budget and test rates drift --
     the comparison is at approximately matched ask rate, and the
     achieved rates are the evidence. Changing signal, cost_ratio,
-    propagation, answer_reliability, score_type or top_k after
-    fit() invalidates the fitted thresholds.
+    propagation, answer_reliability, score_type, top_k or
+    damage_estimator after fit() invalidates the fitted thresholds.
+
+    damage_estimator picks what the estimated policy's damage
+    term means (see the module docstring for both definitions):
+    "adjusted_cumulative" (default) is cumulative excess
+    downstream wrongs, difficulty-adjusted per lag, floored at 0
+    and capped at steps remaining -- it can exceed 1, because it
+    counts excess wrong steps rather than a probability.
+    "next_step" is the legacy estimator: the unadjusted excess
+    probability that the next step is wrong, floored at 0.
+    Either way damage is associational, not causal.
 
     After fit(), the estimated policy's ingredients are exposed for
     inspection, keyed by steps remaining: estimated_weights,
     estimated_error_rates, estimated_damage,
     estimated_damage_known (False where damage could not be
-    estimated and was set to 0), estimated_step_counts and
-    estimated_thresholds; the err-only ablation's
+    estimated and was set to 0: the last step, or a bucket whose
+    lag-1 difference has an empty conditional group -- under
+    "adjusted_cumulative" such a bucket gets 0 even if a later
+    lag alone could be estimated, and unusable later lags in a
+    known bucket contribute 0 to the sum), estimated_step_counts
+    and estimated_thresholds; the err-only ablation's
     estimated_error_weights / estimated_error_thresholds are
     exposed the same way. Weights come only from the calibration
     episodes passed to fit().
     """
 
     _INVALIDATING = ("signal", "cost_ratio", "propagation",
-                     "answer_reliability", "score_type", "top_k")
+                     "answer_reliability", "score_type", "top_k",
+                     "damage_estimator")
 
     def __init__(self, signal="margin", cost_ratio=20.0,
                  propagation=0.5, answer_reliability=1.0,
-                 score_type="logits", top_k=None):
+                 score_type="logits", top_k=None,
+                 damage_estimator="adjusted_cumulative"):
         self.ask_budget = None
         self.independent_threshold = None
         self.allocated_thresholds = {}   # steps_remaining -> threshold
@@ -236,6 +344,7 @@ class SequentialGate:
         self.answer_reliability = answer_reliability
         self.score_type = score_type
         self.top_k = top_k
+        self.damage_estimator = damage_estimator
 
     def __setattr__(self, name, value):
         if name in self._INVALIDATING:
@@ -253,6 +362,8 @@ class SequentialGate:
                 value = _validate_score_type(value)
             elif name == "top_k":
                 value = _validate_top_k(value)
+            elif name == "damage_estimator":
+                value = _validate_damage_estimator(value)
             sentinel = object()
             old = self.__dict__.get(name, sentinel)
             super().__setattr__(name, value)
@@ -349,30 +460,56 @@ class SequentialGate:
         """Estimated bucket weights from calibration episodes only.
 
         Per steps-remaining bucket: error_rate is the share of
-        known-gold steps whose top pick is wrong; damage is
-        P(next step wrong | this step wrong)
-        - P(next step wrong | this step correct), floored at 0,
-        over calibration pairs where both steps have known gold.
-        weight = error_rate * (1 + damage).
+        known-gold steps whose top pick is wrong, and
+        weight = error_rate * (1 + damage). Damage follows
+        self.damage_estimator, over calibration steps with known
+        gold here and known gold at the downstream lag:
+
+        "adjusted_cumulative" (default): for each lag
+        1..remaining, the excess probability that the step at
+        that lag is wrong after a wrong commit here versus after
+        a correct one, difficulty-adjusted by rank-quintile
+        strata of the proxy (mean confidence of earlier steps;
+        this step's confidence at the first step) when the lag
+        has at least 100 usable pairs and usable strata cover at
+        least half of them, else the lag's unadjusted difference.
+        Damage is the sum over lags -- cumulative excess
+        downstream wrongs -- floored at 0 and capped at
+        remaining, so it can exceed 1. A lag whose difference
+        cannot be formed (one conditional group empty)
+        contributes 0 to the sum.
+
+        "next_step" (legacy): only the lag-1 difference,
+        unadjusted, floored at 0.
 
         Damage is 0 with known=False when it cannot be estimated:
-        the last step (remaining=0, nothing downstream), no usable
-        pairs (e.g. next-step gold missing), or one conditional
-        group empty (this step never wrong, or never correct, in
-        calibration). A zero error rate would give weight 0 and an
-        undefined adjusted confidence, so that bucket's weight is
-        floored to half an error, 0.5 / n_bucket.
+        the last step (remaining=0, nothing downstream), or a
+        bucket whose lag-1 difference cannot be formed (no usable
+        lag-1 pairs, e.g. next-step gold missing, or this step
+        never wrong / never correct among them). Under
+        "adjusted_cumulative" that rule applies even if a later
+        lag alone could be estimated; in a known bucket, unusable
+        later lags contribute 0. A zero error rate would give
+        weight 0 and an undefined adjusted confidence, so that
+        bucket's weight is floored to half an error,
+        0.5 / n_bucket. Damage is associational, not causal.
+        Cost: O(steps^2) pairs per calibration episode worst
+        case (every step against every later step).
         """
         counts = {}    # remaining -> [known, wrong]
-        pairs = {}     # remaining -> {(this_correct): [next_wrong, n]}
+        pairs = {}     # remaining -> [(wrong, [wrong at lag or
+                       #               None], proxy)]
         for ep in episodes:
             total = len(ep.steps)
             corrects = []
+            confs = []
             for step in ep.steps:
                 values = _as_list(step.scores)
                 sig = signals(values, self.score_type)
                 gold = _normalise_gold(step.gold, len(values))
                 corrects.append(_correctness(sig["choice"], gold))
+                confs.append(
+                    _confidence_from_signals(sig, self.signal))
             for t, correct in enumerate(corrects):
                 if correct is None:
                     continue
@@ -382,26 +519,50 @@ class SequentialGate:
                 bucket[1] += 0 if correct else 1
                 if remaining == 0:
                     continue
-                next_correct = corrects[t + 1]
-                if next_correct is None:
-                    continue
-                groups = pairs.setdefault(remaining, {})
-                group = groups.setdefault(bool(correct), [0, 0])
-                group[0] += 0 if next_correct else 1
-                group[1] += 1
+                downstream = [
+                    None if corrects[t + lag] is None
+                    else not corrects[t + lag]
+                    for lag in range(1, remaining + 1)]
+                # Difficulty proxy, pre-treatment w.r.t. step t:
+                # earlier steps' mean confidence, or this step's
+                # own confidence when there are no earlier steps.
+                proxy = (confs[t] if t == 0
+                         else sum(confs[:t]) / t)
+                pairs.setdefault(remaining, []).append(
+                    (not correct, downstream, proxy))
         error_rates, damage, damage_known, weights, step_counts = \
             {}, {}, {}, {}, {}
         for remaining in sorted(counts):
             n_known, n_wrong = counts[remaining]
             err = n_wrong / n_known
-            groups = pairs.get(remaining, {})
-            if True in groups and False in groups:
-                p_after_correct = groups[True][0] / groups[True][1]
-                p_after_wrong = groups[False][0] / groups[False][1]
-                dmg = max(0.0, p_after_wrong - p_after_correct)
-                known = True
-            else:
-                dmg, known = 0.0, False
+            dmg, known = 0.0, False
+            if remaining > 0:
+                bucket_pairs = pairs.get(remaining, [])
+                lag_rows = [
+                    [(wrong, down[lag], proxy)
+                     for wrong, down, proxy in bucket_pairs
+                     if down[lag] is not None]
+                    for lag in range(remaining)]
+                first = _excess_wrong(
+                    [(wrong, down)
+                     for wrong, down, _ in lag_rows[0]])
+                if first is not None:
+                    known = True
+                    if self.damage_estimator == "next_step":
+                        dmg = max(0.0, first)
+                    else:
+                        total_damage = 0.0
+                        for rows in lag_rows:
+                            diff = _excess_wrong(
+                                [(wrong, down)
+                                 for wrong, down, _ in rows])
+                            if diff is None:
+                                continue
+                            adjusted = _adjusted_excess_wrong(rows)
+                            total_damage += (diff if adjusted is None
+                                             else adjusted)
+                        dmg = min(float(remaining),
+                                  max(0.0, total_damage))
             weight = err * (1.0 + dmg)
             if weight <= 0.0:
                 weight = 0.5 / n_known
@@ -411,6 +572,7 @@ class SequentialGate:
             weights[remaining] = weight
             step_counts[remaining] = n_known
         return weights, error_rates, damage, damage_known, step_counts
+
 
     # -- fitting ----------------------------------------------------------
 
@@ -487,6 +649,7 @@ class SequentialGate:
             "propagation": self.propagation,
             "answer_reliability": self.answer_reliability,
             "top_k": self.top_k,
+            "damage_estimator": self.damage_estimator,
         }
         return self
 
@@ -522,10 +685,13 @@ class SequentialGate:
         and confidence() if the numbers are needed. The default
         policy is "estimated" (weights estimated from calibration).
         No policy wins everywhere: estimated helped where per-step
-        error rates differed strongly (HotpotQA experiments);
-        position-allocated wins where damage compounds by position
-        (the bundled simulator). See docs/sequential.md and compare
-        policies on your calibration data before choosing.
+        error rates differed strongly (HotpotQA experiments, where
+        error-rate weighting carried the win and the damage term
+        itself has no demonstrated real-data value); position
+        allocation can still win where damage compounds by
+        position (the bundled simulator, under the legacy
+        next-step damage estimator). See docs/sequential.md and
+        compare policies on your calibration data before choosing.
         remaining must be a non-negative integer.
         """
         if isinstance(remaining, bool) \

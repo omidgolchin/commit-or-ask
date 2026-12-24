@@ -1,6 +1,29 @@
 # Changelog
 
 ## Unreleased
+- Sequential damage estimator (2026-12-23,
+  `experiments/sequential-damage-real-2026-12-23/REPORT_C.md` +
+  `REPORT_D.md`, adoption criteria frozen pre-run):
+  `SequentialGate(damage_estimator="adjusted_cumulative")` is
+  the new default — damage is cumulative excess downstream
+  wrongs (per-lag excess wrong probability after a wrong commit
+  vs a correct one, difficulty-adjusted by rank-quintile strata
+  of mean earlier-step confidence, conf_t at t=0; a lag under
+  100 usable pairs or under half usable-stratum coverage falls
+  back to its unadjusted difference; summed over lags, floored
+  at 0, capped at steps remaining, so `estimated_damage` can
+  exceed 1 and is associational, not causal).
+  `damage_estimator="next_step"` keeps the legacy lag-1
+  estimator; changing the attribute after fit invalidates the
+  fit, and `fit_info` records it. Evidence: fresh-seed
+  simulator vs err-only -0.573/episode at contamination 1.0
+  (legacy -0.112), pooled confounded harm no worse than legacy;
+  on real data the damage term still has no demonstrated value
+  (MuSiQue +0.046 vs err-only, HotpotQA +0.001, intervals
+  including 0; err-only remains the better real-data point
+  estimate, ablation kept). The SE-guarded variant failed the
+  frozen gate and is not shipped. Condition map in
+  `docs/sequential.md` updated both ways.
 - MODEL-domain expansion (2026-12-23,
   `experiments/model-domains-2026-12-23/`, protocols frozen
   pre-run, negatives kept). ActionGate calibration enforcement

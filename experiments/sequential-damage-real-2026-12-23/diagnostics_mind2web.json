@@ -1,0 +1,48 @@
+{
+ "cal": {
+  "steps": 3848,
+  "margin_zero": 742,
+  "top_score_zero": 0,
+  "gold_score_zero": 961,
+  "gold_top10": 705,
+  "gold_top50": 1718,
+  "identical_neg_text": 433,
+  "margin_quantiles": {
+   "0.5": 0.01745423766405174,
+   "0.75": 0.047804149830248596,
+   "0.85": 0.07510168697777253,
+   "0.9": 0.10174940711795055,
+   "0.95": 0.14547265963475642
+  },
+  "gold_mean_rank": 106.22349272349273,
+  "margin_zero_frac": 0.19282744282744282,
+  "top_score_zero_frac": 0.0,
+  "gold_score_zero_frac": 0.24974012474012475,
+  "gold_top10_frac": 0.18321205821205822,
+  "gold_top50_frac": 0.44646569646569645,
+  "identical_neg_text_frac": 0.11252598752598753
+ },
+ "test": {
+  "steps": 3509,
+  "margin_zero": 664,
+  "top_score_zero": 2,
+  "gold_score_zero": 1026,
+  "gold_top10": 595,
+  "gold_top50": 1537,
+  "identical_neg_text": 424,
+  "margin_quantiles": {
+   "0.5": 0.01830461478909917,
+   "0.75": 0.050966250317373396,
+   "0.85": 0.07883085402461154,
+   "0.9": 0.1017145395825777,
+   "0.95": 0.14823302746379413
+  },
+  "gold_mean_rank": 118.53861499002565,
+  "margin_zero_frac": 0.18922770019948704,
+  "top_score_zero_frac": 0.0005699629524080935,
+  "gold_score_zero_frac": 0.29239099458535195,
+  "gold_top10_frac": 0.1695639783414078,
+  "gold_top50_frac": 0.4380165289256198,
+  "identical_neg_text_frac": 0.12083214591051582
+ }
+}

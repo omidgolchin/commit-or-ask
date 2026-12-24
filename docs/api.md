@@ -158,7 +158,7 @@ Render an evaluate() result as a markdown one-pager. `context`: string (one bloc
 A sequence of Steps forming one multi-step episode.
 
 
-### `SequentialGate(signal='margin', cost_ratio=20.0, propagation=0.5, answer_reliability=1.0, score_type='logits', top_k=None)`
+### `SequentialGate(signal='margin', cost_ratio=20.0, propagation=0.5, answer_reliability=1.0, score_type='logits', top_k=None, damage_estimator='adjusted_cumulative')`
 
 Budget-allocated thresholds across episode steps.
 

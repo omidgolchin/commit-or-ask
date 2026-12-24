@@ -1,0 +1,29 @@
+{
+ "primary_3_4hop": 6727,
+ "by_hops": {
+  "3": 5147,
+  "4": 1580
+ },
+ "n_cal": 3363,
+ "n_test": 3364,
+ "test_by_hops": {
+  "3": 2574,
+  "4": 790
+ },
+ "two_hop_pool": 15628,
+ "two_hop_n_cal": 7814,
+ "two_hop_n_test": 7814
+}
+V1_standard budget 0.15: damage-err delta=+0.0398 ci=[-0.063, 0.1367] askdiff=-0.0006 sd=3.003 err={0: 0.774, 1: 0.653, 2: 0.389, 3: 0.303} dmg={0: 0.0, 1: 0.091, 2: 0.127, 3: 0.116}
+V1_standard budget 0.1: damage-err delta=+0.0021 ci=[-0.0681, 0.0702] askdiff=+0.0006 sd=2.038 err={0: 0.774, 1: 0.653, 2: 0.389, 3: 0.303} dmg={0: 0.0, 1: 0.091, 2: 0.127, 3: 0.116}
+V1_standard budget 0.25: damage-err delta=+0.0883 ci=[-0.0256, 0.203] askdiff=-0.0003 sd=3.401 err={0: 0.774, 1: 0.653, 2: 0.389, 3: 0.303} dmg={0: 0.0, 1: 0.091, 2: 0.127, 3: 0.116}
+V2_chain_only budget 0.15: damage-err delta=-0.0380 ci=[-0.17, 0.0859] askdiff=+0.0011 sd=3.802 err={0: 0.802, 1: 0.661, 2: 0.391, 3: 0.303} dmg={0: 0.0, 1: 0.149, 2: 0.166, 3: 0.123}
+V2_chain_only budget 0.1: damage-err delta=+0.0782 ci=[-0.0381, 0.1798] askdiff=-0.0016 sd=3.182 err={0: 0.802, 1: 0.661, 2: 0.391, 3: 0.303} dmg={0: 0.0, 1: 0.149, 2: 0.166, 3: 0.123}
+V2_chain_only budget 0.25: damage-err delta=+0.0609 ci=[-0.083, 0.198] askdiff=+0.0005 sd=4.145 err={0: 0.802, 1: 0.661, 2: 0.391, 3: 0.303} dmg={0: 0.0, 1: 0.149, 2: 0.166, 3: 0.123}
+V3_title_only budget 0.15: damage-err delta=+0.0000 ci=[0.0, 0.0] askdiff=+0.0000 sd=0.000 err={0: 0.791, 1: 0.74, 2: 0.449, 3: 0.356} dmg={0: 0.0, 1: 0.0, 2: 0.0, 3: 0.0}
+V3_title_only budget 0.1: damage-err delta=+0.0000 ci=[0.0, 0.0] askdiff=+0.0000 sd=0.000 err={0: 0.791, 1: 0.74, 2: 0.449, 3: 0.356} dmg={0: 0.0, 1: 0.0, 2: 0.0, 3: 0.0}
+V3_title_only budget 0.25: damage-err delta=+0.0000 ci=[0.0, 0.0] askdiff=+0.0000 sd=0.000 err={0: 0.791, 1: 0.74, 2: 0.449, 3: 0.356} dmg={0: 0.0, 1: 0.0, 2: 0.0, 3: 0.0}
+2hop V1 budget 0.15: damage-err delta=+0.0179 ci=[-0.0284, 0.0602]
+2hop V1 budget 0.1: damage-err delta=-0.0037 ci=[-0.0303, 0.0211]
+2hop V1 budget 0.25: damage-err delta=+0.0029 ci=[-0.0514, 0.0545]
+wrote results_a.json

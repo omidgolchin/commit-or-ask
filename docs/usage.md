@@ -130,17 +130,22 @@ it cannot enforce the split: nothing stops `fit()` on test data.
 ## Sequential episodes
 For multi-step agents, `SequentialGate` allocates an ask budget
 across steps. No policy wins everywhere: `policy="estimated"`
-(weights from calibration error rates/damage) helped where
-per-step error rates differed strongly (HotpotQA experiments),
-while position-allocated wins where damage compounds by position
-(the library simulator, where estimated lost to allocated by
-+0.90 [0.61, 1.20]). The damage factor alone, ablated against
-`policy="estimated_error"` (err-only weights), helped under
-strong synthetic contamination and added nothing on HotpotQA;
-`estimated_vs_estimated_error` runs that contrast on your data.
-Compare policies on your calibration episodes before choosing;
-full condition map, results and limits in `docs/sequential.md`,
-evidence in `experiments/`.
+(weights from calibration error rates and damage — by default
+difficulty-adjusted cumulative excess downstream wrongs, which
+can exceed 1; `damage_estimator="next_step"` is the legacy
+lag-1 estimator) helped where per-step error rates differed
+strongly (HotpotQA experiments, err-only weighting carrying the
+win), while position-allocated can win where damage compounds
+by position (the library simulator, where estimated with legacy
+damage lost to allocated by +0.90 [0.61, 1.20]). The damage
+factor alone, ablated against `policy="estimated_error"`
+(err-only weights), helped a lot under strong synthetic
+contamination but has no demonstrated value on real data
+(MuSiQue +0.046/episode vs err-only, HotpotQA +0.001, intervals
+including 0); `estimated_vs_estimated_error` runs that contrast
+on your data. Compare policies on your calibration episodes
+before choosing; full condition map, results and limits in
+`docs/sequential.md`, evidence in `experiments/`.
 
 ## Limits
 See "Honest limits" in the README before believing a number:

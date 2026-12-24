@@ -833,14 +833,23 @@ result = evaluate_sequential(gate, test_episodes)
 No policy wins everywhere:
 estimated weights helped where per-step error rates differed
 strongly (HotpotQA: −0.312 [−0.475, −0.147] vs independent, where
-position allocation failed at +0.093), while position allocation
-wins where damage compounds by position — on this library's own
-simulator estimated lost to allocated by +0.90 [0.61, 1.20]. The
-`(1 + damage)` factor itself, ablated against err-only weights
-(2026-12-22), helped under strong synthetic contamination
-(−0.12/episode at contamination 1.0, dose-response monotone) and
-added nothing on HotpotQA (+0.012, CI includes 0; err-only
-carried the win) — run `estimated_vs_estimated_error` on your
+position allocation failed at +0.093; err-only weighting carried
+that win), while position allocation can win where damage
+compounds by position — on this library's own simulator with
+the legacy next-step damage estimator, estimated lost to
+allocated by +0.90 [0.61, 1.20]. Damage is now estimated by
+default as difficulty-adjusted cumulative excess downstream
+wrongs (`damage_estimator="adjusted_cumulative"`, summed over
+lags, floored at 0, capped at steps remaining, so it can exceed
+1; `"next_step"` keeps the legacy lag-1 estimator; either way it
+is associational, not causal). The `(1 + damage)` factor itself,
+ablated against err-only weights (2026-12-23), helped a lot
+under strong synthetic contamination (−0.57/episode at
+contamination 1.0 on fresh seeds, vs −0.11 for the legacy term)
+but still has no demonstrated value on real data: versus
+err-only it point-hurt on MuSiQue 3–4-hop retrieval
+(+0.046/episode, CI includes 0) and was near zero on HotpotQA
+(+0.001) — run `estimated_vs_estimated_error` on your
 own episodes before trusting it.
 Full results, condition map both ways, loss-model disclosure and
 limits: `docs/sequential.md`; scripts/protocols/reports in

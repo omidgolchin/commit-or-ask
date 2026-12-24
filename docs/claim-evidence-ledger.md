@@ -15,14 +15,15 @@ rest on the recorded protocols/reports in `experiments/`.
 | Worked example table (ΔL −0.269/−1.898/−11.579, AUROC 0.907, error 12.2%) | `examples/synthetic_example.py` | Re-run 2026-12-21 in fresh venv: exact match to README table |
 | Sample size ~750 committed / ~890 total (2% ±1pt, 85% coverage) | `n_for_selective_risk` | Unit-tested; formula in `gate.py` |
 | Synthetic sequential: allocated − independent −0.47 [−0.70, −0.23], dose-response −0.19/−0.25/−0.47/−0.80 | `experiments/sequential_results.json`, protocol + addenda | Reproduce primary arm: calibration `make_latent_episodes(3000, seed=20261220)` → `latent_to_episodes(..., contamination=0.6)`, `SequentialGate(cost_ratio=20, propagation=0.5).fit(cal, ask_budget=0.15)`, test `make_latent_episodes(6000, seed=20261221)`, `compare_policies_simulated(..., contamination=0.6, n_boot=2000, seed=7)` → −0.469 [−0.697, −0.231], exact vs stored JSON (re-run 2026-12-21) |
-| Simulator estimated − allocated +0.90 [0.61, 1.20] (seed 2; +0.98/+0.72 seeds 3–4), estimated − independent +0.21 [0.050, 0.392] | Library simulator: calibration seed 1 (3,000 episodes, contamination 0.6), `SequentialGate(cost_ratio=20).fit(ask_budget=0.15)`, test seeds 2–4 (6,000 episodes), `n_boot=2000, seed=0` | External review 2026-12-21; disclosed in `docs/sequential.md` |
+| Simulator estimated − allocated +0.90 [0.61, 1.20] (seed 2; +0.98/+0.72 seeds 3–4), estimated − independent +0.21 [0.050, 0.392] (legacy next-step damage) | Library simulator: calibration seed 1 (3,000 episodes, contamination 0.6), `SequentialGate(cost_ratio=20, damage_estimator="next_step").fit(ask_budget=0.15)`, test seeds 2–4 (6,000 episodes), `n_boot=2000, seed=0` | External review 2026-12-21; disclosed in `docs/sequential.md` as the legacy-estimator result |
 | Matched-calibration control −0.02, dose-response −0.02/−0.26/−0.44/−0.63 | `experiments/PROTOCOL_ADDENDUM2_2026-12-20.md` | Post-hoc, labelled as such in docs/sequential.md |
 | HotpotQA position allocation +0.093 [−0.018, +0.206] | `experiments/hotpotqa/REPORT_2026-12-21.md` | As recorded in the experiment report (experiment loss model, not the library's; see README disclosure) |
 | HotpotQA estimated allocation −0.312 [−0.475, −0.147] (TF-IDF), −0.547 [−0.708, −0.381] (MiniLM) | `experiments/sequential-three/REPORT_1_estimated_weight.md`, `experiments/sequential-three/REPORT_3_minilm.md` | As recorded in the experiment reports (experiment loss model; see README disclosure) |
 | tau-bench observational +0.205 [−0.051, +0.599], underpowered | `experiments/sequential-three/REPORT_2_taubench.md` | Accounting only; limits stated in README |
 | 98 tests pass | `tests/` | Re-run 2026-12-21 after external-review fixes: 98 passed |
 | CLI example report (AUROC 0.835, budget ΔL −1.094 priced at cost ratio 20) | `examples/logged_scores.csv` (synthetic) | Re-run after the checker-defect fix pass: AUROC and budget ΔL unchanged; chosen-ratio row and pricing now stated in the report |
-| Damage factor vs err-only: synthetic dose-response +0.006 at contamination 0 to -0.207 at 2.0; HotpotQA +0.012 [-0.019, +0.044] | `experiments/verification-2026-12-22/sequential-damage.md` + result JSONs | Protocol frozen pre-run in same directory; paired episodes, cluster bootstrap, matched ask rates |
+| Damage factor vs err-only (legacy next-step): synthetic dose-response +0.006 at contamination 0 to -0.207 at 2.0; HotpotQA +0.012 [-0.019, +0.044] | `experiments/verification-2026-12-22/sequential-damage.md` + result JSONs | Protocol frozen pre-run in same directory; paired episodes, cluster bootstrap, matched ask rates |
+| Adjusted-cumulative damage (default since 2026-12-23) vs err-only: fresh-seed simulator -0.573 at contamination 1.0 / -0.708 at 2.0 (legacy -0.112 / -0.215), c=0 +0.005, pooled confounded +0.018 vs legacy +0.021; MuSiQue +0.046 [-0.055, +0.141] and vs legacy +0.006 [-0.028, +0.041] (pilot precision); HotpotQA +0.001 [-0.015, +0.016]; SE-guarded variant rejected under frozen gate, not shipped | `experiments/sequential-damage-real-2026-12-23/REPORT_C.md` + `REPORT_D.md` (+ result JSONs, `verify_d.py`) | Adoption criteria frozen pre-run in both arms (REPORT_C five criteria, REPORT_D D1-D6); paired episodes, cluster bootstrap, matched ask rates; estimator definition hand-checked in `tests/test_sequential_estimated.py` |
 | Temperature: held-out NLL -0.17..-0.90, ECE collapse, no delta_L benefit (4 real sources) | `experiments/verification-2026-12-22/temperature.md` + `temperature_results.json` | Decision rule frozen pre-run; T fitted on calibration half only, paired bootstrap |
 | Score-free agreement: AUROC n=10 calibrated 0.861/0.791/0.614/0.688 vs scores 0.879/0.791/0.637/0.677 (BANKING77/AG News/FEVER/HotpotQA); budget delta_L degrades more (tie undershoot); weak text AUROC 0.50-0.53 | `experiments/scorefree-2026-12-22/REPORT.md` + `results.json` | Protocol frozen pre-run; scores hidden, labels resampled, 5 replicates; candidate="first" arm added after first run, disclosed in protocol addendum |
 | Set-valued coverage budget delta_L -1.704/-0.953/-0.318 (HotpotQA top-2/BANKING77 top-3/FEVER top-2, ask_budget=0.10 priced at 20, loss=missing), beating random matched-rate each time; set_margin AUROC 0.715 HotpotQA but 0.152/0.451 inverted on saturated NB (BANKING77/FEVER) | `experiments/setvalued-2026-12-22/REPORT.md` + `results.json` | Protocol frozen pre-run; top-k caps at candidate count and default-signal change to coverage disclosed in protocol addenda; exact/any_false distinct-mode evidence only from HotpotQA top-1 any_false secondary arm |
@@ -45,9 +46,10 @@ rest on the recorded protocols/reports in `experiments/`.
 
 Unverified / not claimed: any effect on a real deployed system;
 downstream-damage weighting benefit on real data (ablated
-2026-12-22: none demonstrated on HotpotQA); live multi-step
-benefit. These are stated as limits in the README, not smoothed
-over.
+2026-12-22/23 under both estimators: none demonstrated on
+HotpotQA or MuSiQue, point estimates against the term);
+live multi-step benefit. These are stated as limits in the
+README, not smoothed over.
 
 Partial-use claims are behavioural, not empirical: triage/flags
 rank by signal and are labelled suspicion/workload only; no
