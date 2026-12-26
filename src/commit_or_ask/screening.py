@@ -13,8 +13,10 @@ This module prices that different ask:
   caller's own model (any regressor / surrogate / expert prior).
 - A decision threshold ``tau`` defines acceptance (property at
   least tau; flip signs for at-most). Payoff of accepting a
-  candidate whose true value is v is max(v - tau, 0) in the
-  caller's payoff units; rejecting pays 0. Declared, not assumed:
+  candidate whose true value is v is v - tau in the caller's
+  payoff units (negative below tau); rejecting pays 0, so the
+  prior decision payoff is max(mean - tau, 0) and E[max(v-tau,0)]
+  is the option value a perfect test unlocks. Declared, not assumed:
   if the payoff shape is different, this module does not apply.
 - ``value_of_test`` computes EVSI (expected value of sample
   information) for one noisy test: how much the expected payoff
@@ -81,12 +83,15 @@ it versus committing on the prediction?"
 """
 
 import math
+import operator
 import random
+import warnings
+from array import array
 from dataclasses import dataclass
 
 SCREENING_CAVEAT = (
     "VoI prices the caller's predictive mean/sd and declared "
-    "payoff shape max(v-tau,0); correlation is only the declared "
+    "payoff shape v-tau for accept, 0 for reject; correlation is only the declared "
     "group factor (shared_sd), so undeclared correlation still "
     "overstates batch value. Stopping is one-step lookahead, not "
     "Bellman-optimal. This is not Bayesian optimisation: no "
@@ -287,11 +292,20 @@ class ScreeningSession:
     Cost: marginal() is O(group size); a greedy round over the
     pool is O(pool x group size). Families are normally small;
     a single group of thousands makes greedy quadratic in pool
-    size per pick -- split such pools or cap the group.
+    size per pick -- split such pools or cap the group. The
+    family covariance is a dense G x G matrix (array('d') rows,
+    8 bytes per entry): construction warns above
+    FAMILY_WARN_SIZE members and refuses above max_family_size
+    (default 10000, ~800 MB of matrix) instead of dying in the
+    allocator; pass max_family_size=None only if the memory is
+    really there. Candidates outside a correlated family carry
+    a scalar variance, no matrix at all.
     """
 
+    FAMILY_WARN_SIZE = 500
+
     def __init__(self, candidates, tau, test_sd=0.0,
-                 cost_in_payoff=0.0):
+                 cost_in_payoff=0.0, max_family_size=10000):
         if test_sd < 0:
             raise ValueError("test_sd must be >= 0")
         self.candidates = list(candidates)
@@ -305,32 +319,59 @@ class ScreeningSession:
         self._planned_var = [0.0] * len(self.candidates)
         self.spent = 0.0
         self.history = []
-        # Covariance blocks: one per group with shared_sd > 0,
-        # singletons otherwise. _block_of[i] = (indices, matrix,
-        # position of i). Matrices are mutated in place.
+        # Covariance blocks: one per group with shared_sd > 0.
+        # _block_of[i] = (indices, matrix, position of i) for a
+        # family member, None for a singleton, whose variance
+        # lives in _var[i] (a 1x1 list-of-lists per candidate
+        # was most of the construction cost on independent
+        # pools). Family matrices are array('d') rows mutated
+        # in place: 8 bytes/entry instead of a float object
+        # plus a list slot (~36).
         self._block_of = [None] * len(self.candidates)
+        self._var = [float(c.sd) ** 2 for c in self.candidates]
         groups = {}
         for i, c in enumerate(self.candidates):
             if c.group is not None and c.shared_sd > 0:
                 groups.setdefault(c.group, []).append(i)
-        grouped = set()
-        for idxs in groups.values():
+        for group, idxs in groups.items():
             if len(idxs) < 2:
                 continue
-            mat = [[(self.candidates[a].sd ** 2 if a == b else
-                     self.candidates[a].shared_sd
-                     * self.candidates[b].shared_sd)
-                    for b in idxs] for a in idxs]
+            size = len(idxs)
+            if max_family_size is not None \
+                    and size > max_family_size:
+                raise ValueError(
+                    "correlated family %r has %d members; its "
+                    "dense covariance matrix alone would be "
+                    "~%.0f MB and greedy pricing is quadratic "
+                    "in family size. Split the family, declare "
+                    "a smaller shared_sd group, or pass "
+                    "max_family_size=None if the memory is "
+                    "really available"
+                    % (group, size, size * size * 8 / 1e6))
+            if size > self.FAMILY_WARN_SIZE:
+                warnings.warn(
+                    "correlated family %r has %d members: dense "
+                    "covariance ~%.0f MB and greedy pricing "
+                    "quadratic in family size per pick; split "
+                    "the family if this was not intended"
+                    % (group, size, size * size * 8 / 1e6),
+                    UserWarning, stacklevel=2)
+            shared = [self.candidates[i].shared_sd for i in idxs]
+            mat = []
+            for pos_a, a in enumerate(idxs):
+                row = array("d", (shared[pos_a] * shared[pos_b]
+                                  for pos_b in range(size)))
+                row[pos_a] = self.candidates[a].sd ** 2
+                mat.append(row)
             for pos, i in enumerate(idxs):
                 self._block_of[i] = (idxs, mat, pos)
-                grouped.add(i)
-        for i, c in enumerate(self.candidates):
-            if i not in grouped:
-                self._block_of[i] = ([i], [[c.sd ** 2]], 0)
 
     # -- state queries -------------------------------------------------
     def posterior_sd(self, index):
-        idxs, mat, pos = self._block_of[index]
+        block = self._block_of[index]
+        if block is None:
+            return math.sqrt(max(self._var[index], 0.0))
+        _idxs, mat, pos = block
         return math.sqrt(max(mat[pos][pos], 0.0))
 
     def expected_payoff(self):
@@ -350,47 +391,74 @@ class ScreeningSession:
         return index in self._tested_set
 
     # -- pricing -------------------------------------------------------
+    def _marginal_values(self, index, baseline=None):
+        """(evsi, own, spillover, net, score) for testing index
+        next. Tuple form: next_test prices the whole pool per
+        pick and building a dict per candidate per pick was a
+        measurable share of greedy selection."""
+        block = self._block_of[index]
+        own = spill = 0.0
+        if block is None:
+            var = self._var[index]
+            denom = var + self.test_sd ** 2
+            if denom > 0 and var != 0.0:
+                pv = self._planned_var[index]
+                base = baseline[index] if baseline is not None \
+                    else _expected_payoff(
+                        self.means[index], math.sqrt(pv), self.tau)
+                own = _expected_payoff(
+                    self.means[index],
+                    math.sqrt(pv + var * var / denom),
+                    self.tau) - base
+        else:
+            idxs, mat, pos = block
+            denom = mat[pos][pos] + self.test_sd ** 2
+            if denom > 0:
+                means = self.means
+                planned = self._planned_var
+                tau = self.tau
+                sqrt = math.sqrt
+                for p, i in enumerate(idxs):
+                    cov = mat[p][pos]
+                    if cov == 0.0:
+                        continue
+                    delta_var = cov * cov / denom
+                    pv = planned[i]
+                    base = baseline[i] if baseline is not None \
+                        else _expected_payoff(
+                            means[i], sqrt(pv), tau)
+                    gain = _expected_payoff(
+                        means[i], sqrt(pv + delta_var), tau) - base
+                    if i == index:
+                        own = gain
+                    else:
+                        spill += gain
+        evsi = own + spill
+        cost = self.candidates[index].cost
+        cost_payoff = self.cost_in_payoff * cost
+        net = evsi - cost_payoff
+        return evsi, own, spill, net, net / cost
+
     def marginal(self, index, _baseline=None):
         """Conditional EVSI of testing ``index`` next (own +
         spillover), net of its cost in payoff units."""
         if index in self._tested_set:
             raise ValueError("candidate %r already tested/planned"
                              % (index,))
-        idxs, mat, pos = self._block_of[index]
-        denom = mat[pos][pos] + self.test_sd ** 2
-        own = spill = 0.0
-        if denom > 0:
-            for p, i in enumerate(idxs):
-                cov = mat[p][pos]
-                if cov == 0.0:
-                    continue
-                delta_var = cov * cov / denom
-                pv = self._planned_var[i]
-                base = _baseline[i] if _baseline is not None \
-                    else _expected_payoff(self.means[i],
-                                          math.sqrt(pv), self.tau)
-                gain = _expected_payoff(
-                    self.means[i], math.sqrt(pv + delta_var),
-                    self.tau) - base
-                if i == index:
-                    own = gain
-                else:
-                    spill += gain
-        evsi = own + spill
-        cost_payoff = self.cost_in_payoff \
-            * self.candidates[index].cost
+        evsi, own, spill, net, score = self._marginal_values(
+            index, _baseline)
+        candidate = self.candidates[index]
         return {
             "index": index,
-            "label": self.candidates[index].label,
+            "label": candidate.label,
             "evsi": evsi,
             "own_evsi": own,
             "spillover_evsi": spill,
-            "net": evsi - cost_payoff,
-            "cost": self.candidates[index].cost,
-            "cost_payoff": cost_payoff,
-            "score": (evsi - cost_payoff)
-                     / self.candidates[index].cost,
-            "group": self.candidates[index].group,
+            "net": net,
+            "cost": candidate.cost,
+            "cost_payoff": self.cost_in_payoff * candidate.cost,
+            "score": score,
+            "group": candidate.group,
         }
 
     def next_test(self, budget_remaining=None, max_per_group=None,
@@ -414,15 +482,16 @@ class ScreeningSession:
         baseline = [_expected_payoff(m, math.sqrt(pv), self.tau)
                     for m, pv in zip(self.means,
                                      self._planned_var)]
+        # (index, evsi, own, spill, net, score) tuples; the
+        # public dict is built once, for the winner.
         best = None        # best score among affordable picks
                            # whose net clears min_net
         best_any = None    # best ignoring budget (for the reason)
-        any_left = False
-        any_uncapped = False
-        any_affordable = False
         best_affordable = None  # highest net among affordable
+        any_left = any_uncapped = any_affordable = False
+        tested_set = self._tested_set
         for i, c in enumerate(self.candidates):
-            if i in self._tested_set:
+            if i in tested_set:
                 continue
             any_left = True
             if max_per_group is not None and c.group is not None \
@@ -430,22 +499,22 @@ class ScreeningSession:
                     >= max_per_group:
                 continue
             any_uncapped = True
-            m = self.marginal(i, _baseline=baseline)
-            if best_any is None or m["score"] > best_any["score"]:
-                best_any = m
+            values = self._marginal_values(i, baseline)
+            entry = (i,) + values
+            if best_any is None or values[4] > best_any[5]:
+                best_any = entry
             if budget_remaining is not None \
                     and c.cost > budget_remaining:
                 continue
             any_affordable = True
             if best_affordable is None \
-                    or m["net"] > best_affordable["net"]:
-                best_affordable = m
-            if m["net"] > min_net and (best is None
-                                       or m["score"]
-                                       > best["score"]):
-                best = m
+                    or values[3] > best_affordable[4]:
+                best_affordable = entry
+            if values[3] > min_net and (best is None
+                                        or values[4] > best[5]):
+                best = entry
         if best is not None:
-            out = dict(best)
+            out = self.marginal(best[0], _baseline=baseline)
             out["stop_reason"] = None
             out["caveat"] = SCREENING_CAVEAT
             return out
@@ -457,14 +526,24 @@ class ScreeningSession:
             reason = "budget_exhausted"
         else:
             reason = "voi_below_cost"
+        chosen = best_affordable \
+            if best_affordable is not None else best_any
         return {"index": None, "stop_reason": reason,
-                "best_marginal": best_affordable
-                if best_affordable is not None else best_any,
+                "best_marginal": (self.marginal(
+                    chosen[0], _baseline=baseline)
+                    if chosen is not None else None),
                 "min_net": min_net, "caveat": SCREENING_CAVEAT}
 
     # -- consuming tests ------------------------------------------------
     def _consume_covariance(self, index):
-        idxs, mat, pos = self._block_of[index]
+        block = self._block_of[index]
+        if block is None:
+            var = self._var[index]
+            denom = var + self.test_sd ** 2
+            if denom > 0:
+                self._var[index] = max(var - var * var / denom, 0.0)
+            return [index], [var], denom
+        idxs, mat, pos = block
         denom = mat[pos][pos] + self.test_sd ** 2
         col = [mat[p][pos] for p in range(len(idxs))]
         if denom <= 0:
@@ -781,9 +860,21 @@ def sequential_screen(candidates, tau, observe, budget=None,
     }
 
 
+def _adaptive_n_random(n_candidates):
+    """Default random-control replicates for a pool this size.
+
+    500 replicates while the pool is small; beyond that the
+    count scales down so replicates x pool stays near a
+    million candidate-visits, floored at 20 (a median of 20 is
+    coarse, and the count is reported so it can be read as
+    such). An explicit n_random is always respected.
+    """
+    return max(20, min(500, 1000000 // max(1, n_candidates)))
+
+
 def evaluate_screening(candidates, tau, budget, test_sd=0.0,
                        cost_in_payoff=0.0, strategies=("voi", "mean",
-                       "ucb", "uncertainty"), n_random=500, seed=0,
+                       "ucb", "uncertainty"), n_random=None, seed=0,
                        max_per_group=None):
     """Realised payoff of batch strategies on candidates whose
     true_value is known (held-out / simulation evaluation only).
@@ -800,23 +891,87 @@ def evaluate_screening(candidates, tau, budget, test_sd=0.0,
     feasible batches at the same budget, median reported.
     This evaluates selection on one pool; replicate pools for
     intervals (the experiment scripts do).
+
+    n_random=None (default) adapts the replicate count to pool
+    size (500 up to 2k candidates, scaling down to a floor of
+    20; the count used is reported as
+    random_median["n_random"]). The old fixed default of 500
+    replicates, each shuffling and rescanning the whole pool
+    and rebuilding a full ScreeningSession, cost ~14 s CPU at
+    10k candidates and ~140 s at 100k. An explicit n_random is
+    respected exactly; n_random=0 skips the control
+    (random_median payoff None) instead of crashing. Payoffs
+    are computed from the affected candidates only (tested +
+    family mates) against the no-test baseline, and the random
+    fill scan stops once nothing further fits the budget;
+    neither changes the payoff distribution, and the seeded
+    noise draws keep their order.
     """
+    candidates = list(candidates)
     if any(c.true_value is None for c in candidates):
         raise ValueError("evaluate_screening needs true_value on "
                          "every candidate (evaluation only)")
+    if n_random is None:
+        n_random = _adaptive_n_random(len(candidates))
+    else:
+        if isinstance(n_random, bool) \
+                or type(n_random).__name__ == "bool_":
+            raise ValueError("n_random must be a non-negative "
+                             "integer or None")
+        try:
+            n_random = operator.index(n_random)
+        except TypeError:
+            raise ValueError("n_random must be a non-negative "
+                             "integer or None, got %r"
+                             % (n_random,))
+        if n_random < 0:
+            raise ValueError("n_random must be >= 0 (0 skips the "
+                             "random control), got %r" % (n_random,))
     rng = random.Random(seed)
+    n = len(candidates)
+    # Family mates per candidate (only correlated groups move
+    # when a mate is tested), and the no-test baseline payoff
+    # with each candidate's prior contribution to it.
+    families = {}
+    for i, c in enumerate(candidates):
+        if c.group is not None and c.shared_sd > 0:
+            families.setdefault(c.group, []).append(i)
+    mates_of = {}
+    for idxs in families.values():
+        if len(idxs) >= 2:
+            for i in idxs:
+                mates_of[i] = idxs
+    prior_contrib = [
+        (c.true_value - tau) if c.mean > tau else 0.0
+        for c in candidates]
+    baseline_payoff = sum(prior_contrib)
 
     def payoff(selected):
-        session = ScreeningSession(candidates, tau,
-                                   test_sd=test_sd,
-                                   cost_in_payoff=cost_in_payoff)
+        if not selected:
+            return baseline_payoff
+        # Measurements first, in selected order: the seeded
+        # noise sequence matches the old record-as-you-go form.
+        measured = [
+            candidates[i].true_value
+            + (rng.gauss(0, test_sd) if test_sd else 0.0)
+            for i in selected]
+        affected = set(selected)
         for i in selected:
-            measured = candidates[i].true_value \
-                + (rng.gauss(0, test_sd) if test_sd else 0.0)
-            session.record(i, measured)
-        total = -cost_in_payoff * session.spent
-        for i, accept in enumerate(session.decisions()):
-            if accept:
+            mates = mates_of.get(i)
+            if mates:
+                affected.update(mates)
+        affected = sorted(affected)
+        position = {i: pos for pos, i in enumerate(affected)}
+        session = ScreeningSession(
+            [candidates[i] for i in affected], tau,
+            test_sd=test_sd, cost_in_payoff=cost_in_payoff)
+        for i, value in zip(selected, measured):
+            session.record(position[i], value)
+        total = baseline_payoff \
+            - cost_in_payoff * session.spent
+        for pos, i in enumerate(affected):
+            total -= prior_contrib[i]
+            if session.means[pos] > tau:
                 total += candidates[i].true_value - tau
         return total
 
@@ -832,19 +987,29 @@ def evaluate_screening(candidates, tau, budget, test_sd=0.0,
     # No-test baseline: commit on predictions.
     out["no_test"] = {"payoff": payoff([]), "n_tested": 0,
                       "total_cost": 0.0}
-    rand = []
-    idx = list(range(len(candidates)))
-    for _ in range(n_random):
-        rng.shuffle(idx)
-        sel, spent = [], 0.0
-        for i in idx:
-            if spent + candidates[i].cost <= budget:
-                sel.append(i)
-                spent += candidates[i].cost
-        rand.append(payoff(sel))
-    rand.sort()
-    out["random_median"] = {"payoff": rand[len(rand) // 2],
-                            "n_tested": None, "total_cost": budget}
+    if n_random == 0:
+        out["random_median"] = {"payoff": None, "n_tested": None,
+                                "total_cost": budget,
+                                "n_random": 0}
+    else:
+        rand = []
+        idx = list(range(n))
+        min_cost = min((c.cost for c in candidates), default=0.0)
+        costs = [c.cost for c in candidates]
+        for _ in range(n_random):
+            rng.shuffle(idx)
+            sel, spent = [], 0.0
+            for i in idx:
+                if spent + costs[i] <= budget:
+                    sel.append(i)
+                    spent += costs[i]
+                    if spent + min_cost > budget:
+                        break
+            rand.append(payoff(sel))
+        rand.sort()
+        out["random_median"] = {
+            "payoff": rand[len(rand) // 2], "n_tested": None,
+            "total_cost": budget, "n_random": n_random}
     out["caveat"] = SCREENING_CAVEAT
     return out
 

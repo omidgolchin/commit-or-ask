@@ -24,8 +24,13 @@ out = evaluate_group_gate(fit, test_cases, test_gold, test_groups)
 Per-group threshold = least-asking threshold meeting the declared
 wrong-commit ceiling on calibration. Small groups get the overall
 threshold and are named; unseen groups at evaluation likewise.
-Calibration constraints do not guarantee held-out rates — the
-evaluation reports the gap and per-group ceiling compliance.
+Calibration constraints do not guarantee held-out rates: the
+per-group ceiling is met on calibration point estimates, with
+no finite-sample guarantee per group (small groups have the
+noisiest estimates, which is where a guarantee would matter
+most; certified subgroup risk control is Learn-then-Test /
+conformal territory, not this door). The evaluation reports the
+gap and per-group ceiling compliance held-out.
 
 Governance: group definitions and whether per-group thresholds
 are permissible are your decision; in regulated settings this may

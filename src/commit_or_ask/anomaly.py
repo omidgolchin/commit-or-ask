@@ -53,6 +53,7 @@ directly cosine-near their originals).
 
 import bisect
 import math
+from array import array
 import operator
 import warnings
 from collections import defaultdict
@@ -208,31 +209,65 @@ def _fmt(value):
 
 
 class _Case(object):
-    __slots__ = ("index", "values", "labels", "tokens", "probs",
+    # Memory diet (2026-12-24): raw values and the full probs
+    # list are not retained -- everything downstream needs only
+    # n_candidates, ranked order, and probs in ranked order.
+    # Token tuples and label lists are interned through the
+    # shared caches: a flat-label batch used to retain a fresh
+    # tuple of ("label", x) tuples and a fresh label list per
+    # case. exact_key is one flat tuple, not a tuple of pairs.
+    __slots__ = ("index", "n_candidates", "labels", "tokens",
                  "margin", "top1", "choice", "runner_up", "ranked",
+                 "ranked_probs",
                  "top1_prob", "margin_prob", "perfect_margin",
                  "perfect_top1", "vec", "norm", "mask",
                  "unit_top", "unit_runner", "unit_third",
                  "exact_key", "pattern_key")
 
     def __init__(self, index, values, labels, score_type,
-                 duplicate_decimals, pattern_decimals, order_cache):
+                 duplicate_decimals, pattern_decimals, caches):
         self.index = index
-        self.values = values
-        self.labels = labels
+        self.n_candidates = len(values)
         if labels is not None:
-            self.tokens = tuple(_label_token(lab) for lab in labels)
+            try:
+                label_key = tuple(labels)
+                hash(label_key)
+            except TypeError:
+                label_key = None
+            if label_key is not None:
+                shared = caches["labels"].get(label_key)
+                if shared is None:
+                    caches["labels"][label_key] = labels
+                    shared = labels
+                labels = shared
+                token_key = ("labels", label_key)
+            else:
+                token_key = None
+            self.labels = labels
+            tokens = caches["tokens"].get(token_key) \
+                if token_key is not None else None
+            if tokens is None:
+                tokens = tuple(_label_token(lab) for lab in labels)
+                if token_key is not None:
+                    caches["tokens"][token_key] = tokens
+            self.tokens = tokens
         else:
-            self.tokens = tuple(("index", i)
-                                for i in range(len(values)))
+            self.labels = None
+            token_key = ("index", len(values))
+            tokens = caches["tokens"].get(token_key)
+            if tokens is None:
+                tokens = tuple(("index", i)
+                               for i in range(len(values)))
+                caches["tokens"][token_key] = tokens
+            self.tokens = tokens
         sig, probs = _signals_and_probs(values, score_type)
-        self.probs = probs
         self.margin = sig["margin"]
         self.top1 = sig["top1"]
         self.choice = sig["choice"]
         ranked = sorted(range(len(probs)),
                         key=lambda i: (-probs[i], i))
         self.ranked = tuple(ranked)
+        self.ranked_probs = tuple(probs[i] for i in ranked)
         self.runner_up = ranked[1]
         self.top1_prob = probs[ranked[0]]
         self.margin_prob = probs[ranked[0]] - probs[ranked[1]]
@@ -244,7 +279,7 @@ class _Case(object):
         # penalises differing candidate sets; an exact copy
         # shares its set and is unaffected. Stored as a dict
         # here; anomaly_flags densifies when the candidate
-        # universe is moderate.
+        # universe is moderate and cases cover much of it.
         centred = _centred_log_vector(values, probs, score_type)
         self.vec = dict(zip(self.tokens, centred))
         self.norm = math.sqrt(sum(v * v for v in centred))
@@ -267,20 +302,31 @@ class _Case(object):
         # candidate order in the log does not matter. The sorted
         # token order is cached per token tuple (flat-label
         # batches reuse one order).
-        order = order_cache.get(self.tokens)
+        order = caches["order"].get(self.tokens)
         if order is None:
             order = sorted(range(len(values)),
                            key=lambda i: repr(self.tokens[i]))
-            order_cache[self.tokens] = order
-        self.exact_key = tuple(
-            (self.tokens[i],
-             round(values[i], duplicate_decimals) + 0.0)
-            for i in order)
+            caches["order"][self.tokens] = order
+        flat = []
+        for i in order:
+            flat.append(self.tokens[i])
+            flat.append(round(values[i], duplicate_decimals) + 0.0)
+        self.exact_key = tuple(flat)
+        ranked_key = (id(self.tokens), self.ranked)
+        ranked_tokens = caches["ranked_tokens"].get(ranked_key)
+        if ranked_tokens is None:
+            ranked_tokens = tuple(self.tokens[i] for i in ranked)
+            caches["ranked_tokens"][ranked_key] = ranked_tokens
         self.pattern_key = (
-            tuple(self.tokens[i] for i in ranked),
-            tuple(round(probs[i], pattern_decimals) + 0.0
-                  for i in ranked),
+            ranked_tokens,
+            tuple(round(p, pattern_decimals) + 0.0
+                  for p in self.ranked_probs),
         )
+
+
+def _case_caches():
+    return {"order": {}, "tokens": {}, "labels": {},
+            "ranked_tokens": {}}
 
 
 def _near_pattern_eligible(case, policy):
@@ -289,32 +335,41 @@ def _near_pattern_eligible(case, policy):
         return True
     if policy == "never":
         return False
-    return len(case.values) > SMALL_CANDIDATE_MAX
+    return case.n_candidates > SMALL_CANDIDATE_MAX
 
 
 def _prepare_vectors(parsed):
     """Densify centred vectors when the candidate universe is
-    moderate: tuple dot products via sum(map(mul, ...)) run at
-    C speed, dict intersection does not. Missing candidates are
-    0 (the centre) in both representations. Returns
+    moderate and cases cover a good share of it: array('d')
+    dot products via sum(map(mul, ...)) run at C speed, dict
+    intersection does not. A top-k log over a 160-label
+    universe (k << universe) stays sparse instead: densifying
+    paid 160 slots per case for 6 real entries, in memory and
+    in dot-product length. Missing candidates are 0 (the
+    centre) in both representations. Returns
     (dense, aligned_all)."""
     universe = {}
+    total_tokens = 0
     for case in parsed:
+        total_tokens += len(case.tokens)
         for token in case.tokens:
             if token not in universe:
                 universe[token] = len(universe)
-    dense = len(universe) <= _DENSE_UNIVERSE_MAX
+    size = len(universe)
+    mean_tokens = total_tokens / len(parsed) if parsed else 0
+    dense = size <= _DENSE_UNIVERSE_MAX and (
+        mean_tokens * 2 >= size)
     aligned_all = dense and all(
-        len(case.tokens) == len(universe) for case in parsed)
+        len(case.tokens) == size for case in parsed)
     if dense:
         for case in parsed:
-            vec = [0.0] * len(universe)
+            vec = array("d", bytes(8 * size))
             mask = 0
             for token, value in case.vec.items():
                 pos = universe[token]
                 vec[pos] = value
                 mask |= 1 << pos
-            case.vec = tuple(vec)
+            case.vec = vec
             case.mask = mask
     return dense, aligned_all
 
@@ -343,13 +398,21 @@ def _partition_leaves(members, features, leaf_size):
         if len(group) <= leaf_size:
             leaves.append(group)
             continue
+        first = features[group[0]]
+        lo = list(first)
+        hi = list(first)
+        for i in group[1:]:
+            row = features[i]
+            for d, value in enumerate(row):
+                if value < lo[d]:
+                    lo[d] = value
+                if value > hi[d]:
+                    hi[d] = value
         dim = 0
         widest = -1.0
-        for d in range(len(features[group[0]])):
-            lo = min(features[i][d] for i in group)
-            hi = max(features[i][d] for i in group)
-            if hi - lo > widest:
-                widest = hi - lo
+        for d in range(len(first)):
+            if hi[d] - lo[d] > widest:
+                widest = hi[d] - lo[d]
                 dim = d
         group.sort(key=lambda i: (features[i][dim], i))
         mid = len(group) // 2
@@ -389,8 +452,11 @@ def _near_candidate_pairs(parsed, eligible, budget):
     separated by a partition threshold and beyond the sorted
     window; those misses are stated wherever recall is stated.
 
-    Returns (pair_keys, diagnostics) with pair_keys a set of
-    i * n + j ints, i < j, n = len(parsed).
+    Returns (pair_keys, diagnostics) with pair_keys a sorted
+    list of unique i * n + j ints, i < j, n = len(parsed) --
+    a list, not a set of up to ~8n ints, which was one of the
+    largest retained structures at 100k cases; sorted order
+    also makes best-peer tie-breaking deterministic.
     """
     n = len(parsed)
     window, tree_budget = _neighbour_windows(budget)
@@ -401,10 +467,11 @@ def _near_candidate_pairs(parsed, eligible, budget):
         groups1[(case.tokens[case.choice],
                  case.tokens[case.runner_up])].append(i)
         top_groups[case.tokens[case.choice]].append(i)
-    pairs = set()
+    pairs = []
+    append_pair = pairs.append
 
     def add_pair(i, j):
-        pairs.add(i * n + j if i < j else j * n + i)
+        append_pair(i * n + j if i < j else j * n + i)
 
     for members in groups1.values():
         members.sort(key=lambda i: (parsed[i].perfect_margin,
@@ -414,7 +481,7 @@ def _near_candidate_pairs(parsed, eligible, budget):
                 add_pair(i, j)
     leaf_size = tree_budget + 1 if tree_budget else 0
     if tree_budget and eligible:
-        raw = {}
+        raw = [None] * n
         for i in eligible:
             case = parsed[i]
             raw[i] = (case.perfect_margin, case.perfect_top1,
@@ -433,14 +500,15 @@ def _near_candidate_pairs(parsed, eligible, budget):
             centres.append(_quantile(vals, 0.5))
             iqr = _quantile(vals, 0.75) - _quantile(vals, 0.25)
             scales.append(iqr / 1.349 if iqr > 0.0 else 0.0)
-        features = {
-            i: tuple(
+        features = [None] * n
+        for i in eligible:
+            features[i] = tuple(
                 max(-6.0, min(6.0,
                               (raw[i][d] - centres[d])
                               / scales[d]))
                 if scales[d] > 0.0 else 0.0
                 for d in range(dims))
-            for i in eligible}
+        del raw
         for members in top_groups.values():
             for leaf in _partition_leaves(members, features,
                                           leaf_size):
@@ -458,7 +526,14 @@ def _near_candidate_pairs(parsed, eligible, budget):
         "partition_leaf_size": leaf_size,
         "near_duplicate_eligible_cases": len(eligible),
     }
-    return pairs, diagnostics
+    pairs.sort()
+    unique = []
+    previous = None
+    for key in pairs:
+        if key != previous:
+            unique.append(key)
+            previous = key
+    return unique, diagnostics
 
 
 def _pair_cosine(case, other, dense, aligned_all):
@@ -647,17 +722,28 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
                 "case_ids must align with cases (%d vs %d)"
                 % (len(case_ids), n))
 
-    order_cache = {}
+    caches = _case_caches()
     parsed = [_Case(i, _as_list(scores), labels[i], score_type,
                     duplicate_decimals, pattern_decimals,
-                    order_cache)
+                    caches)
               for i, scores in enumerate(cases)]
+    del caches
 
     warnings_list = []
-    lengths = sorted(len(c.values) for c in parsed)
-    median_candidates = lengths[len(lengths) // 2] if lengths else 0
+    length_counts = {}
+    for c in parsed:
+        length_counts[c.n_candidates] = \
+            length_counts.get(c.n_candidates, 0) + 1
+    median_candidates = 0
+    seen_lengths = 0
+    for length in sorted(length_counts):
+        seen_lengths += length_counts[length]
+        if seen_lengths > len(parsed) // 2:
+            median_candidates = length
+            break
     n_low_candidate = sum(
-        1 for c in parsed if len(c.values) <= SMALL_CANDIDATE_MAX)
+        count for length, count in length_counts.items()
+        if length <= SMALL_CANDIDATE_MAX)
     eligible = [c.index for c in parsed
                 if _near_pattern_eligible(
                     c, small_candidate_policy)]
@@ -721,7 +807,7 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
         ref_values = [_as_list(s) for s in reference_cases]
         reference_source = "reference_cases"
     else:
-        ref_values = [c.values for c in parsed]
+        ref_values = None  # self-reference; count is n
         reference_source = "same batch (self-reference)"
         warnings_list.append(
             "no reference_cases: the batch is its own reference, "
@@ -733,7 +819,7 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
     ref_by_length = defaultdict(lambda: ([], []))
     pooled_margins, pooled_top1s = [], []
     if reference_cases is None:
-        ref_perfect = [(len(c.values), c.perfect_margin,
+        ref_perfect = [(c.n_candidates, c.perfect_margin,
                         c.perfect_top1) for c in parsed]
     else:
         ref_perfect = []
@@ -762,7 +848,7 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
     cuts = {}
     cut_rows = []
     perfect_skipped = False
-    for length in sorted(set(len(c.values) for c in parsed)):
+    for length in sorted(length_counts):
         margins, top1s = ref_by_length.get(length, ([], []))
         if len(margins) >= min_reference:
             basis = "reference stratum (%d candidates)" % length
@@ -811,7 +897,7 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
 
     # ---- suspiciously perfect margin / top1 --------------------
     for case in parsed:
-        cut = cuts[len(case.values)]
+        cut = cuts[case.n_candidates]
         if cut is None:
             continue
         margin_cut, top1_cut, ref_margins, ref_top1s, basis = cut
@@ -874,13 +960,20 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
                 "duplicate_decimals": duplicate_decimals,
             }, 1.0)
 
+    # Exact keys/grouping are dead weight from here on; drop
+    # them before the near-duplicate structures allocate.
+    del exact_groups
+    for case in parsed:
+        case.exact_key = None
+
     # ---- near-duplicate vectors (sorted neighbourhoods) ------
     dense, aligned_all = _prepare_vectors(parsed)
     pair_keys, near_diag = _near_candidate_pairs(
         parsed, eligible, max_representatives)
     comparisons = 0
-    # Per case: [best_cosine, best_peer, distinct matched peers].
-    near = [[0.0, None, 0] for _ in range(n)]
+    best_cosines = array("d", bytes(8 * n))
+    best_peers = [None] * n
+    match_counts = array("i", bytes(4 * n))
     for pair_key in pair_keys:
         i, j = divmod(pair_key, n)
         cos = _pair_cosine(parsed[i], parsed[j], dense,
@@ -889,15 +982,19 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
             continue
         comparisons += 1
         if cos >= near_duplicate_cosine:
-            near[i][2] += 1
-            near[j][2] += 1
-            for a, b in ((i, j), (j, i)):
-                entry = near[a]
-                if cos > entry[0]:
-                    entry[0] = cos
-                    entry[1] = b
+            match_counts[i] += 1
+            match_counts[j] += 1
+            if cos > best_cosines[i]:
+                best_cosines[i] = cos
+                best_peers[i] = j
+            if cos > best_cosines[j]:
+                best_cosines[j] = cos
+                best_peers[j] = i
+    del pair_keys
     for case in parsed:
-        best_cos, best_peer, match_count = near[case.index]
+        best_cos = best_cosines[case.index]
+        best_peer = best_peers[case.index]
+        match_count = match_counts[case.index]
         if best_peer is not None:
             add_flag(case.index, {
                 "kind": "near_duplicate_vector",
@@ -914,6 +1011,15 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
                 "match_count": match_count,
                 "near_duplicate_cosine": near_duplicate_cosine,
             }, best_cos)
+
+    # Vectors/tokens/rankings are done; only pattern_key and
+    # the row fields survive into pattern grouping and rows.
+    for case in parsed:
+        case.vec = None
+        case.mask = None
+        case.tokens = None
+        case.ranked = None
+        case.ranked_probs = None
 
     # ---- repeated identical patterns ---------------------------
     pattern_groups = defaultdict(list)
@@ -947,6 +1053,10 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
                 "peer_indices": peers,
                 "pattern_decimals": pattern_decimals,
             }, score)
+
+    del pattern_groups
+    for case in parsed:
+        case.pattern_key = None
 
     # ---- rows, review priority, summary ------------------------
     kind_order = {kind: pos for pos, kind in enumerate(ANOMALY_KINDS)}
@@ -987,10 +1097,13 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
             "caveat": ANOMALY_CAVEAT,
         })
 
-    by_kind = {}
-    for kind in ANOMALY_KINDS:
-        count = sum(1 for r in rows if kind in r["kinds"])
-        by_kind[kind] = {"count": count, "rate": count / n}
+    kind_counts = {kind: 0 for kind in ANOMALY_KINDS}
+    for case_flags in flags:
+        for flag in case_flags:
+            kind_counts[flag["kind"]] += 1
+    by_kind = {kind: {"count": kind_counts[kind],
+                      "rate": kind_counts[kind] / n}
+               for kind in ANOMALY_KINDS}
     summary = {
         "n": n,
         "n_flagged": len(flagged_indices),
@@ -998,7 +1111,7 @@ def anomaly_flags(cases, labels=None, reference_cases=None,
         "by_kind": by_kind,
         "reference": {
             "source": reference_source,
-            "n": len(ref_values),
+            "n": len(ref_values) if ref_values is not None else n,
             "quantile": quantile,
             "perfect_units": _PERFECT_UNITS[score_type],
             "cuts": cut_rows,
@@ -1109,10 +1222,11 @@ def calibrate_anomaly_thresholds(clean_cases, labels=None,
         raise ValueError("need at least one clean case")
     n = len(clean_cases)
     labels = _normalise_labels(labels, clean_cases)
-    order_cache = {}
+    caches = _case_caches()
     parsed = [_Case(i, _as_list(scores), labels[i], score_type,
-                    6, 3, order_cache)
+                    6, 3, caches)
               for i, scores in enumerate(clean_cases)]
+    del caches
     kind_budget = target_rate / 2.0
     warnings_list = [
         "calibration trusts the caller's assertion that these "
@@ -1132,10 +1246,10 @@ def calibrate_anomaly_thresholds(clean_cases, labels=None,
 
     candidate_counts = {}
     for case in parsed:
-        key = len(case.values)
+        key = case.n_candidates
         candidate_counts[key] = candidate_counts.get(key, 0) + 1
     low_indices = [c.index for c in parsed
-                   if len(c.values) <= SMALL_CANDIDATE_MAX]
+                   if c.n_candidates <= SMALL_CANDIDATE_MAX]
 
     # Exact-duplicate floor (kept by design, not calibrated).
     exact_groups = defaultdict(list)
@@ -1202,8 +1316,8 @@ def calibrate_anomaly_thresholds(clean_cases, labels=None,
         for case in parsed:
             key = (
                 tuple(case.tokens[i] for i in case.ranked),
-                tuple(round(case.probs[i], decimals) + 0.0
-                      for i in case.ranked),
+                tuple(round(p, decimals) + 0.0
+                      for p in case.ranked_probs),
             )
             groups[key].append(case.index)
         flagged = [False] * n

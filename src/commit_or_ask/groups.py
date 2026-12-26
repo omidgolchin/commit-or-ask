@@ -62,17 +62,48 @@ def _rows(cases, gold, groups, signal, score_type):
 def _threshold_for(rows, ceiling):
     """Least-asking threshold (commit if value >= t) whose
     wrong-commit rate per case <= ceiling. Returns (t, ask_rate,
-    wrong_rate, feasible)."""
-    values = sorted(set(r["value"] for r in rows), reverse=True)
-    candidates = [float("-inf")] + values + [float("inf")]
+    wrong_rate, feasible).
+
+    One descending sweep over distinct values with cumulative
+    committed/wrong counts: O(n log n), replacing a full rescan
+    per candidate threshold (O(unique values x n)). Candidate
+    order and tie-breaking match the rescan version exactly:
+    -inf first (commit all), then each distinct value
+    descending, then +inf; a candidate replaces the best only
+    on a strictly lower ask rate.
+    """
+    n = len(rows)
+    ordered = sorted(rows, key=lambda r: r["value"], reverse=True)
+    total_wrong = sum(r["wrong"] for r in ordered)
     best = None
-    for t in candidates:
-        committed = [r for r in rows if r["value"] >= t]
-        wrong_rate = sum(r["wrong"] for r in committed) / len(rows)
-        ask_rate = 1.0 - len(committed) / len(rows)
-        if wrong_rate <= ceiling:
-            if best is None or ask_rate < best[1]:
-                best = (t, ask_rate, wrong_rate, True)
+
+    def consider(t, committed, wrong):
+        nonlocal best
+        wrong_rate = wrong / n
+        ask_rate = 1.0 - committed / n
+        if wrong_rate <= ceiling and (best is None
+                                      or ask_rate < best[1]):
+            best = (t, ask_rate, wrong_rate, True)
+
+    consider(float("-inf"), n, total_wrong)
+    committed = wrong = 0
+    i = 0
+    while i < n:
+        value = ordered[i]["value"]
+        while i < n and ordered[i]["value"] == value:
+            committed += 1
+            wrong += ordered[i]["wrong"]
+            i += 1
+        consider(value, committed, wrong)
+    # +inf commits only infinite-valued rows (normally none);
+    # those are the first group of the descending sweep.
+    inf_committed = inf_wrong = 0
+    for r in ordered:
+        if r["value"] != float("inf"):
+            break
+        inf_committed += 1
+        inf_wrong += r["wrong"]
+    consider(float("inf"), inf_committed, inf_wrong)
     if best is None:
         return float("inf"), 1.0, 0.0, False
     return best
@@ -97,8 +128,11 @@ def fit_group_thresholds(cases, gold, groups, ceiling=0.02,
     overall_t, overall_ask, overall_wrong, _ = \
         _threshold_for(rows, ceiling)
     thresholds, per_group, small = {}, {}, []
-    for grp in sorted(set(r["group"] for r in rows), key=str):
-        sub = [r for r in rows if r["group"] == grp]
+    by_group = {}
+    for r in rows:
+        by_group.setdefault(r["group"], []).append(r)
+    for grp in sorted(by_group, key=str):
+        sub = by_group[grp]
         if len(sub) < min_group:
             thresholds[grp] = overall_t
             small.append(grp)
@@ -138,19 +172,29 @@ def evaluate_group_gate(fit, cases, gold, groups, cost_ratio=20.0):
                  fit["score_type"])
 
     def summarise(threshold_of):
+        # One pass aggregating per group (was a full rescan of
+        # rows per group, twice over for the two policies).
+        agg = {}
+        for r in rows:
+            grp = r["group"]
+            entry = agg.get(grp)
+            if entry is None:
+                # n, committed, wrong, threshold for this group
+                entry = agg[grp] = [0, 0, 0, threshold_of(grp)]
+            entry[0] += 1
+            if r["value"] >= entry[3]:
+                entry[1] += 1
+                entry[2] += r["wrong"]
         per = {}
-        for grp in sorted(set(r["group"] for r in rows), key=str):
-            sub = [r for r in rows if r["group"] == grp]
-            t = threshold_of(grp)
-            committed = [r for r in sub if r["value"] >= t]
-            wrong = sum(r["wrong"] for r in committed)
+        for grp in sorted(agg, key=str):
+            n_sub, n_committed, wrong, _t = agg[grp]
             per[grp] = {
-                "n": len(sub),
-                "ask_rate": 1 - len(committed) / len(sub),
-                "wrong_commit_rate": wrong / len(sub),
-                "meets_ceiling": wrong / len(sub) <= fit["ceiling"],
-                "loss": (len(sub) - len(committed)
-                         + cost_ratio * wrong) / len(sub)}
+                "n": n_sub,
+                "ask_rate": 1 - n_committed / n_sub,
+                "wrong_commit_rate": wrong / n_sub,
+                "meets_ceiling": wrong / n_sub <= fit["ceiling"],
+                "loss": (n_sub - n_committed
+                         + cost_ratio * wrong) / n_sub}
         n = len(rows)
         return {
             "per_group": per,

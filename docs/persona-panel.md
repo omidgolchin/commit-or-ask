@@ -1,5 +1,10 @@
 # Persona panel: partial use and adoption friction (2026-12-21)
 
+> **Snapshot, 2026-12-21 — not a current guide.** Written before
+> the score-free, set-valued, temperature, and expansion doors
+> shipped (2026-12-22/23). Current state: README persona router
+> and `docs/index.md`.
+>
 > **Design personas, not user research.** The seven seats below are
 > written hypothetical personas used as a design exercise. No users
 > were interviewed; "verdicts" are design judgements, not evidence

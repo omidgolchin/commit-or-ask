@@ -32,11 +32,26 @@ calls a remote human when unsure, noting intervention before the
 problem is far cheaper than recovering from a shutdown, and a
 failed grasp can jam material handling and shut down the line.
 Collaborative bin-picking cells ask the operator to separate
-entangled objects and signal via HMI. Alarm management
-(EEMUA 191 / ISA-18.2) targets roughly 6 operator actions per
-hour per operator — ask *rate* is a capacity, not only a price,
-which is why `decide_many(ask_capacity=...)` rations asks to
-where the expected saving is largest.
+entangled objects and signal via HMI. Alarm management gives a
+capacity anchor, with qualifiers that matter: EEMUA Publication
+191 / ANSI/ISA-18.2 benchmark **annunciated alarms** in steady
+operation at roughly **6 per hour per operating position as
+"very likely acceptable"** (about 1 per 10 minutes) and roughly
+**12 per hour as the maximum manageable** average. Three
+qualifiers before borrowing the number: (1) alarms are not asks —
+an alarm announces an abnormal condition needing response; a
+gate's ask is a question the system chooses to pose, usually
+cheaper to answer and schedulable, so the alarm benchmark is an
+order-of-magnitude anchor for operator attention, not a limit
+on asks; (2) the benchmark is a long-term average rate in
+steady operation, with separate flood criteria for upsets — it
+says nothing about bursts; (3) `decide_many(ask_capacity=...)`
+rations asks **per batch with no time window** — capacity 6
+means 6 asks in that batch, whether the batch spans a minute or
+a shift. Converting an hourly anchor into a batch capacity is
+your arithmetic: capacity ≈ rate × batch duration in hours,
+per operator. Ask *rate* is a capacity, not only a price, which
+is why the rationing exists.
 
 ## The three declared inputs
 
@@ -82,17 +97,39 @@ decision.calibration_warning   # warn mode: attached, still priced
 ```
 
 `check_calibration` verdicts: `ok`, `miscalibrated` (top-label
-ECE or |mean top1 − accuracy| above declared `max_ece=0.05`, a
-heuristic anchor — Guo et al. report 4–10% ECE for miscalibrated
-modern nets), `insufficient_data` (below `min_calibration_n=30`
-labelled cases; never a pass). `calibration="require"` blocks
-commit until a check passes; the case then routes to
-ask/escalate/stop under the same latency/safety rules.
-`fit_calibration` fits one temperature by NLL (temperature
-scaling, Guo et al. 2017); for a single binary score, Platt
-scaling adds an intercept temperature cannot
-(`referral.fit_platt`); isotonic needs roughly 1000+
-calibration cases (scikit-learn calibration guidance).
+ECE or |mean top1 − accuracy| above declared `max_ece=0.05`),
+`insufficient_data` (below `min_calibration_n=30` labelled
+cases; never a pass). The 0.05 default is a heuristic anchor,
+not a standard: Guo, Pleiss, Sun & Weinberger (2017) report ECE
+(with **15 bins**) "typically between 4 to 10%" for miscalibrated
+modern nets — e.g. ECE 0.046 for a CIFAR-10 ResNet-110 before
+calibration — so 0.05 sits inside the range they call
+miscalibrated, and a pass at ECE 0.049 is not "well calibrated"
+in any absolute sense. Bin count also moves ECE: this library
+defaults to `n_bins=10`, Guo et al. use 15, so ECE values are
+not directly comparable across the two; state bins when you
+report ECE. And the ECE here is **top-label** ECE: it bins only
+the winning candidate's confidence against whether the winner
+was right. It says nothing about the rest of the probability
+vector — a model can have perfect top-label ECE and badly wrong
+runner-up probabilities, which is exactly what margin signals
+and `wrong_costs` arithmetic consume. Brier and NLL in the
+report do score the full vector; read them alongside ECE.
+`calibration="require"` blocks commit until a check passes; the
+case then routes to ask/escalate/stop under the same
+latency/safety rules. `fit_calibration` fits one temperature by
+NLL (temperature scaling, Guo et al. 2017) and applies it
+thereafter; its `report_after` is **in-sample** — the same cases
+fitted the temperature and judged it — so verify with
+`check_calibration` on held-out cases before `require` mode
+trusts it. Input types: `fit_temperature(cases, gold)` treats
+each case's scores as **logits** (divided by T, then softmax);
+pass log-probabilities if you hold probabilities, not the
+probabilities themselves. For a single binary score, Platt
+scaling (`referral.fit_platt`) is logistic regression on
+`logit(p)` and adds an intercept temperature cannot express;
+isotonic needs roughly 1000+ calibration cases (scikit-learn
+calibration guidance).
 Naive Bayes is the canonical saturator: unrealistic independence
 assumptions push probabilities toward 0 and 1
 (Niculescu-Mizil & Caruana 2005) — exactly the SECOM pattern.

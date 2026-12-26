@@ -148,7 +148,11 @@ before choosing; full condition map, results and limits in
 `docs/sequential.md`, evidence in `experiments/`.
 
 ## Limits
-See "Honest limits" in the README before believing a number:
+Ceilings and budgets are calibration point estimates with no
+finite-sample guarantee held-out (contrast Geifman & El-Yaniv's
+SGR, conformal risk control, Learn-then-Test, and KnowNo's
+conditions — README "Honest limits and the guarantee boundary").
+See that section before believing a number:
 the gate is only as good as the signal's ranking of errors,
 thresholds do not transfer under shift, asking resolves a
 case only as often as `answer_reliability` says it does (read

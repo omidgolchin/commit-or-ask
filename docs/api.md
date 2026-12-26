@@ -42,7 +42,7 @@ CLI entry point: evaluate/report/triage/curve on logged scores.
 
 ### `compare_signals(calibration_cases, calibration_gold, test_cases, test_gold, cost_ratio=20.0, score_type='logits', answer_reliability=1.0, custom_signals=None, n_boot=1000, seed=0)`
 
-Compare margin / top1 / entropy (+ custom) on held-out data. Intervals are bootstrap percentile; at 2,000+ test cases delta_L/advantage use aggregated bootstrap resampling and AUROC uses the DeLong variance (`auroc_ci_method` per signal says which).
+Compare margin / top1 / entropy (+ custom) on held-out data. Intervals are bootstrap percentile; at 2,000+ test cases delta_L/advantage use aggregated bootstrap resampling and AUROC uses the DeLong variance (DeLong, DeLong & Clarke-Pearson, 1988) (`auroc_ci_method` per signal says which).
 
 ## `gate`
 
@@ -115,7 +115,7 @@ Cases per arm to detect a wrong-commit rate drop, unpaired.
 
 ### `fit_temperature(cases, gold, temperatures=None)`
 
-Fit a softmax temperature on calibration cases by NLL (grid, extended past a boundary optimum, + golden-section refinement). Returns temperature, NLL, NLL at T=1, counts, `at_grid_boundary`. Calibration/legibility fix: verified held-out NLL/ECE benefit on four real sources, no demonstrated delta_L benefit (price door can worsen) -- re-check after scaling.
+Fit a softmax temperature on calibration cases by NLL (grid, extended past a boundary optimum, + golden-section refinement). Input type: `cases` are score lists treated as **logits** (divided by T, then softmax); if your scores are probabilities, pass log-probabilities, not the probabilities themselves. `gold` is the correct candidate index per case. Returns temperature, NLL, NLL at T=1, counts, `at_grid_boundary`. Calibration/legibility fix: verified held-out NLL/ECE benefit on four real sources, no demonstrated delta_L benefit (price door can worsen) -- re-check after scaling. Method: Guo et al. (2017); see `citation.md`.
 
 ### `read_logged_scores(path)`
 
@@ -390,7 +390,7 @@ Choose near-duplicate cosine / pattern settings on a trusted clean sample so eac
 
 ## Action commits and screening
 
-### `ActionGate(score_type='probabilities', safety_min_top1=None, tier_min_top1=None, cost_matrix=None, default_wrong_cost=None)` / `ActionCase(...)` / `evaluate_action(cases, gate, n_boot=2000, seed=0)` / `from_action_logs(rows)`
+### `ActionGate(score_type='probabilities', safety_min_top1=None, tier_min_top1=None, cost_matrix=None, default_wrong_cost=None)` / `ActionCase(...)` / `evaluate_action(cases, gate, n_boot=1000, seed=0)` / `from_action_logs(rows)`
 Commit/ask/stop/escalate by expected loss with asymmetric
 per-candidate wrong costs, irreversibility tiers
 (reversible/costly/irreversible/safety_critical; safety-critical
@@ -403,8 +403,10 @@ breakdown. Not safety-rated; certifies nothing. Guide:
 `docs/action.md`.
 
 ### `value_of_test(candidate, tau, test_sd=0.0, test_cost_payoff=0.0)` / `compare_ask_vs_test(...)` / `select_batch(candidates, tau, budget, ...)` / `evaluate_screening(...)`
-EVSI of an information-creating test under declared payoff
-`max(v-tau,0)`; expert label-revealing ask priced beside it;
+EVSI of an information-creating test under the declared linear
+payoff (accept pays `v-tau`, reject pays 0; `max(v-tau,0)` is
+only the oracle-choice payoff whose expectation EVSI prices);
+expert label-revealing ask priced beside it;
 greedy batch selection by net VoI/cost with group caps and
 correlated `shared_sd` adjustment; realised-payoff evaluation
 on true-valued pools vs mean/ucb/uncertainty/random/no-test.
@@ -423,3 +425,34 @@ probabilities minimising declared loss subject to floor/capacity;
 commit_negative / commit_positive / ask, ungradable mandatory
 ask. Infeasibility reported, fitted ask-all. Not a medical
 device. Guide: `docs/referral.md`.
+
+## `interop`
+
+Thin duck-typed adapters for adjacent libraries' outputs; imports none of them. Guide: `docs/interop.md`.
+
+### `from_prediction_sets(sets, labels, scores=None, gold=None, alpha_index=0, cost_ratio=20.0, case_ids=None, groups=None)`
+Price acting on conformal prediction sets (MAPIE 3-D boolean or crepes binary/label lists): singleton commits, empty/multi asks.
+
+### `from_prediction_intervals(intervals, threshold, estimates=None, gold=None, cost_ratio=20.0, case_ids=None)`
+Interval wholly one side of the action threshold commits; straddling asks.
+
+### `from_conformal_pvalues(pvalues, labels, gold=None, groups=None, case_ids=None)`
+crepes `predict_p` matrix to gate cases (`score_type="scores"`; p-values are not probabilities).
+
+### `apply_calibrator(cases, calibrator, labels=None, gold=None, groups=None, case_ids=None)`
+External `transform(confidences)` calibrator (netcal shape) to calibrated probability cases.
+
+### `from_rejection_mask(confidences, rejected, labels=None, choices=None, gold=None, cost_ratio=20.0, case_ids=None)`
+Price a selective model's existing reject rule against always-commit.
+
+### `drift_verdict(result)`
+Normalise alibi-detect/Evidently drift dicts; names recalibration as next step when drifted.
+
+### `active_learning_indices(gate, cases, budget, labels=None)` / `modal_query_strategy(gate, score_fn)`
+Label-next indices (modAL query shape) and a modAL-shaped strategy callable.
+
+### `attach_explanations(rows, explanations, feature_names=None, top=3)`
+Attach top SHAP/LIME-style (feature, value) pairs to review rows; never changes decisions.
+
+### `from_evaluation_scores(records, score, gold=None, case_id=None, provenance=None)`
+LLM-judge score rows (Ragas/TruLens) to accept/reject cases; judge score is not P(correct) until calibrated.

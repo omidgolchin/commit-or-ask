@@ -37,6 +37,35 @@ SCORE_TYPES = ("logits", "probabilities", "scores")
 KNOWN_WRONG = "wrong"
 
 
+def _dedup_warnings(notes):
+    """Drop exact-duplicate warning notes, keeping first occurrence.
+
+    fit() can surface the same message through more than one door
+    (score checks, then a degeneracy note); the reader should see
+    each distinct warning once, in the order it first arose."""
+    seen = set()
+    out = []
+    for note in notes:
+        key = (note.get("code"), note.get("message"))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(note)
+    return out
+
+
+def _append_warning(notes, note):
+    """Append + emit a warning note unless an identical one is
+    already recorded. Returns True when it was new."""
+    if any(n.get("code") == note.get("code")
+           and n.get("message") == note.get("message")
+           for n in notes):
+        return False
+    notes.append(note)
+    warnings.warn(note["message"], UserWarning, stacklevel=3)
+    return True
+
+
 # -- validation helpers ----------------------------------------------------
 #
 # Prices, ratios and reliabilities must be finite numbers in range:
@@ -739,8 +768,9 @@ class Gate:
         if wrong_commit_ceiling is not None:
             wrong_commit_ceiling = _validate_unit_interval(
                 wrong_commit_ceiling, "wrong_commit_ceiling")
-        self.warnings = check_scores(cases, gold, self.score_type,
-                                     self.signal, top_k=self.top_k)
+        self.warnings = _dedup_warnings(
+            check_scores(cases, gold, self.score_type,
+                         self.signal, top_k=self.top_k))
         for note in self.warnings:
             warnings.warn(note["message"], UserWarning, stacklevel=2)
         all_rows = [self._row(scores, g) for scores, g in zip(cases, gold)]
@@ -791,9 +821,7 @@ class Gate:
                              "priced_threshold_always_commit"),
                     "message": info["degeneracy"],
                 }
-                self.warnings.append(note)
-                warnings.warn(note["message"], UserWarning,
-                              stacklevel=2)
+                _append_warning(self.warnings, note)
         self.threshold = self.thresholds[self.cost_ratio]
         if ask_budget is not None:
             self._fit_named(rows, "ask_budget=%g" % ask_budget,
@@ -3040,8 +3068,9 @@ class EscalationGate:
             self.top_k = top_k
         cases, gold = list(cases), list(gold)
         _check_aligned(("cases", cases), ("gold", gold))
-        self.warnings = check_scores(cases, gold, self.score_type,
-                                     self.signal, top_k=self.top_k)
+        self.warnings = _dedup_warnings(
+            check_scores(cases, gold, self.score_type,
+                         self.signal, top_k=self.top_k))
         for note in self.warnings:
             warnings.warn(note["message"], UserWarning, stacklevel=2)
         rows = _known_rows([self._row(s, g)
@@ -3121,9 +3150,7 @@ class EscalationGate:
             note = {"level": "warning", "code": code,
                     "message": message}
         if note is not None:
-            self.warnings.append(note)
-            warnings.warn(note["message"], UserWarning,
-                          stacklevel=2)
+            _append_warning(self.warnings, note)
         return self
 
     def decide(self, scores, labels=None):

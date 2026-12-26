@@ -1,6 +1,54 @@
 # Changelog
 
 ## Unreleased
+- Interop adapters (`interop.py`, 2026-12-26): duck-typed,
+  zero-import wrappers for adjacent libraries' outputs --
+  conformal prediction sets/intervals/p-values (MAPIE/crepes
+  shapes), external calibrators (netcal transform), selective
+  rejection masks, drift verdicts (Evidently/alibi-detect
+  dicts, BSL warning), active-learning label-next indices +
+  modAL-shaped strategy, SHAP/LIME explanation pairs on review
+  rows, LLM-judge score rows (Ragas/TruLens) with provenance.
+  Guarantees stay with the producing library; guide
+  docs/interop.md carries the inventory and skip list.
+- Docs/literature audit fixes (2026-12-24, PM audit; documentation
+  only, no code or version change — version stays 0.5.0 until a
+  release decision): README restructured (persona router + table
+  of contents, core doors/ΔL/worked example and sequential before
+  expansion modes, expansion sections trimmed to short paragraph
+  + guide link with runnable snippets for action/requirements/
+  groups/referral, every Python snippet verified by execution;
+  install section now states git installs carry unreleased code
+  and shows pinning a commit). Literature corrections:
+  screening payoff stated as linear `v-tau` vs 0 (`max(v-tau,0)`
+  is the oracle-choice payoff, not the accept payoff);
+  guarantee boundary stated plainly (ceilings/budgets are
+  calibration point estimates, no finite-sample guarantee;
+  contrasted with Geifman & El-Yaniv SGR, conformal risk control,
+  Learn-then-Test, and KnowNo's conditions; set-valued
+  `coverage` signal glossed as not conformal coverage); referral
+  sensitivity defined as pathway sensitivity, Clopper-Pearson
+  bound flagged post-selection (fitting constraint, not
+  certification); Ask-to-Act disambiguated (Ramrakhya et al.
+  2025 paper title corrected — Ask-to-Act is their task/
+  benchmark name); calibration ECE anchor corrected (Guo et al.
+  15 bins, ECE 0.046 example), top-label vs full-vector ECE,
+  in-sample `fit_calibration` caveat, `fit_temperature` logit
+  input type, Platt as logistic regression on `logit(p)`;
+  EEMUA 191/ISA-18.2 qualifiers (~6 annunciated alarms/hour/
+  operator very likely acceptable in steady operation, ~12
+  maximum manageable, alarms are not asks, batch capacity has
+  no time window); INCOSE GtWR v4 (2023) + ISO/IEC/IEEE
+  29148:2018 cited, "will" = fact not binding, `has_measurable`
+  = any-digit limitation stated. Missing citations added
+  (Howard 1966, Raiffa & Schlaifer 1961, Vovk et al., Angelopoulos
+  et al., Madras et al. 2018, Mozannar & Sontag 2020, Balandat
+  et al. BoTorch, Olson et al. Ax, DeLong et al. 1988, Clopper &
+  Pearson 1934, Wang et al. self-consistency). New
+  `docs/citation.md` (paste-ready BibTeX + per-method citation
+  table) and `docs/index.md`; `docs/user-stories.md` reconciled
+  with shipped temperature/set-valued/score-free modes;
+  friction-audit/persona-panel stamped as 2026-12-21 snapshots.
 - Sequential damage estimator (2026-12-23,
   `experiments/sequential-damage-real-2026-12-23/REPORT_C.md` +
   `REPORT_D.md`, adoption criteria frozen pre-run):

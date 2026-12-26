@@ -1,6 +1,9 @@
 # User stories: who commit-or-ask serves, and where it doesn't yet
 
 > Written design personas/scenarios, not user research or interviews.
+> Kept current for shipped modes; last reconciled 2026-12-24
+> (temperature, set-valued, and score-free modes below shipped
+> 2026-12-22, expansion doors 2026-12-23).
 
 ## The exact job to be done
 "My system ranks candidates and acts on the winner. Help me decide when it
@@ -25,6 +28,21 @@ holds next month — without owning or retraining the model."
    priced curve, calibration/test discipline, sample-size note.
 6. Scarce-gold team: partial gold accepted; label-next ranks which cases to
    annotate to sharpen the threshold fastest.
+7. Label-only system owner: no candidate scores exposed.
+   Score-free resampling gates on agreement across repeated calls
+   (extra calls priced; deterministic systems need calibrated
+   perturbation), so "no scores" is no longer a dead end.
+8. Shortlist/plan committer: top-k retrieval sets, tag sets, plans.
+   Set-valued gate prices committing the set under a declared loss
+   mode (missing / any_false / exact / exact_ordered).
+9. Physical-action / screening / referral / requirements owners:
+   ActionGate (commit/ask/stop/escalate, calibration enforced),
+   experiment screening (EVSI vs expert ask), binary referral
+   (asymmetric costs, sensitivity floor), per-group thresholds,
+   and RequirementGate each price their own commit point; guides
+   in docs/index.md. Saturated scores: temperature scaling ships
+   (`fit_temperature`), labelled a calibration/readability fix
+   with no demonstrated delta_L benefit.
 
 ## Partial-use ladder (start anywhere, stop anywhere)
 1. Wrap/log only (`wrap_predict`): zero behaviour change, scores
@@ -42,9 +60,11 @@ Each rung states what it cannot claim; see docs/persona-panel.md
 and docs/friction-audit.md.
 
 ## Can improve / strengthen (known gaps)
-- Signal choice guidance exists; score calibration (temperature) does not.
-- Set-valued commits (top-k retrieval sets) not handled.
 - Online threshold adaptation: shift detection yes, adaptation no.
+- No finite-sample guarantee on ceilings/budgets: calibration
+  point estimates only (SGR / conformal risk control /
+  Learn-then-Test own certification; see README guarantee
+  boundary).
 - Live multi-step with real scores untested (tau-bench infeasible at $0);
   downstream-damage weighting unproven on real data.
 - Clarification quality: which question to ask is generated from top-2 only;
@@ -62,5 +82,6 @@ and docs/friction-audit.md.
 
 ## Not for
 - Training selective heads / conformal guarantees (MAPIE, incerto own that).
-- Systems with no candidate scores and no way to log them.
+- Systems with no candidate scores, no way to log them, and no way
+  to resample them (score-free mode needs repeated calls).
 - Claims about a specific system's improvement before running on its scores.

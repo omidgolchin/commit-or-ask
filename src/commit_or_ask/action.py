@@ -71,7 +71,8 @@ from dataclasses import dataclass, field
 from dataclasses import replace as _dc_replace
 
 from .gate import (KNOWN_WRONG, fit_temperature, to_probabilities,
-                   _validate_score_type)
+                   _bootstrap_mean_ci_from_units,
+                   _validate_n_boot, _validate_score_type)
 
 ACTION_TIERS = ("reversible", "costly", "irreversible", "safety_critical")
 ACTIONS = ("commit", "ask", "stop", "escalate")
@@ -315,24 +316,22 @@ class ActionGate:
             raise ValueError("n_bins must be >= 2")
         n_bins = int(n_bins)
         cases = list(cases)
-        rows = []
         excluded = 0
+        n = 0
+        bins = [[0, 0.0, 0] for _ in range(n_bins)]  # n, top1, correct
+        correct = saturated = 0
+        top1_sum = brier = nll = 0.0
+        # Streamed: retaining every case's probability list just
+        # to re-scan it doubled the memory of a calibration check.
         for case in cases:
             gold = _gold_index(case)
             if not isinstance(gold, int):
                 excluded += 1
                 continue
-            rows.append((self._probs(case), gold))
-        n = len(rows)
-        if n == 0:
-            raise ValueError(
-                "check_calibration needs gold-labelled cases")
-        bins = [[0, 0.0, 0] for _ in range(n_bins)]  # n, top1, correct
-        correct = saturated = 0
-        top1_sum = brier = nll = 0.0
-        for probs, gold in rows:
-            choice = max(range(len(probs)), key=lambda i: probs[i])
-            top1 = probs[choice]
+            n += 1
+            probs = self._probs(case)
+            top1 = max(probs)
+            choice = probs.index(top1)
             hit = 1 if choice == gold else 0
             correct += hit
             top1_sum += top1
@@ -344,6 +343,9 @@ class ActionGate:
             b[0] += 1
             b[1] += top1
             b[2] += hit
+        if n == 0:
+            raise ValueError(
+                "check_calibration needs gold-labelled cases")
         ece = mce = 0.0
         bin_rows = []
         for i, (bn, btop, bhit) in enumerate(bins):
@@ -501,8 +503,8 @@ class ActionGate:
         decide() reports that as calibration_blocked.
         """
         probs = self._probs(case)
-        choice = max(range(len(probs)), key=lambda i: probs[i])
-        top1 = probs[choice]
+        top1 = max(probs)
+        choice = probs.index(top1)
         costs = self._wrong_costs(case, choice)
         commit = sum(p * c for i, (p, c) in enumerate(zip(probs, costs))
                      if i != choice)
@@ -596,9 +598,12 @@ class ActionGate:
 
         ask_capacity: maximum number of "ask" decisions in the
         batch (operator attention is a capacity, not only a price:
-        alarm-management practice targets roughly 6 operator
-        actions per hour per operator, EEMUA 191 / ISA-18.2 --
-        a cited anchor, not a default). When unconstrained asks
+        alarm-management practice (EEMUA 191 / ISA-18.2) calls roughly
+        6 annunciated alarms per hour per operator position in
+        steady state very likely acceptable (~12 maximum
+        manageable); alarms are not clarification asks and this
+        batch capacity has no time window, so it is a cited
+        anchor, not a default or a standard). When unconstrained asks
         exceed capacity, asks are kept where the expected saving
         over the next-best door is largest; rationed cases fall
         back to their next-best feasible door (escalate/stop/
@@ -656,17 +661,8 @@ def _gold_index(case):
     raise ValueError("gold %r not in labels" % (case.gold,))
 
 
-def _realised_loss(case, gate, action, choice):
-    """Realised loss of an action on a gold-labelled case.
-
-    Ask/escalate residual uses the declared reliability as an
-    expected residual (labelled as such), since logged data rarely
-    records what the operator actually answered.
-    """
-    gold = _gold_index(case)
-    costs = gate._wrong_costs(case, choice)
-    wrong = 0.0 if gold == choice else costs[gold] \
-        if isinstance(gold, int) else max(costs)
+def _loss_from_wrong(case, action, wrong):
+    """Realised loss given the wrong-commit cost `wrong`."""
     if action == "commit":
         return wrong
     if action == "ask":
@@ -684,7 +680,21 @@ def _realised_loss(case, gate, action, choice):
     raise ValueError(action)
 
 
-def evaluate_action(cases, gate, n_boot=2000, seed=0):
+def _realised_loss(case, gate, action, choice):
+    """Realised loss of an action on a gold-labelled case.
+
+    Ask/escalate residual uses the declared reliability as an
+    expected residual (labelled as such), since logged data rarely
+    records what the operator actually answered.
+    """
+    gold = _gold_index(case)
+    costs = gate._wrong_costs(case, choice)
+    wrong = 0.0 if gold == choice else costs[gold] \
+        if isinstance(gold, int) else max(costs)
+    return _loss_from_wrong(case, action, wrong)
+
+
+def evaluate_action(cases, gate, n_boot=1000, seed=0):
     """Held-out evaluation on gold-labelled action cases.
 
     Policies: the gate, always-commit, always-ask (where ask is
@@ -694,101 +704,152 @@ def evaluate_action(cases, gate, n_boot=2000, seed=0):
     Returns mean realised loss per policy, delta vs always-commit
     with bootstrap CI, action rates, wrong commits per 100, and a
     per-tier breakdown. Cases without gold are excluded and counted.
+
+    n_boot=0 disables the bootstrap interval (delta_ci95=None),
+    as in the other evaluators; the random-matched control is a
+    point estimate, not an interval, and still runs (its
+    replicate count is reported). Default n_boot is 1000, in
+    line with evaluate()/evaluate_sequential() (was 2000 when
+    the bootstrap was a naive per-case resample). The interval
+    now comes from the shared aggregated bootstrap
+    (_bootstrap_mean_ci_from_units: multinomial type counts at
+    >= 2000 cases when deltas take few distinct values, blocked
+    index draws otherwise) instead of rng.randrange per draw,
+    so seeded endpoints differ from the pre-2026-12-24 version
+    within Monte Carlo error; the percentile indices now match
+    the other evaluators too. The random control sums only the
+    sampled cases (or the complement, when intervening on most
+    cases) instead of rescanning all n per replicate; its
+    distribution is unchanged, its seeded stream is not when
+    the complement path is taken.
     """
+    n_boot = _validate_n_boot(n_boot)
+    cases = list(cases)
     labelled = [c for c in cases if c.gold is not None]
     if not labelled:
         raise ValueError("evaluate_action needs gold-labelled cases")
-    rows = []
+    # Columnar per-case facts, aggregated in one pass. The old
+    # version kept a dict (with case + decision references) per
+    # case and rescanned it per tier/action; _realised_loss was
+    # also recomputed (gold lookup + wrong-cost list) four
+    # times per case for what is one wrong-cost number.
+    deltas = []
+    rand_deltas = []  # random-alt loss - always-commit loss
+    gate_total = commit_total = ask_total = 0.0
+    interventions = wrong_commits = always_wrong = 0
+    safety_blocked = calibration_blocked = ask_infeasible = 0
+    action_counts = {a: 0 for a in ACTIONS}
+    tier_agg = {}  # tier -> [n, gate, commit, {action: n}, wrong]
     for case in labelled:
         d = gate.decide(case)
         gold = _gold_index(case)
-        intervene = d.action != "commit"
+        costs = gate._wrong_costs(case, d.choice)
+        wrong = 0.0 if gold == d.choice else costs[gold] \
+            if isinstance(gold, int) else max(costs)
+        gate_loss = _loss_from_wrong(case, d.action, wrong)
+        commit_loss = wrong
         always_ask_action = "ask" if d.feasible["ask"] else (
             "stop" if d.feasible["stop"] else "commit")
-        rows.append({
-            "case": case, "decision": d, "gold": gold,
-            "gate": _realised_loss(case, gate, d.action, d.choice),
-            "always_commit": _realised_loss(case, gate, "commit",
-                                            d.choice),
-            "always_ask": _realised_loss(case, gate,
-                                         always_ask_action, d.choice),
-            "intervene": intervene,
-            "wrong_commit": bool(d.action == "commit"
-                                 and gold != d.choice),
-        })
-    n = len(rows)
+        ask_loss = _loss_from_wrong(case, always_ask_action, wrong)
+        intervene = d.action != "commit"
+        alt = d.action if intervene else always_ask_action
+        rand_deltas.append(
+            _loss_from_wrong(case, alt, wrong) - commit_loss)
+        deltas.append(gate_loss - commit_loss)
+        gate_total += gate_loss
+        commit_total += commit_loss
+        ask_total += ask_loss
+        interventions += intervene
+        is_wrong_commit = bool(d.action == "commit"
+                               and gold != d.choice)
+        wrong_commits += is_wrong_commit
+        always_wrong += gold != d.choice
+        safety_blocked += d.safety_blocked
+        calibration_blocked += d.calibration_blocked
+        ask_infeasible += not d.feasible["ask"]
+        action_counts[d.action] += 1
+        entry = tier_agg.get(case.tier)
+        if entry is None:
+            entry = tier_agg[case.tier] = [
+                0, 0.0, 0.0, {a: 0 for a in ACTIONS}, 0]
+        entry[0] += 1
+        entry[1] += gate_loss
+        entry[2] += commit_loss
+        entry[3][d.action] += 1
+        entry[4] += is_wrong_commit
+    n = len(labelled)
     rng = random.Random(seed)
-    # Random matched-intervention: intervene on random cases at the
-    # gate's rate, using the gate's chosen non-commit action mix
-    # simplified to ask where feasible else stop/commit.
-    rate = sum(r["intervene"] for r in rows) / n
-    for r in rows:
-        d = r["decision"]
-        alt = d.action if r["intervene"] else (
-            "ask" if d.feasible["ask"] else
-            "stop" if d.feasible["stop"] else "commit")
-        r["random_alt"] = _realised_loss(r["case"], gate, alt, d.choice)
+    # Random matched-intervention: intervene on random cases at
+    # the gate's rate, using the gate's chosen non-commit action
+    # mix simplified to ask where feasible else stop/commit.
+    # A replicate's mean is commit mean + (sum of sampled
+    # rand_deltas) / n, so only the sample (or its complement)
+    # is summed, never all n cases.
+    rate = interventions / n
+    k = int(round(rate * n))
+    # Replicates bounded: the median of a few hundred replicates
+    # is already stable to well under the effect sizes priced
+    # here, and an unbounded count made large n_boot values
+    # reintroduce the O(replicates x k) cost this avoids.
+    n_random = min(500, max(200, n_boot // 4))
+    commit_mean = commit_total / n
+    total_rand_delta = sum(rand_deltas)
     rand_losses = []
-    for _ in range(max(200, n_boot // 4)):
-        chosen = set(rng.sample(range(n), int(round(rate * n)))) \
-            if rate > 0 else set()
-        rand_losses.append(sum(
-            rows[i]["random_alt"] if i in chosen
-            else rows[i]["always_commit"] for i in range(n)) / n)
+    for _ in range(n_random):
+        if k == 0:
+            sampled = 0.0
+        elif k <= n // 2:
+            sampled = sum(rand_deltas[i]
+                          for i in rng.sample(range(n), k))
+        elif k < n:
+            sampled = total_rand_delta - sum(
+                rand_deltas[i]
+                for i in rng.sample(range(n), n - k))
+        else:
+            sampled = total_rand_delta
+        rand_losses.append(commit_mean + sampled / n)
     rand_losses.sort()
-
-    def mean(key):
-        return sum(r[key] for r in rows) / n
-
-    deltas = [r["gate"] - r["always_commit"] for r in rows]
-    boot = []
-    for _ in range(n_boot):
-        boot.append(sum(deltas[rng.randrange(n)] for _ in range(n)) / n)
-    boot.sort()
-    ci = (boot[int(0.025 * n_boot)], boot[int(0.975 * n_boot) - 1])
+    if n_boot == 0:
+        ci = None
+    else:
+        ci = _bootstrap_mean_ci_from_units(
+            deltas, [1] * n, n_boot, seed)
     tiers = {}
     for tier in ACTION_TIERS:
-        sub = [r for r in rows if r["case"].tier == tier]
-        if sub:
+        entry = tier_agg.get(tier)
+        if entry is not None:
             tiers[tier] = {
-                "n": len(sub),
-                "gate_loss": sum(r["gate"] for r in sub) / len(sub),
-                "always_commit_loss":
-                    sum(r["always_commit"] for r in sub) / len(sub),
-                "actions": {a: sum(1 for r in sub
-                                    if r["decision"].action == a)
-                            for a in ACTIONS},
-                "wrong_commits": sum(r["wrong_commit"] for r in sub),
+                "n": entry[0],
+                "gate_loss": entry[1] / entry[0],
+                "always_commit_loss": entry[2] / entry[0],
+                "actions": entry[3],
+                "wrong_commits": entry[4],
             }
     return {
         "n": n,
         "n_excluded_no_gold": len(cases) - n,
-        "gate_loss": mean("gate"),
-        "always_commit_loss": mean("always_commit"),
-        "always_ask_loss": mean("always_ask"),
+        "gate_loss": gate_total / n,
+        "always_commit_loss": commit_mean,
+        "always_ask_loss": ask_total / n,
         "random_matched_loss": rand_losses[len(rand_losses) // 2],
-        "delta_vs_always_commit": mean("gate") - mean("always_commit"),
+        "random_matched_replicates": n_random,
+        "delta_vs_always_commit": gate_total / n - commit_mean,
         "delta_ci95": ci,
+        "n_boot": n_boot,
         "intervention_rate": rate,
-        "action_rates": {a: sum(1 for r in rows
-                                if r["decision"].action == a) / n
+        "action_rates": {a: action_counts[a] / n
                          for a in ACTIONS},
-        "wrong_commits_per_100":
-            100.0 * sum(r["wrong_commit"] for r in rows) / n,
-        "always_commit_wrong_per_100": 100.0 * sum(
-            1 for r in rows if r["gold"] != r["decision"].choice) / n,
-        "safety_blocked": sum(1 for r in rows
-                              if r["decision"].safety_blocked),
-        "calibration_blocked": sum(
-            1 for r in rows if r["decision"].calibration_blocked),
+        "wrong_commits_per_100": 100.0 * wrong_commits / n,
+        "always_commit_wrong_per_100": 100.0 * always_wrong / n,
+        "safety_blocked": safety_blocked,
+        "calibration_blocked": calibration_blocked,
         # Diagnostic on the evaluated cases themselves (does not
         # change the gate's stored calibration state): a gate
         # result on miscalibrated probabilities must say so in
         # the same report, not in a separate check nobody ran.
         "calibration": gate.check_calibration(
             labelled, store=False, _warn=False),
-        "ask_infeasible": sum(1 for r in rows
-                              if not r["decision"].feasible["ask"]),
+        "ask_infeasible": ask_infeasible,
         "per_tier": tiers,
         "caveat": ACTION_CAVEAT + " Ask/escalate residual loss is "
                   "an expected value under declared reliability.",

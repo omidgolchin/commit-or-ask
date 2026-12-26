@@ -1,5 +1,11 @@
 # Friction audit: raw messy input → first useful output
 
+> **Snapshot, 2026-12-21 — not a current guide.** Written before
+> the score-free, set-valued, temperature, and expansion doors
+> shipped (2026-12-22/23); statements below about what is
+> unhandled describe that date. Current state: README persona
+> router and `docs/index.md`.
+>
 > Internal design note. Personas are written hypothetical design
 > personas (see `persona-panel.md`), not interviewed users.
 

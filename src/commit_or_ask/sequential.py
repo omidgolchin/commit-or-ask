@@ -135,7 +135,8 @@ from .gate import (
     _as_finite_float,
     _as_list,
     _ask_loss,
-    _confidence_from_signals,
+    _bootstrap_mean_ci_from_units,
+    _confidence_and_choice,
     _correctness,
     _normalise_gold,
     _validate_cost_ratio,
@@ -147,7 +148,6 @@ from .gate import (
     _validate_unit_interval,
     check_scores,
     confidence,
-    signals,
 )
 
 
@@ -239,12 +239,17 @@ def _excess_wrong(rows):
     """rows: (this_wrong, downstream_wrong). Excess downstream
     wrong probability after a wrong commit versus a correct one,
     unfloored; None if either conditional group is empty."""
-    after_wrong = [down for wrong, down in rows if wrong]
-    after_correct = [down for wrong, down in rows if not wrong]
-    if not after_wrong or not after_correct:
+    n_wrong = n_correct = down_wrong = down_correct = 0
+    for wrong, down in rows:
+        if wrong:
+            n_wrong += 1
+            down_wrong += down
+        else:
+            n_correct += 1
+            down_correct += down
+    if not n_wrong or not n_correct:
         return None
-    return (sum(after_wrong) / len(after_wrong)
-            - sum(after_correct) / len(after_correct))
+    return down_wrong / n_wrong - down_correct / n_correct
 
 
 def _adjusted_excess_wrong(rows):
@@ -389,19 +394,38 @@ class SequentialGate:
 
     # -- internals -------------------------------------------------------
 
-    def _step_rows(self, episodes):
-        """(confidence, correct, remaining) for every known-gold step."""
-        rows = []
+    def _episode_facts(self, episodes):
+        """Per episode, [(confidence, correct-or-None)] per step.
+
+        Only the gate's own signal is computed
+        (_confidence_and_choice, numerics identical to
+        signals()), not margin+top1+entropy for every step;
+        fit() shares one pass between _step_rows and
+        _estimate_weights instead of computing signals twice.
+        """
+        facts = []
         for ep in episodes:
-            total = len(ep.steps)
-            for t, step in enumerate(ep.steps):
+            ep_facts = []
+            for step in ep.steps:
                 values = _as_list(step.scores)
-                sig = signals(values, self.score_type)
+                conf, choice = _confidence_and_choice(
+                    values, self.signal, self.score_type)
                 gold = _normalise_gold(step.gold, len(values))
-                correct = _correctness(sig["choice"], gold)
+                ep_facts.append(
+                    (conf, _correctness(choice, gold)))
+            facts.append(ep_facts)
+        return facts
+
+    def _step_rows(self, episodes, facts=None):
+        """(confidence, correct, remaining) for every known-gold step."""
+        if facts is None:
+            facts = self._episode_facts(episodes)
+        rows = []
+        for ep_facts in facts:
+            total = len(ep_facts)
+            for t, (conf, correct) in enumerate(ep_facts):
                 if correct is None:
                     continue
-                conf = _confidence_from_signals(sig, self.signal)
                 rows.append((conf, correct, total - 1 - t))
         if not rows:
             raise ValueError("no steps with known gold")
@@ -456,7 +480,7 @@ class SequentialGate:
             rate = self._ask_rate(rows, lambda rem: base)
         return thresholds, rate
 
-    def _estimate_weights(self, episodes):
+    def _estimate_weights(self, episodes, facts=None):
         """Estimated bucket weights from calibration episodes only.
 
         Per steps-remaining bucket: error_rate is the share of
@@ -499,17 +523,18 @@ class SequentialGate:
         counts = {}    # remaining -> [known, wrong]
         pairs = {}     # remaining -> [(wrong, [wrong at lag or
                        #               None], proxy)]
-        for ep in episodes:
-            total = len(ep.steps)
-            corrects = []
-            confs = []
-            for step in ep.steps:
-                values = _as_list(step.scores)
-                sig = signals(values, self.score_type)
-                gold = _normalise_gold(step.gold, len(values))
-                corrects.append(_correctness(sig["choice"], gold))
-                confs.append(
-                    _confidence_from_signals(sig, self.signal))
+        if facts is None:
+            facts = self._episode_facts(episodes)
+        for ep_facts in facts:
+            total = len(ep_facts)
+            confs = [conf for conf, _ in ep_facts]
+            corrects = [correct for _, correct in ep_facts]
+            # Prefix sums: the difficulty proxy is the mean of
+            # earlier confidences; summing confs[:t] per step
+            # made long episodes quadratic in episode length.
+            prefix = [0.0]
+            for conf in confs:
+                prefix.append(prefix[-1] + conf)
             for t, correct in enumerate(corrects):
                 if correct is None:
                     continue
@@ -527,7 +552,7 @@ class SequentialGate:
                 # earlier steps' mean confidence, or this step's
                 # own confidence when there are no earlier steps.
                 proxy = (confs[t] if t == 0
-                         else sum(confs[:t]) / t)
+                         else prefix[t] / t)
                 pairs.setdefault(remaining, []).append(
                     (not correct, downstream, proxy))
         error_rates, damage, damage_known, weights, step_counts = \
@@ -552,10 +577,11 @@ class SequentialGate:
                         dmg = max(0.0, first)
                     else:
                         total_damage = 0.0
-                        for rows in lag_rows:
-                            diff = _excess_wrong(
-                                [(wrong, down)
-                                 for wrong, down, _ in rows])
+                        for lag, rows in enumerate(lag_rows):
+                            diff = first if lag == 0 else \
+                                _excess_wrong(
+                                    [(wrong, down)
+                                     for wrong, down, _ in rows])
                             if diff is None:
                                 continue
                             adjusted = _adjusted_excess_wrong(rows)
@@ -597,7 +623,8 @@ class SequentialGate:
                                       "calibration episodes")
         if not episodes:
             raise ValueError("need at least one calibration episode")
-        rows = self._step_rows(episodes)
+        facts = self._episode_facts(episodes)
+        rows = self._step_rows(episodes, facts)
         step_cases = [step.scores for ep in episodes
                       for step in ep.steps]
         step_gold = [step.gold for ep in episodes
@@ -619,7 +646,8 @@ class SequentialGate:
 
         (self.estimated_weights, self.estimated_error_rates,
          self.estimated_damage, self.estimated_damage_known,
-         self.estimated_step_counts) = self._estimate_weights(episodes)
+         self.estimated_step_counts) = self._estimate_weights(
+            episodes, facts)
         est, est_rate = self._fit_at_budget(
             rows, ask_budget,
             weight_of=lambda rem: self.estimated_weights[rem])
@@ -730,12 +758,12 @@ def _episode_losses(gate, episodes, ask_budget):
         step_info = []
         for t, step in enumerate(ep.steps):
             values = _as_list(step.scores)
-            sig = signals(values, gate.score_type)
+            conf, choice = _confidence_and_choice(
+                values, gate.signal, gate.score_type)
             gold = _normalise_gold(step.gold, len(values))
-            correct = _correctness(sig["choice"], gold)
+            correct = _correctness(choice, gold)
             if correct is None:
                 continue
-            conf = _confidence_from_signals(sig, gate.signal)
             step_info.append((conf, correct, total - 1 - t))
         if step_info:
             episodes_info.append(step_info)
@@ -749,22 +777,37 @@ def _episode_losses(gate, episodes, ask_budget):
     for ep_i, i in wrong_steps[:oracle_cap]:
         oracle_asks[ep_i].add(i)
 
+    # One pass over steps for all policies (was one pass per
+    # policy), with thresholds cached per (policy, remaining):
+    # gate.threshold() rebuilds a dict and, for unseen buckets,
+    # scans for the nearest bucket on every call.
+    threshold_cache = {}
+
+    def threshold_of(policy, remaining):
+        key = (policy, remaining)
+        if key not in threshold_cache:
+            threshold_cache[key] = gate.threshold(policy, remaining)
+        return threshold_cache[key]
+
     out = {p: [] for p in policies}
     for ep_i, step_info in enumerate(episodes_info):
-        for policy in policies:
-            loss = asks = wrong = 0
-            for i, (conf, correct, remaining) in enumerate(step_info):
-                w = _weight(remaining, gate.propagation)
-                if policy == "oracle":
-                    asked = i in oracle_asks[ep_i]
-                else:
-                    asked = conf < gate.threshold(policy, remaining)
+        agg = {p: [0.0, 0, 0] for p in policies}
+        oracle_set = oracle_asks[ep_i]
+        for i, (conf, correct, remaining) in enumerate(step_info):
+            wrong_cost = (0.0 if correct else gate.cost_ratio
+                          * _weight(remaining, gate.propagation))
+            for policy in policies:
+                asked = (i in oracle_set if policy == "oracle"
+                         else conf < threshold_of(policy, remaining))
+                entry = agg[policy]
                 if asked:
-                    asks += 1
-                    loss += ask
+                    entry[1] += 1
+                    entry[0] += ask
                 elif not correct:
-                    wrong += 1
-                    loss += gate.cost_ratio * w
+                    entry[2] += 1
+                    entry[0] += wrong_cost
+        for policy in policies:
+            loss, asks, wrong = agg[policy]
             out[policy].append({
                 "loss": loss, "asks": asks, "wrong_commits": wrong,
                 "n_steps": len(step_info),
@@ -773,15 +816,25 @@ def _episode_losses(gate, episodes, ask_budget):
 
 
 def _bootstrap_diff_ci(diffs, n_boot, seed):
+    """Percentile CI for a mean episode-loss difference.
+
+    Shared aggregated bootstrap (_bootstrap_mean_ci_from_units):
+    at >= 2000 episodes with few distinct diff values, resamples
+    are multinomial type counts instead of n_episodes index
+    draws per replicate -- evaluate_sequential runs ten of
+    these, and the naive form was 22x the rest of the
+    evaluation at 10k steps. Same bootstrap distribution;
+    seeded endpoints at large n differ from the naive version
+    within Monte Carlo error. Below 2000 episodes the helper
+    draws all resamples in one choices() call, which consumes
+    the identical random sequence as per-replicate choices(),
+    so seeded intervals there are unchanged.
+    """
     n_boot = _validate_n_boot(n_boot)
     if n_boot == 0 or not diffs:
         return None
-    rng = random.Random(seed)
-    n = len(diffs)
-    means = sorted(
-        sum(rng.choices(diffs, k=n)) / n for _ in range(n_boot))
-    return (means[int(0.025 * n_boot)],
-            means[min(n_boot - 1, int(0.975 * n_boot))])
+    return _bootstrap_mean_ci_from_units(
+        list(diffs), [1] * len(diffs), n_boot, seed)
 
 
 def evaluate_sequential(gate, episodes, n_boot=1000, seed=0):

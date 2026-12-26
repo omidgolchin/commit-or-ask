@@ -1,0 +1,48 @@
+# Documentation index
+
+Start with the [README](../README.md) (persona router, runnable
+example, honest limits), then the guide for your shape of commit
+point.
+
+## Core
+
+- [usage.md](usage.md) — first run, partial use, doors, calibration
+  discipline, deployment path.
+- [api.md](api.md) — API reference generated from source signatures.
+- [sequential.md](sequential.md) — multi-step agents, ask-budget
+  allocation, damage estimation, condition map both ways.
+- [citation.md](citation.md) — paste-ready BibTeX and per-method
+  citation table.
+
+## Expansion modes
+
+- [scorefree.md](scorefree.md) — no scores: resampling agreement.
+- [interop.md](interop.md) — wrapping adjacent libraries (MAPIE/crepes/netcal/Evidently/SHAP/Ragas shapes).
+- [perturbation.md](perturbation.md) — deterministic systems:
+  calibrated input perturbation.
+- [setvalued.md](setvalued.md) — committing a set/shortlist/plan.
+- [action.md](action.md) — robotics/manufacturing action commits,
+  calibration enforcement.
+- [screening.md](screening.md) — experiment screening, EVSI,
+  Bayesian-optimisation bridge.
+- [requirements.md](requirements.md) — requirement types,
+  stakeholder clarification, standards mapping.
+- [groups.md](groups.md) — per-group thresholds under a ceiling.
+- [referral.md](referral.md) — binary screening referral,
+  sensitivity floor.
+- [multisource.md](multisource.md) — two sources disagree.
+- [staleness.md](staleness.md) — aging context, drift diagnosis.
+- [anomaly.md](anomaly.md) — gamed/suspicious score patterns.
+
+## Design records (dated snapshots, not current guides)
+
+- [user-stories.md](user-stories.md) — who it serves; kept current
+  for shipped modes.
+- [persona-panel.md](persona-panel.md) — 2026-12-21 snapshot:
+  written design personas, not user research.
+- [friction-audit.md](friction-audit.md) — 2026-12-21 snapshot:
+  raw input to first useful output, before/after partial modes.
+- [admission-gate.md](admission-gate.md) — feature admission
+  decisions and their evidence.
+- [claim-evidence-ledger.md](claim-evidence-ledger.md) — load-bearing
+  claims, sources, and how each was verified.

@@ -13,8 +13,9 @@ crush tests) or one round at a time with results feeding the
 next round, a budget in money/slots/days, and an accept/reject
 threshold (77 K for liquid-nitrogen superconductors, 40 MPa for
 high-strength concrete). It does not match continuous design-space
-search — that is Bayesian optimisation (BoTorch, Ax), which fits
-a surrogate and updates a model of the whole space.
+search — that is Bayesian optimisation (BoTorch: Balandat et al.,
+NeurIPS 2020; Ax: Olson et al., AutoML 2025), which fits a
+surrogate and updates a model of the whole space.
 
 ```python
 from commit_or_ask.screening import (
@@ -31,9 +32,18 @@ batch = select_batch(candidates, tau=77.0, budget=50,
 ## Model, declared
 
 - Candidate: predictive `mean`/`sd` from your model. Threshold
-  `tau`. Payoff of accepting true value v is `max(v-tau, 0)`;
-  rejecting pays 0. Different payoff shape = this module does
-  not apply.
+  `tau`. Payoff is **linear**: accepting a candidate whose true
+  value is v pays `v - tau` (negative when v < tau — accepting a
+  below-threshold candidate loses, it does not pay 0); rejecting
+  pays 0. `max(v-tau, 0)` is not the accept payoff; it is the
+  payoff under the *oracle/posterior-optimal* choice between
+  accept and reject, and its expectation is the option value the
+  EVPI/EVSI arithmetic prices. Different payoff shape (capped,
+  convex, asymmetric around tau) = this module does not apply.
+  Foundations: Raiffa & Schlaifer, *Applied Statistical Decision
+  Theory* (1961); Howard, "Information Value Theory," IEEE
+  Transactions on Systems Science and Cybernetics, 1966. Cite
+  those for EVPI/EVSI, not this package (see `citation.md`).
 - `value_of_test`: EVSI of one noisy test alone (closed form, no
   sampling noise), EVPI ceiling at `test_sd=0`, net of declared
   test cost in payoff units.

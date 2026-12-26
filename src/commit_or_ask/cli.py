@@ -6,6 +6,7 @@
     commit-or-ask report logged.csv --budget 0.10 --out report.md
     commit-or-ask triage logged.csv --limit 50 --out queue.csv
     commit-or-ask curve logged.csv
+    commit-or-ask demo            # synthetic data, no file needed
 
 triage/curve need no gold: triage exports the most uncertain
 cases as a review queue, curve prints threshold-free flag-share
@@ -20,8 +21,9 @@ otherwise by seeded shuffle. The threshold is fitted on the
 calibration half only; the report is measured on the test half.
 group is the split unit, not a reporting stratum: a label-like
 group column (topic, length bucket) holds whole subpopulations
-out, so grouped runs warn loudly (stderr and report header)
-and name the groups on each side. triage queues carry the
+out, so grouped runs warn in the report header and name the
+groups on each side; stderr carries a one-line pointer to that
+warning, not a second copy of it. triage queues carry the
 input case_id so rows join back to source cases.
 
 Door combination rules (consistent with Gate.fit): --cost-ratio
@@ -65,7 +67,13 @@ def _split(cases, gold, labels, groups, share, seed,
                               calibration_share=share, seed=seed,
                               labels=labels, case_ids=case_ids)
         warning = _describe_grouped_split(split)
-        print("warning: %s" % warning, file=sys.stderr)
+        # One line on stderr; the full warning (group names and
+        # all) is in the report header via the description below.
+        # Printing it in full in both places just duplicated it.
+        print("warning: grouped split -- group is the split unit, "
+              "not a reporting stratum; whole groups are held "
+              "out. Full warning and group names are in the "
+              "report header.", file=sys.stderr)
         description = (
             "grouped split by group id (no group on both sides), "
             "requested calibration share %.2f, achieved %.2f, "
@@ -147,7 +155,11 @@ def _run(args):
         warnings.simplefilter("ignore")
         gate.fit(calibration["cases"], calibration["gold"],
                  **fit_kwargs)
+    seen = set()
     for note in gate.warnings:
+        if note["message"] in seen:
+            continue
+        seen.add(note["message"])
         print("warning: %s" % note["message"], file=sys.stderr)
     test_groups = test["groups"]
     if not any(g is not None for g in test_groups):
@@ -239,6 +251,68 @@ def _run_curve(args):
     return "\n".join(lines)
 
 
+def _run_demo(args):
+    """Synthetic end-to-end run: no input file, nothing to install
+    beyond the package. The data are generated here, in code, so
+    the demo can never drift from a shipped sample file: 1,600
+    invented cases, four candidates each, where the correct
+    candidate usually (not always) scores highest. Half fit the
+    gate, half are the held-out test the report is measured on.
+    It shows the shape of the output; the numbers say nothing
+    about your system -- run evaluate on your own logged scores
+    for that."""
+    rng = random.Random(args.seed)
+
+    def make(n):
+        cases, gold = [], []
+        for _ in range(n):
+            correct = rng.randrange(4)
+            # Mostly clear cases, some genuinely close ones: the
+            # close ones are where asking earns its keep.
+            boost = 3.5 if rng.random() < 0.8 else 1.0
+            scores = [rng.gauss(0, 1) for _ in range(4)]
+            scores[correct] += boost
+            cases.append(scores)
+            gold.append(correct)
+        return cases, gold
+
+    cal_cases, cal_gold = make(800)
+    test_cases, test_gold = make(800)
+    gate = Gate(cost_ratio=args.cost_ratio)
+    report_ratios = tuple(sorted(
+        set(_REFERENCE_RATIOS) | {float(args.cost_ratio)}))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        gate.fit(cal_cases, cal_gold, ask_budget=0.10,
+                 cost_ratios=list(report_ratios))
+    header = [
+        "# Demo (synthetic data, generated in code; seed %d)"
+        % args.seed,
+        "",
+        "1,600 invented cases, four candidates each; the correct "
+        "candidate usually scores highest, sometimes barely. The "
+        "gate is fitted on 800 and the report below is measured "
+        "on the other 800. Cost ratio %g (the default is 20: one "
+        "wrong commit priced as twenty asks -- pass --cost-ratio "
+        "to price it your way). A budget door (ask on at most "
+        "10%%) is fitted alongside. For your own numbers: "
+        "`commit-or-ask evaluate logged.csv --budget 0.10`."
+        % args.cost_ratio,
+        "",
+    ]
+    report = build_report(
+        gate, test_cases, test_gold,
+        cost_ratios=report_ratios,
+        threshold_names=["ask_budget=0.1"],
+        title="Commit-or-ask demo report",
+        n_boot=args.n_boot, seed=args.seed,
+        context=["Synthetic demo data (seed %d): calibration "
+                 "800 cases, test 800 cases, generated in code "
+                 "by `commit-or-ask demo`. Not measurements of "
+                 "any real system." % args.seed])
+    return "\n".join(header) + report
+
+
 def _finite_float(text):
     value = float(text)
     if not math.isfinite(value):
@@ -278,7 +352,10 @@ def main(argv=None):
         cmd.add_argument("--cost-ratio", type=_finite_float,
                          default=20.0,
                          help="wrong commit costs this many asks "
-                              "(default 20); always shown in the "
+                              "(default 20: one wrong commit is "
+                              "priced as twenty asks -- a price "
+                              "you choose, not a measured "
+                              "constant); always shown in the "
                               "report and used to price "
                               "budget/target rows")
         cmd.add_argument("--risk-ceiling", type=_finite_float,
@@ -330,7 +407,26 @@ def main(argv=None):
                      choices=["margin", "top1", "entropy"])
     cur.add_argument("--score-type", default="logits",
                      choices=["logits", "probabilities", "scores"])
+    demo = sub.add_parser(
+        "demo", aliases=["sample"],
+        help="run the whole pipeline on synthetic data "
+             "(no input file needed)")
+    demo.add_argument("--cost-ratio", type=_finite_float,
+                      default=20.0,
+                      help="wrong commit costs this many asks "
+                           "(default 20: one wrong commit is "
+                           "priced as twenty asks)")
+    demo.add_argument("--seed", type=int, default=0)
+    demo.add_argument("--n-boot", type=int, default=200,
+                      help="bootstrap resamples (0 = no intervals)")
     args = parser.parse_args(argv)
+    if args.command in ("demo", "sample"):
+        if args.cost_ratio <= 0:
+            parser.error("--cost-ratio must be positive")
+        if args.n_boot < 0:
+            parser.error("--n-boot must be >= 0")
+        print(_run_demo(args))
+        return 0
     if args.command in ("triage", "curve"):
         if getattr(args, "share", None) is not None and not \
                 0.0 <= args.share <= 1.0:

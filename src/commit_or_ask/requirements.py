@@ -84,6 +84,24 @@ STRONG_MODALS = ("shall", "must", "will")
 DEFAULT_SAFETY_TYPES = frozenset(
     ("safety", "legal", "security", "compliance", "SE", "L"))
 
+# Lexicon patterns compiled once at import: vagueness_scan runs
+# per case in fit/evaluate, and recompiling ~70 regexes per
+# call dominated it.
+_VAGUE_PATTERNS = tuple(
+    (term, re.compile(r"(?<![a-z-])" + re.escape(term)
+                      + r"(?![a-z-])")) for term in VAGUE_TERMS)
+_ESCAPE_PATTERNS = tuple(
+    (term, re.compile(r"(?<![a-z])" + re.escape(term)
+                      + r"(?![a-z])")) for term in ESCAPE_CLAUSES)
+_COMPARATIVE_PATTERNS = tuple(
+    (term, re.compile(r"(?<![a-z])" + re.escape(term)
+                      + r"(?![a-z])"))
+    for term in UNBOUNDED_COMPARATIVES)
+_WEAK_PATTERNS = tuple(
+    (m, re.compile(r"\b" + m + r"\b")) for m in WEAK_MODALS)
+_STRONG_PATTERNS = tuple(
+    (m, re.compile(r"\b" + m + r"\b")) for m in STRONG_MODALS)
+
 
 def _finite(value, name):
     if isinstance(value, bool):
@@ -142,36 +160,34 @@ def vagueness_scan(text):
     low = " " + str(text).lower() + " "
     has_digit = any(ch.isdigit() for ch in low)
     flags = []
+    seen = set()
 
     def add(kind, term, question):
-        if not any(f["kind"] == kind and f["term"] == term
-                   for f in flags):
+        if (kind, term) not in seen:
+            seen.add((kind, term))
             flags.append({"kind": kind, "term": term,
                           "question": question})
 
-    for term in VAGUE_TERMS:
-        if re.search(r"(?<![a-z-])" + re.escape(term)
-                     + r"(?![a-z-])", low):
+    for term, pattern in _VAGUE_PATTERNS:
+        if pattern.search(low):
             add("vague_term", term,
                 "What measurable bound replaces '%s' -- value, "
                 "unit, and under what conditions?" % term)
-    for term in ESCAPE_CLAUSES:
-        if re.search(r"(?<![a-z])" + re.escape(term)
-                     + r"(?![a-z])", low):
+    for term, pattern in _ESCAPE_PATTERNS:
+        if pattern.search(low):
             add("escape_clause", term,
                 "Under exactly what conditions does '%s' excuse "
                 "the requirement, and who decides?" % term)
     if not has_digit:
-        for term in UNBOUNDED_COMPARATIVES:
-            if re.search(r"(?<![a-z])" + re.escape(term)
-                         + r"(?![a-z])", low):
+        for term, pattern in _COMPARATIVE_PATTERNS:
+            if pattern.search(low):
                 add("unbounded_comparative", term,
                     "'%s' relative to what baseline, to what "
                     "target value, by when?" % term)
-    weak = [m for m in WEAK_MODALS
-            if re.search(r"\b" + m + r"\b", low)]
-    strong = [m for m in STRONG_MODALS
-              if re.search(r"\b" + m + r"\b", low)]
+    weak = [m for m, pattern in _WEAK_PATTERNS
+            if pattern.search(low)]
+    strong = [m for m, pattern in _STRONG_PATTERNS
+              if pattern.search(low)]
     if weak and not strong:
         add("weak_modal", weak[0],
             "Is this mandatory (shall) or a preference? "
@@ -347,12 +363,76 @@ class RequirementGate:
         margins = sorted({round(margin, 6)
                           for _, _, margin, _ in prepared})
         grid = [0.0] + margins + [1.01]
+        # Sweep instead of rescanning every case per grid point
+        # (was O(unique margins x n), unusable past ~2k distinct
+        # margins). A non-defect case commits iff threshold <=
+        # cutoff, where cutoff is its margin, or margin /
+        # safety_multiplier when a safety type is in its top
+        # two (required margin min(1, t * multiplier); a safety
+        # case with margin 1 commits at every threshold, cutoff
+        # +inf). Defect cases always ask. Sorting cases by
+        # cutoff once and dropping them as the ascending grid
+        # passes their cutoff gives each grid point's asks /
+        # wrong commits in O(1); the grid, its order, and the
+        # strict-improvement tie rule are unchanged, so the
+        # chosen threshold matches the rescan version (loss is
+        # recomputed from counts, so float summation order --
+        # and only that -- can differ in the last ulp).
+        mult = self.safety_multiplier
+        safety_types = self.safety_types
+        droppable = []  # (cutoff, wrong_kind) wrong_kind: 0 right,
+                        # 1 wrong, 2 wrong with safety multiplier
+        asks = wrong_plain = wrong_safety = 0
+        for case, ranked, margin, defect in prepared:
+            if defect:
+                asks += 1
+                continue
+            safety_top2 = ranked[0][0] in safety_types or (
+                len(ranked) > 1 and ranked[1][0] in safety_types)
+            if safety_top2:
+                cutoff = (float("inf") if margin >= 1.0
+                          else margin / mult)
+            else:
+                cutoff = margin
+            if ranked[0][0] == case.gold:
+                kind = 0
+            elif case.gold in safety_types \
+                    or ranked[0][0] in safety_types:
+                kind = 2
+            else:
+                kind = 1
+            droppable.append((cutoff, kind))
+        droppable.sort(key=lambda item: item[0])
+        # Start from the smallest grid point: drop every case
+        # whose cutoff is already below it, counting them as
+        # asks; the rest start committed.
+        pos = 0
+        n_drop = len(droppable)
+        for _cutoff, kind in droppable:
+            if kind == 1:
+                wrong_plain += 1
+            elif kind == 2:
+                wrong_safety += 1
+        committed_wrong = wrong_plain + wrong_safety
         best = None
+        n_cases = len(prepared)
         for threshold in grid:
-            loss, asks, wrong = self._loss_prepared(
-                prepared, threshold)
+            while pos < n_drop and droppable[pos][0] < threshold:
+                kind = droppable[pos][1]
+                pos += 1
+                asks += 1
+                if kind == 1:
+                    wrong_plain -= 1
+                    committed_wrong -= 1
+                elif kind == 2:
+                    wrong_safety -= 1
+                    committed_wrong -= 1
+            loss = (asks * self.ask_cost
+                    + wrong_plain * self.wrong_cost
+                    + wrong_safety * self.wrong_cost * mult) \
+                / n_cases
             if best is None or loss < best[0]:
-                best = (loss, threshold, asks, wrong)
+                best = (loss, threshold, asks, committed_wrong)
         loss, self.threshold, asks, wrong = best
         self.fit_report = {
             "threshold": self.threshold, "calibration_loss": loss,
@@ -389,22 +469,34 @@ class RequirementGate:
         cases = list(cases)
         if not cases or any(c.gold is None for c in cases):
             raise ValueError("evaluate needs cases with gold")
-        loss, asks, wrong = self._loss(cases, self.threshold)
+        prepared = self._prepared(cases)
+        loss, asks, wrong = self._loss_prepared(
+            prepared, self.threshold)
         committed = len(cases) - asks
+        # Reason counts from the prepared facts directly: this
+        # used to call decide() per case (re-ranking, rescanning
+        # the text, and building clarification questions) plus
+        # a third ranking pass for always-commit. The keys are
+        # the same first words decide()'s reasons carry.
         by_reason = {}
-        for case in cases:
-            for reason in self.decide(case)["reasons"]:
-                key = reason.split(":")[0].split(" ")[0]
-                by_reason[key] = by_reason.get(key, 0) + 1
+        always_wrong = 0
+        for case, ranked, margin, defect in prepared:
+            if ranked[0][0] != case.gold:
+                always_wrong += 1
+            if defect:
+                by_reason["text_defect"] = \
+                    by_reason.get("text_defect", 0) + 1
+            if margin < self._required_margin(
+                    ranked, self.threshold):
+                by_reason["margin"] = \
+                    by_reason.get("margin", 0) + 1
         return {"mean_loss": loss, "ask_rate": asks / len(cases),
                 "wrong_commits": wrong,
                 "wrong_commit_rate": wrong / len(cases),
                 "committed_accuracy": (
                     1.0 - wrong / committed) if committed else None,
-                "always_commit_wrong_rate": sum(
-                    1 for c in cases
-                    if _ranked(c.scores)[0][0] != c.gold)
-                / len(cases),
+                "always_commit_wrong_rate":
+                    always_wrong / len(cases),
                 "asks_by_reason": by_reason, "n": len(cases),
                 "caveat": REQUIREMENTS_CAVEAT}
 
@@ -512,16 +604,26 @@ def select_tradespace(candidates, ask_cost=1.0, n_sim=4000,
     leader = max(range(len(candidates)),
                  key=lambda i: expected[i])
     rng = random.Random(seed)
+    rand = rng.random
+    gauss = rng.gauss
+    columns = [(c.mean, c.sd, c.feasible_prob, c.cost)
+               for c in candidates]
     wins = regret = 0.0
     for _ in range(n_sim):
-        utils = []
-        for c in candidates:
-            if rng.random() > c.feasible_prob:
-                utils.append(-c.cost)
+        best_util = None
+        leader_util = None
+        for i, (mean, sd, feasible_prob, cost) in \
+                enumerate(columns):
+            if rand() > feasible_prob:
+                util = -cost
             else:
-                utils.append(rng.gauss(c.mean, c.sd) - c.cost)
-        wins += 1.0 if utils[leader] >= max(utils) else 0.0
-        regret += max(utils) - utils[leader]
+                util = gauss(mean, sd) - cost
+            if i == leader:
+                leader_util = util
+            if best_util is None or util > best_util:
+                best_util = util
+        wins += 1.0 if leader_util >= best_util else 0.0
+        regret += best_util - leader_util
     expected_regret = regret / n_sim
     action = "commit" if expected_regret <= ask_cost else "ask"
     ranking = sorted(range(len(candidates)),

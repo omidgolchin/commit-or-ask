@@ -31,7 +31,10 @@ positives, not bad luck. So by default (`floor_mode=
 Clopper-Pearson lower bound on sensitivity, at
 `sensitivity_confidence` (default 95%), >= the floor. That makes
 the floor a statement about the population sensitivity the
-calibration data can certify, and it makes infeasibility
+calibration data support -- a fitting constraint, not
+certification: the bound is computed after threshold selection
+on the same data, so it does not carry its nominal coverage
+for the selected thresholds. It makes infeasibility
 honest: certifying 95% at 95% confidence needs at least 59
 calibration positives even with zero misses
 (`min_positives_to_certify`); with fewer, no thresholds can
@@ -144,7 +147,10 @@ def binomial_lower_bound(successes, n, confidence=0.95):
 
 
 def min_positives_to_certify(floor, confidence=0.95):
-    """Calibration positives needed to certify a sensitivity floor.
+    """Calibration positives needed for the CP bound to reach a floor.
+
+    Arithmetic only: post-selection use on the same data does
+    not certify the selected thresholds (see module docstring).
 
     Even with zero misses, the exact lower bound from m positives
     is (1-confidence)**(1/m); certifying `floor` needs that to

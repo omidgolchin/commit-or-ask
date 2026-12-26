@@ -92,6 +92,19 @@ the list as given. Plain score lists also work throughout with
 - `coverage` (default): probability mass inside the set;
   `1 - coverage` is the probability the gold sits outside under
   a single-gold reading — the estimand itself under `missing`.
+  **Name-collision warning:** this `coverage` is a signal, not
+  conformal coverage. A conformal prediction set (Vovk,
+  Gammerman & Shafer 2005; Angelopoulos & Bates 2023) carries a
+  finite-sample guarantee that the gold is in the set with
+  probability at least 1−α under exchangeability. `SetGate`
+  thresholds are calibration point estimates with no such
+  guarantee: a committed set with coverage signal 0.95 is not a
+  95% conformal set, and the budget door's ask rate is met on
+  calibration, not certified held-out. If you need the
+  guarantee, build conformal sets and gate on set size (KnowNo,
+  Ren et al. 2023, does this for planner options, under its
+  stated conditions); if you need the priced trade-off measured
+  on your scores, that is this door.
   Best budget-door signal on all three real primary arms below.
   For `score_type="scores"` the mass is softmax of raw scores
   (scale-sensitive), yet it still won on HotpotQA cosines.

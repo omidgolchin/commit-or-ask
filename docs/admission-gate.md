@@ -230,7 +230,10 @@ safely is a distinct door, and safety tiers must veto rather
 than price. Evidence the workflow is real: uncertainty-triggered
 human assistance in bin-picking (Kaipa et al., NIST/IEEE CASE
 2016), RoboSAM human-on-call, alarm-management ask capacity
-(EEMUA 191 / ISA-18.2 ~6 operator actions/hour). Stranger: anyone
+(EEMUA 191 / ISA-18.2: ~6 annunciated alarms/hour/operator
+very likely acceptable in steady operation, ~12 maximum
+manageable — alarms, not asks; see action.md qualifiers).
+Stranger: anyone
 whose ranker commits physical actions. No-study-numbers: declared
 costs/tiers/latencies + caller scores. Removal: physical users
 hand-roll expected-loss menus or misuse the symmetric gate, with
@@ -306,3 +309,17 @@ library wraps its outputs through duck-typed adapters and
 prices only the commit/ask decision. Core stays zero-dependency;
 adapters import nothing. New discipline doors must name the
 wrapped layer or justify its absence.
+
+**Q. Interop adapters (`interop.py`, 2026-12-26) -- admitted.**
+Source: user problem -- personas already run MAPIE/crepes,
+netcal, Evidently, SHAP, Ragas; without adapters they hand-
+convert output shapes and risk treating p-values/judge scores
+as P(correct). Stranger: anyone with a neighbouring library's
+output and a commit decision. No-study-numbers: documented
+output shapes only, duck-typed, zero imports. Removal:
+hand-rolled conversions, guarantee confusion. Complexity:
+one module, thin parsers; conformalization/calibration/drift
+tests/acquisition/attribution/judges deliberately not built
+(neighbours own them; alibi-detect parser carries its BSL
+licence warning). Validation: fake documented shapes in
+tests/test_interop.py; live installs unproven, stated.

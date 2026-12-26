@@ -45,14 +45,35 @@ select_tradespace([TradespaceCandidate(10, 1, label="A"),
   the top two. Misrouting a safety need as usability loses it;
   the symmetric gate cannot express that.
 - **Text-defect ask.** `vagueness_scan` is a deterministic
-  INCOSE-style lexicon scan (vague terms, escape clauses,
-  unbounded comparatives with no measurable bound, weak modals,
-  compound statements). At `vagueness_override` flags (default
+  lexicon scan in the tradition of the INCOSE *Guide to Writing
+  Requirements* (GtWR, Version 4, 2023) and ISO/IEC/IEEE
+  29148:2018 (vague terms, escape clauses, unbounded
+  comparatives with no measurable bound, weak modals, compound
+  statements). It is a small lintable subset of that guidance,
+  not an implementation of the GtWR's 42 rules or of 29148's
+  requirement characteristics, and a clean scan does not make a
+  statement a well-formed requirement under either. At `vagueness_override` flags (default
   2) the door asks even when the classifier is confident: a
   confident type on defective text is still not a verifiable
   requirement. Flags are suspicion, not proof of ambiguity, and
   pragmatic ambiguity (stakeholders reading the same words
   differently) is invisible to a lexicon by construction.
+  Two scan semantics to know before trusting its output:
+  (1) **"will" is not binding.** In GtWR/29148 verb conventions,
+  *shall* states a binding, verifiable requirement, while
+  *will* states a fact or intent (what the environment or
+  another party provides) and is explicitly not a requirement
+  on the supplier. The scan's strong-modal list treats
+  shall/must/will alike for suppressing the weak-modal flag, so
+  "The system will be fast" can scan cleaner than it should;
+  do not read a clean scan as "binding requirement present".
+  (2) **`has_measurable` means "contains a digit", nothing
+  more.** Any digit anywhere — a section number, a year, "ISO
+  25119", "phase 2" — sets it and suppresses the
+  unbounded-comparative flag. It does not check that the digit
+  is a measurable bound (value + unit + conditions) on the
+  vague term. Treat both as known lexicon limitations, stated
+  here rather than hidden.
 - **Clarification questions** name the top-2 types as a choice
   for a named stakeholder, plus one measurable-bound question
   per defect flag.
@@ -72,7 +93,8 @@ select_tradespace([TradespaceCandidate(10, 1, label="A"),
 Stranger: anyone routing stakeholder statements to requirement
 types/owners, mapping to standards, or picking a design
 candidate under uncertainty. No-study-numbers: caller scores +
-declared costs; lexicon is public INCOSE-style practice.
+declared costs; lexicon follows public INCOSE GtWR v4 (2023) /
+ISO/IEC/IEEE 29148:2018 practice, as a lintable subset only.
 Removal: safety-asymmetric routing, text-defect asks and
 no_map collapse back into a symmetric margin gate that commits
 confident types on vague text and forces weak clause mappings.

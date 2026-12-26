@@ -84,6 +84,7 @@ distinct members, exact_ordered reads the list as given, and
 the decision preserves the original order.
 """
 
+import heapq
 import math
 import operator
 import warnings
@@ -158,14 +159,21 @@ def _values(scores):
         raise ValueError("scores must be a list of numbers, got %r"
                          % (scores,))
     values = []
+    append = values.append
+    isfinite = math.isfinite
     for score in scores:
+        if type(score) is float:
+            if not isfinite(score):
+                raise ValueError("scores must be finite numbers")
+            append(score)
+            continue
         if isinstance(score, bool) or type(score).__name__ == "bool_":
             raise ValueError("scores must be numbers, got %r"
                              % (score,))
         value = float(score)
-        if not math.isfinite(value):
+        if not isfinite(value):
             raise ValueError("scores must be finite numbers")
-        values.append(value)
+        append(value)
     if not values:
         raise ValueError("need at least one candidate score per case")
     return values
@@ -325,6 +333,13 @@ def _top_k_indices(values, k):
     # returned 2 paragraphs for a top-3 shortlist commits both.
     # The cap is visible in signals (size, has_excluded=False
     # when the set is every candidate) and fit_info mean size.
+    if k < len(values) and len(values) > 64 and k * 4 < len(values):
+        # Wide candidate list, small set: heap selection instead
+        # of a full sort. Key (value, -index) descending is the
+        # same order as sorting by (-value, index).
+        return tuple(heapq.nlargest(
+            k, range(len(values)),
+            key=lambda i: (values[i], -i)))
     order = sorted(range(len(values)), key=lambda i: (-values[i], i))
     return tuple(order[:k])
 
@@ -375,10 +390,11 @@ def set_signals(scores, committed=None, k=None, labels=None,
             "-- an empty commit is an ask, not a set")
     probs = _probabilities(values, score_type)
     member_values = values if score_type == "scores" else probs
-    distinct = sorted(set(committed_idx))
+    committed_set = set(committed_idx)
+    distinct = sorted(committed_set)
     weakest = min(distinct, key=lambda i: (member_values[i], i))
     excluded = [i for i in range(len(values))
-                if i not in set(committed_idx)]
+                if i not in committed_set]
     strongest_excluded = None
     if excluded:
         strongest_excluded = max(
@@ -577,15 +593,27 @@ def _prepare_cases(cases, gold_sets=None, labels=None, k=None,
                 plain_labels = _normalise_labels(labels, plain)
             except ValueError:
                 plain_labels = None
+    # Computed once: this used to run inside the per-case loop,
+    # rescanning (and copying) the whole labels list per case --
+    # O(n^2) on the normal per-case-labels shape (90x at 10k
+    # cases, ~1000x at 100k).
+    per_case_labels = _is_per_case_labels(labels, n) \
+        if labels is not None else False
     out = []
     plain_pos = 0
     collapsed = 0
     for i, case in enumerate(cases):
         if isinstance(case, SetCase):
+            if gold_sets is None and labels is None \
+                    and case_ids is None and groups is None:
+                # No overrides: the case already carries validated
+                # scores/committed/gold; rebuilding it re-ran all
+                # validation per call for an identical object.
+                out.append(case)
+                continue
             case_labels = case.labels
             if labels is not None:
-                candidate = labels[i] if _is_per_case_labels(
-                    labels, n) else labels
+                candidate = labels[i] if per_case_labels else labels
                 if candidate is not None:
                     if len(candidate) != len(case.scores):
                         raise ValueError(
@@ -613,7 +641,7 @@ def _prepare_cases(cases, gold_sets=None, labels=None, k=None,
         values = _values(case)
         if labels is None:
             case_labels = None
-        elif _is_per_case_labels(labels, n):
+        elif per_case_labels:
             entry = labels[i]
             case_labels = list(entry) if entry is not None else None
             if case_labels is not None \
@@ -662,7 +690,8 @@ def _prepare_cases(cases, gold_sets=None, labels=None, k=None,
 def _is_per_case_labels(labels, n_cases):
     if labels is None or isinstance(labels, (str, bytes)):
         return False
-    labels = list(labels)
+    if not hasattr(labels, "__len__"):
+        labels = list(labels)
     if len(labels) != n_cases:
         return False
     return all(entry is None or hasattr(entry, "__len__")

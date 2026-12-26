@@ -135,3 +135,9 @@ they are: measured AUROC vs model error was 0.50 (BANKING77),
 when neither scores nor resampling exist, and validate against
 labels before trusting the order. Never a threshold basis
 without that validation.
+
+Agreement-as-signal stands on self-consistency sampling (Wang
+et al., "Self-Consistency Improves Chain of Thought Reasoning in
+Language Models," ICLR 2023): majority vote over sampled paths.
+This door gates on the vote share instead of only voting with
+it. See `citation.md`.
