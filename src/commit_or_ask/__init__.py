@@ -139,6 +139,22 @@ _LAZY = {
     "from_rejection_mask": "interop",
     "from_prediction_intervals": "interop",
     "from_evaluation_scores": "interop",
+    # cascade.py
+    "CASCADE_CAVEAT": "cascade", "CascadeCase": "cascade",
+    "CascadeDecision": "cascade", "CascadeGate": "cascade",
+    "evaluate_cascade": "cascade",
+    "from_deferral_scores": "cascade",
+    # regression.py
+    "REGRESSION_CAVEAT": "regression",
+    "REGRESSION_SIGNALS": "regression",
+    "RegressionCase": "regression",
+    "RegressionDecision": "regression",
+    "RegressionGate": "regression",
+    "evaluate_regression": "regression",
+    # pacing.py
+    "PACING_CAVEAT": "pacing", "PACING_STRATEGIES": "pacing",
+    "PacingCase": "pacing", "evaluate_pacing": "pacing",
+    "pacing_plan": "pacing",
 }
 
 _SUBMODULES = frozenset(_LAZY.values()) | {"cli"}
@@ -211,6 +227,12 @@ __all__ = [
     "read_logged_scores", "risk_coverage", "shift_check",
     "simulate_policy", "signals", "write_logged_scores",
     "to_probabilities",
+    "CASCADE_CAVEAT", "CascadeCase", "CascadeDecision", "CascadeGate",
+    "evaluate_cascade", "from_deferral_scores",
+    "REGRESSION_CAVEAT", "REGRESSION_SIGNALS", "RegressionCase",
+    "RegressionDecision", "RegressionGate", "evaluate_regression",
+    "PACING_CAVEAT", "PACING_STRATEGIES", "PacingCase",
+    "evaluate_pacing", "pacing_plan",
 ]
 
 # For type checkers and editors only; never imported at runtime,

@@ -1,0 +1,422 @@
+{
+ "cascade": [
+  {
+   "n": 1540,
+   "threshold": 0.5047,
+   "defer_rate": 0.2325,
+   "loss_cascade": 3.2455,
+   "loss_always_cheap": 3.5714,
+   "loss_always_expensive": 4.1688,
+   "loss_random_matched": 3.7103,
+   "delta_vs_cheap": -0.326,
+   "delta_vs_cheap_ci": [
+    -0.5877,
+    -0.0377
+   ],
+   "delta_vs_random": -0.4649,
+   "delta_vs_random_ci": [
+    -0.6784,
+    -0.2567
+   ],
+   "mean_latency": 0.0,
+   "n_latency_blocked": 0,
+   "warnings": [],
+   "caveat": "Deferral is priced compute, not a human answer: the expensive model can still be wrong and its measured error is in the loss. Thresholds are calibration point estimates, no finite-sample guarantee.",
+   "dataset": "BANKING77",
+   "cheap_acc": 0.8214,
+   "expensive_acc": 0.8416
+  },
+  {
+   "n": 3800,
+   "threshold": 0.9853,
+   "defer_rate": 0.2129,
+   "loss_cascade": 2.7076,
+   "loss_always_cheap": 2.9737,
+   "loss_always_expensive": 3.4632,
+   "loss_random_matched": 3.0779,
+   "delta_vs_cheap": -0.2661,
+   "delta_vs_cheap_ci": [
+    -0.4218,
+    -0.1179
+   ],
+   "delta_vs_random": -0.3703,
+   "delta_vs_random_ci": [
+    -0.4927,
+    -0.257
+   ],
+   "mean_latency": 0.0,
+   "n_latency_blocked": 0,
+   "warnings": [],
+   "caveat": "Deferral is priced compute, not a human answer: the expensive model can still be wrong and its measured error is in the loss. Thresholds are calibration point estimates, no finite-sample guarantee.",
+   "dataset": "AG News",
+   "cheap_acc": 0.8513,
+   "expensive_acc": 0.8768
+  },
+  {
+   "n": 500,
+   "threshold": 0.0061,
+   "defer_rate": 0.006,
+   "loss_cascade": 12.486,
+   "loss_always_cheap": 12.56,
+   "loss_always_expensive": 13.64,
+   "loss_random_matched": 12.5665,
+   "delta_vs_cheap": -0.074,
+   "delta_vs_cheap_ci": [
+    -0.188,
+    0.004
+   ],
+   "delta_vs_random": -0.0805,
+   "delta_vs_random_ci": [
+    -0.1943,
+    -0.0014
+   ],
+   "mean_latency": 0.0,
+   "n_latency_blocked": 0,
+   "warnings": [],
+   "caveat": "Deferral is priced compute, not a human answer: the expensive model can still be wrong and its measured error is in the loss. Thresholds are calibration point estimates, no finite-sample guarantee.",
+   "dataset": "FEVER"
+  }
+ ],
+ "pacing": {
+  "BANKING77": {
+   "n": 3080,
+   "budget": 308,
+   "periods": 10,
+   "arrivals": [
+    154,
+    154,
+    308,
+    616,
+    616,
+    308,
+    154,
+    154,
+    462,
+    154
+   ],
+   "caveat": "Offline planning on declared arrival/uncertainty patterns; realised arrivals differ. Oracle-global is an upper bound, not an achievable policy.",
+   "policies": {
+    "equal": {
+     "loss": 2.8662,
+     "asks": 308,
+     "ask_rate": 0.1,
+     "wrong_commits": 426,
+     "unused_budget": 0,
+     "allocation": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      30,
+      30
+     ]
+    },
+    "proportional": {
+     "loss": 2.8338,
+     "asks": 308,
+     "ask_rate": 0.1,
+     "wrong_commits": 421,
+     "unused_budget": 0,
+     "allocation": [
+      16,
+      15,
+      31,
+      62,
+      62,
+      31,
+      15,
+      15,
+      46,
+      15
+     ]
+    },
+    "reserve": {
+     "loss": 2.8727,
+     "asks": 308,
+     "ask_rate": 0.1,
+     "wrong_commits": 427,
+     "unused_budget": 0,
+     "allocation": [
+      11,
+      11,
+      22,
+      43,
+      43,
+      45,
+      22,
+      22,
+      67,
+      22
+     ]
+    },
+    "front_loaded": {
+     "loss": 3.7688,
+     "asks": 308,
+     "ask_rate": 0.1,
+     "wrong_commits": 565,
+     "unused_budget": 0,
+     "allocation": [
+      154,
+      154,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "oracle_global": {
+     "loss": 2.8532,
+     "asks": 308,
+     "ask_rate": 0.1,
+     "wrong_commits": 424,
+     "unused_budget": 0,
+     "allocation": [
+      21,
+      13,
+      21,
+      62,
+      68,
+      26,
+      12,
+      16,
+      52,
+      17
+     ]
+    }
+   }
+  },
+  "AG News": {
+   "n": 7600,
+   "budget": 760,
+   "periods": 10,
+   "arrivals": [
+    380,
+    380,
+    760,
+    1520,
+    1520,
+    760,
+    380,
+    380,
+    1140,
+    380
+   ],
+   "caveat": "Offline planning on declared arrival/uncertainty patterns; realised arrivals differ. Oracle-global is an upper bound, not an achievable policy.",
+   "policies": {
+    "equal": {
+     "loss": 2.0447,
+     "asks": 760,
+     "ask_rate": 0.1,
+     "wrong_commits": 739,
+     "unused_budget": 0,
+     "allocation": [
+      76,
+      76,
+      76,
+      76,
+      76,
+      76,
+      76,
+      76,
+      76,
+      76
+     ]
+    },
+    "proportional": {
+     "loss": 1.9763,
+     "asks": 760,
+     "ask_rate": 0.1,
+     "wrong_commits": 713,
+     "unused_budget": 0,
+     "allocation": [
+      38,
+      38,
+      76,
+      152,
+      152,
+      76,
+      38,
+      38,
+      114,
+      38
+     ]
+    },
+    "reserve": {
+     "loss": 2.0026,
+     "asks": 760,
+     "ask_rate": 0.1,
+     "wrong_commits": 723,
+     "unused_budget": 0,
+     "allocation": [
+      27,
+      27,
+      53,
+      107,
+      106,
+      110,
+      55,
+      55,
+      165,
+      55
+     ]
+    },
+    "front_loaded": {
+     "loss": 2.7368,
+     "asks": 760,
+     "ask_rate": 0.1,
+     "wrong_commits": 1002,
+     "unused_budget": 0,
+     "allocation": [
+      380,
+      380,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "oracle_global": {
+     "loss": 1.9684,
+     "asks": 760,
+     "ask_rate": 0.1,
+     "wrong_commits": 710,
+     "unused_budget": 0,
+     "allocation": [
+      35,
+      44,
+      77,
+      139,
+      152,
+      81,
+      37,
+      39,
+      120,
+      36
+     ]
+    }
+   }
+  }
+ },
+ "regression": [
+  {
+   "n": 1329,
+   "threshold": 20.7204,
+   "ask_rate": 0.9985,
+   "loss_gate": 1.0009,
+   "loss_always_commit": 1.5606,
+   "loss_always_ask": 1.0,
+   "loss_random_matched": 1.0008,
+   "delta_vs_commit": -0.5597,
+   "delta_vs_commit_ci": [
+    -0.6382,
+    -0.4909
+   ],
+   "selective_mae": 12.7584,
+   "mae_always_commit": 16.8724,
+   "caveat": "Interval width ranks realised loss on calibration; it is not a probability the prediction is right, and conformal coverage of the interval does not transfer to the auto-committed subset.",
+   "budget10": {
+    "n": 1329,
+    "threshold": 96.6418,
+    "ask_rate": 0.1008,
+    "loss_gate": 1.5904,
+    "loss_always_commit": 1.5606,
+    "loss_always_ask": 1.0,
+    "loss_random_matched": 1.5041,
+    "delta_vs_commit": 0.0298,
+    "delta_vs_commit_ci": [
+     0.0164,
+     0.043
+    ],
+    "selective_mae": 17.816,
+    "mae_always_commit": 16.8724,
+    "caveat": "Interval width ranks realised loss on calibration; it is not a probability the prediction is right, and conformal coverage of the interval does not transfer to the auto-committed subset."
+   },
+   "dataset": "Superconductivity",
+   "mae_cal": 16.0939
+  },
+  {
+   "n": 258,
+   "threshold": 20.6281,
+   "ask_rate": 0.814,
+   "loss_gate": 0.9993,
+   "loss_always_commit": 1.5361,
+   "loss_always_ask": 1.0,
+   "loss_random_matched": 1.0997,
+   "delta_vs_commit": -0.5368,
+   "delta_vs_commit_ci": [
+    -0.7109,
+    -0.3761
+   ],
+   "selective_mae": 6.2649,
+   "mae_always_commit": 8.1565,
+   "caveat": "Interval width ranks realised loss on calibration; it is not a probability the prediction is right, and conformal coverage of the interval does not transfer to the auto-committed subset.",
+   "budget10": {
+    "n": 258,
+    "threshold": 41.0052,
+    "ask_rate": 0.0853,
+    "loss_gate": 1.413,
+    "loss_always_commit": 1.5361,
+    "loss_always_ask": 1.0,
+    "loss_random_matched": 1.4904,
+    "delta_vs_commit": -0.1231,
+    "delta_vs_commit_ci": [
+     -0.2362,
+     -0.0361
+    ],
+    "selective_mae": 7.8783,
+    "mae_always_commit": 8.1565,
+    "caveat": "Interval width ranks realised loss on calibration; it is not a probability the prediction is right, and conformal coverage of the interval does not transfer to the auto-committed subset."
+   },
+   "dataset": "Concrete strength",
+   "mae_cal": 8.1022
+  },
+  {
+   "n": 1250,
+   "threshold": 3.1618,
+   "ask_rate": 0.6456,
+   "loss_gate": 1.0197,
+   "loss_always_commit": 1.0111,
+   "loss_always_ask": 1.0,
+   "loss_random_matched": 1.0039,
+   "delta_vs_commit": 0.0086,
+   "delta_vs_commit_ci": [
+    -0.0171,
+    0.0325
+   ],
+   "selective_mae": 1.3191,
+   "mae_always_commit": 1.2624,
+   "caveat": "Interval width ranks realised loss on calibration; it is not a probability the prediction is right, and conformal coverage of the interval does not transfer to the auto-committed subset.",
+   "budget10": {
+    "n": 1250,
+    "threshold": 5.7299,
+    "ask_rate": 0.0832,
+    "loss_gate": 1.0112,
+    "loss_always_commit": 1.0111,
+    "loss_always_ask": 1.0,
+    "loss_random_matched": 1.0102,
+    "delta_vs_commit": 0.0001,
+    "delta_vs_commit_ci": [
+     -0.009,
+     0.0094
+    ],
+    "selective_mae": 1.2637,
+    "mae_always_commit": 1.2624,
+    "caveat": "Interval width ranks realised loss on calibration; it is not a probability the prediction is right, and conformal coverage of the interval does not transfer to the auto-committed subset."
+   },
+   "dataset": "AI4I process temp",
+   "mae_cal": 1.2511
+  }
+ ]
+}

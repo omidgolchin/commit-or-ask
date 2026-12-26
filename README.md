@@ -449,6 +449,10 @@ detection-only suspicion, never a security claim, with candidate-count-aware def
   score rows (Ragas/TruLens). Guarantees stay with the producing library; a judge score or
   p-value is not P(correct) until calibrated on human labels. Guide: [docs/interop.md](docs/interop.md);
   example: `examples/interop.py`.
+- **Cascade / selective regression / pacing** — defer to an expensive model instead of a human
+  (compute-priced, expensive error priced, learning-to-defer score adapter); numeric commits
+  with asymmetric over/under loss gated on interval width; fixed review budget paced across
+  uneven arrivals (offline planning). Guide: [docs/cascade-regression-pacing.md](docs/cascade-regression-pacing.md).
 - **`clarification_question(scores, labels)`** — the ask is the top
   two candidates: structured options plus `"wrench or hammer?"`.
 - **`group_report` / `shift_check`** — ask rate, wrong commits and

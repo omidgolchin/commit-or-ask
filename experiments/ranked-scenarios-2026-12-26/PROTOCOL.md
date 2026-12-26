@@ -1,0 +1,9 @@
+# Protocol (frozen before run, 2026-12-26)
+Admission gate each: stranger/no-study-numbers/removal/source in docs/admission-gate.md R/S/T.
+1 Cascade: cheap vs expensive NB variants, BANKING77 + AG News + FEVER (claim-only vs claim+evidence if fields allow, else two NB variants). cost_ratio=20, defer_cost=1 (compute units), threshold fit on calibration split, held-out vs always-cheap/always-expensive/random-matched. Primary delta_L vs always-cheap, bootstrap CI.
+2 Selective regression: superconductivity critical temp, concrete strength, AI4I process temperature. Ridge (hand-rolled), interval = residual quantile band from calibration, asym loss over=2 under=1 scaled per dataset by calibration MAE, ask_cost=1. Vs always-commit/always-ask/random-matched.
+3 Pacing: real scored cases (BANKING77/AG News/FEVER) chunked into 10 periods, surge arrival pattern labelled synthetic overlay, budget=10% cases, wrong=20 ask=1. Policies equal/proportional/reserve vs front-loaded greedy and oracle-global. Negative if pacing <= greedy.
+Learning-to-defer adapter: unit tests on documented shape only, no live install claim.
+Negatives documented, claims downgraded to match.
+Addendum (after v1 run): expensive NB-bigram was weaker than cheap on all arms (acc lower), so cascade never deferred -- invalid arm, kept as negative. V2 expensive = average of NB uni+bigram and TF-IDF centroid classifier; FEVER evidence text extracted from nested field. Regression price door degenerate (ask 65-99.9%: ask_cost cheap vs scaled loss); add budget-door 10% arm, labelled addendum.
+Addendum 2: ensemble expensive still not stronger than full NB cheap (acc equal/lower); realistic cascade cheap is a smaller model: NB unigram min_df=30. Expensive unchanged ensemble. FEVER cheap claim-only min_df=30, expensive claim+evidence ensemble.

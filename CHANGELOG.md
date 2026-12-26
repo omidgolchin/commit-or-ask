@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- Ranked scenarios (2026-12-26): defer-to-model cascade
+  (`cascade.py`, compute-priced deferral, learning-to-defer score
+  adapter), selective regression (`regression.py`, asymmetric
+  numeric loss, price/budget doors), budget pacing (`pacing.py`,
+  offline allocation vs front-loaded/oracle). Validated multi-source
+  with negatives documented
+  (`experiments/ranked-scenarios-2026-12-26/`).
 - Interop adapters (`interop.py`, 2026-12-26): duck-typed,
   zero-import wrappers for adjacent libraries' outputs --
   conformal prediction sets/intervals/p-values (MAPIE/crepes

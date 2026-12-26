@@ -55,3 +55,7 @@ Partial-use claims are behavioural, not empirical: triage/flags
 rank by signal and are labelled suspicion/workload only; no
 error-rate or delta_L claim is made without gold, and
 `quick_report`'s no-gold path is unit-tested to not emit one.
+
+| Cascade pays when expensive stronger on deferred slice | BANKING77 -0.33, AG News -0.27 vs always-cheap; FEVER weak; weaker-expensive arms negative | experiments/ranked-scenarios-2026-12-26/REPORT.md, rerun run_validation.py |
+| Selective regression budget door | concrete -0.12; superconductivity +0.03 harmful; AI4I null | same report |
+| Pacing proportional > front-loaded; reserve worse | BANKING77/AG News, synthetic surge overlay labelled | same report |

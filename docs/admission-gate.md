@@ -323,3 +323,23 @@ tests/acquisition/attribution/judges deliberately not built
 (neighbours own them; alibi-detect parser carries its BSL
 licence warning). Validation: fake documented shapes in
 tests/test_interop.py; live installs unproven, stated.
+
+**R. Defer-to-model cascade (`cascade.py`, 2026-12-26) -- admitted.**
+Stranger: anyone running cheap+expensive models. No-study-numbers:
+both models' logged scores + gold. Removal: hand-picked deferral
+thresholds, expensive error unpriced. Source: pipeline prevalence.
+Learning-to-defer training not built (neighbours own it); adapter
+only. Validation: BANKING77/AG News positive, FEVER weak,
+weaker-expensive arms negative (report).
+
+**S. Selective regression (`regression.py`, 2026-12-26) -- admitted.**
+Stranger: numeric prediction committing to a plan. Inputs:
+prediction + interval + actuals. Removal: symmetric-loss gating
+only. Interval construction wrapped, not rebuilt. Validation:
+concrete positive, superconductivity harmful signal, AI4I null;
+price-door degeneracy documented.
+
+**T. Budget pacing (`pacing.py`, 2026-12-26) -- admitted.**
+Stranger: fixed review budget, uneven arrivals. Offline planning
+only, streaming excluded. Removal: front-loaded spending.
+Validation: proportional beats front-loaded, reserve negative.

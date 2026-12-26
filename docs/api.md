@@ -456,3 +456,20 @@ Attach top SHAP/LIME-style (feature, value) pairs to review rows; never changes 
 
 ### `from_evaluation_scores(records, score, gold=None, case_id=None, provenance=None)`
 LLM-judge score rows (Ragas/TruLens) to accept/reject cases; judge score is not P(correct) until calibrated.
+
+## `cascade` / `regression` / `pacing`
+
+Guide: `docs/cascade-regression-pacing.md`.
+
+### `CascadeGate(signal="margin", cost_ratio=20.0, defer_cost=1.0, cheap_cost=0.0, score_type="probabilities", cheap_latency=0.0, expensive_latency=0.0, latency_price=0.0, latency_budget=None)`
+`fit(cases)` / `decide(case)` / `decide_many(cases)`; cases are `CascadeCase(cheap_scores, expensive_scores, gold, ...)`.
+### `evaluate_cascade(gate, cases, gold=None, n_boot=1000, seed=0)`
+Loss vs always-cheap / always-expensive / random-matched, bootstrap CIs.
+### `from_deferral_scores(defer_scores, cheap_scores=None, expensive_scores=None, gold=None, case_ids=None)`
+Learning-to-defer score adapter; scores outside [0,1] error.
+### `RegressionGate(ask_cost=1.0, over_cost=1.0, under_cost=1.0, signal="width")`
+`fit(cases, ask_budget=None)` price or budget door; `decide`/`decide_many`; `RegressionCase(prediction, lower, upper, actual)`.
+### `evaluate_regression(gate, cases, actual=None, n_boot=1000, seed=0)`
+Asymmetric loss vs always-commit/ask/random-matched, selective MAE.
+### `pacing_plan(arrivals, budget, strategy="proportional", reserve_fraction=0.3)` / `evaluate_pacing(cases, budget, cost_ratio=20.0, ...)`
+Offline budget allocation; comparison vs front-loaded and oracle-global.

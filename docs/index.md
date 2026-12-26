@@ -32,6 +32,7 @@ point.
   sensitivity floor.
 - [multisource.md](multisource.md) — two sources disagree.
 - [staleness.md](staleness.md) — aging context, drift diagnosis.
+- [cascade-regression-pacing.md](cascade-regression-pacing.md) — defer-to-model cascade, selective regression, budget pacing.
 - [anomaly.md](anomaly.md) — gamed/suspicious score patterns.
 
 ## Design records (dated snapshots, not current guides)
