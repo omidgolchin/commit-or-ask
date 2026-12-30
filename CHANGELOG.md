@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-12-30
 - Weak-section narrowings (2026-12-30,
   `experiments/narrowing-2026-12-30/`): sequential damage term
   is an opt-in refusing below measured-damage prerequisite
@@ -42,8 +42,7 @@
   Guarantees stay with the producing library; guide
   docs/interop.md carries the inventory and skip list.
 - Docs/literature audit fixes (2026-12-24, PM audit; documentation
-  only, no code or version change — version stays 0.5.0 until a
-  release decision): README restructured (persona router + table
+  only at the time): README restructured (persona router + table
   of contents, core doors/ΔL/worked example and sequential before
   expansion modes, expansion sections trimmed to short paragraph
   + guide link with runnable snippets for action/requirements/

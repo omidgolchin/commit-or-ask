@@ -20,7 +20,7 @@ from importlib import import_module as _import_module
 # under `if TYPE_CHECKING:` below.
 TYPE_CHECKING = False
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 # name -> submodule that defines it. Every public name lives in
 # exactly one submodule; keep this table and __all__ in step.

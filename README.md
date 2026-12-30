@@ -55,18 +55,19 @@ cite: [docs/citation.md](docs/citation.md).
 ## Install
 
 ```bash
-pip install git+https://github.com/omidgolchin/commit-or-ask
+pip install commit-or-ask
 ```
 
-**That installs unreleased code.** The git default branch carries the Unreleased changelog entries on top of
-version 0.5.0; it is not the 0.5.0 release, and its behaviour can change between installs. For a
-reproducible install, pin the exact commit you tested:
+That installs the current release (0.6.0) from PyPI. To run the latest
+development code instead — behaviour can change between installs — use
+`pip install git+https://github.com/omidgolchin/commit-or-ask`, or pin the
+exact commit you tested for a reproducible install:
 
 ```bash
 pip install "git+https://github.com/omidgolchin/commit-or-ask@<commit-sha>"
 ```
 
-Once the PyPI release is published this becomes `pip install commit-or-ask`. From a clone, `pip install .`
+From a clone, `pip install .`
 works too. If the `commit-or-ask` command is not found afterwards (the scripts directory is often off PATH
 on Windows), `python -m commit_or_ask` runs the same CLI.
 
@@ -529,7 +530,7 @@ idea, not the idea itself. Per-method citation guidance: [docs/citation.md](docs
 
 Paste-ready BibTeX and a per-method citation table (cite the method you used, not only this package):
 [docs/citation.md](docs/citation.md). See also `CITATION.cff`, or cite: Omid Golchin, *commit-or-ask*,
-version 0.5.0, 2026. https://github.com/omidgolchin/commit-or-ask
+version 0.6.0, 2026. https://github.com/omidgolchin/commit-or-ask
 
 ## Tests
 
