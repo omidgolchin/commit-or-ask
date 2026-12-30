@@ -162,7 +162,7 @@ A sequence of Steps forming one multi-step episode.
 
 Budget-allocated thresholds across episode steps.
 
-- `decide_step(self, scores, remaining, policy='estimated')` — 'commit' or 'ask' for one step with `remaining` steps after it.
+- `decide_step(self, scores, remaining, policy='estimated_error', allow_weak_damage=False)` — error-only default (2026-12-30); `policy='estimated'` (damage term) refuses unless measured calibration damage >= `DAMAGE_PREREQUISITE` (0.25), `fit_info['recommended_policy']` says which calibration earned — 'commit' or 'ask' for one step with `remaining` steps after it.
 - `fit(self, episodes, ask_budget=0.15, top_k=None)` — Fit all policies to ask_budget on calibration episodes. Refit clears previous thresholds/weights first; a failed fit leaves the gate unfitted.
 - `threshold(self, policy, remaining)` — Confidence threshold for policy at steps-remaining bucket.
 
@@ -368,7 +368,7 @@ Ranking only, not a wrong-set probability.
 ## Conflicting, stale, gamed doors
 
 ### `fuse_sources(sources, weights=None, fusion='mean_prob', score_types=None, calibration_gold=None)`
-Fuse >=2 sources over same cases/candidates (mean_prob/geometric/rank/primary) -> FusionResult(cases, disagreement, source_choices, warnings). `apply_disagreement(cases, disagreement, strength=1.0)` shrinks toward uniform for Gate/evaluate/triage. `disagreement_report(fused, gold=None, bins=5)` error by disagreement bin; warns when disagreement anti-predicts error on labelled data. `earned_penalty(calibration, gold=None, strength=1.0, mode='penalty', min_auroc=0.55, min_subset=30)` -> EarnedPenalty: verdict apply only if calibration dissent predicts error (AUROC >= min_auroc, disagree error above agree, >= min_subset known-gold per subset), else abstain at effective strength 0 (`apply()` returns fused cases unchanged); `mode='triage_only'` forces strength 0. Also `FusionResult.earned_penalty(gold, ...)`. `disagreement_triage(fused, limit=None, share=None, min_disagreement=None, case_ids=None)` ranks conflict for review, changes no scores/decisions. `reliability_weights(calibration, gold=None)` -> ReliabilityWeights (Laplace-smoothed calibration-accuracy weights; or `fuse_sources(weights='reliability', calibration_gold=...)`, reuse `result.weights` on test). Measured: earned retained BANKING77, abstained FEVER, null AG News/HotpotQA; reliability not demonstrated. Guide: `docs/multisource.md`.
+Fuse >=2 sources over same cases/candidates (mean_prob/geometric/rank/primary) -> FusionResult(cases, disagreement, source_choices, warnings). `apply_disagreement(cases, disagreement, strength=1.0)` shrinks toward uniform for Gate/evaluate/triage. `disagreement_report(fused, gold=None, bins=5)` error by disagreement bin; warns when disagreement anti-predicts error on labelled data. `earned_penalty(calibration, gold=None, strength=1.0, mode='triage_only', min_auroc=0.55, min_subset=30)` -> EarnedPenalty: verdict apply only if calibration dissent predicts error (AUROC >= min_auroc, disagree error above agree, >= min_subset known-gold per subset), else abstain at effective strength 0 (`apply()` returns fused cases unchanged); `mode='triage_only'` forces strength 0. Also `FusionResult.earned_penalty(gold, ...)`. `disagreement_triage(fused, limit=None, share=None, min_disagreement=None, case_ids=None)` ranks conflict for review, changes no scores/decisions. `reliability_weights(calibration, gold=None)` -> ReliabilityWeights (Laplace-smoothed calibration-accuracy weights; or `fuse_sources(weights='reliability', calibration_gold=...)`, reuse `result.weights` on test). Measured: earned retained BANKING77, abstained FEVER, null AG News/HotpotQA; reliability not demonstrated. Guide: `docs/multisource.md`.
 
 ### `age_report(cases, gold, ages, bins=5, ...)` / `age_weighted_cases(cases, ages, half_life, score_type='probabilities')` / `stale_triage(...)` / `decay_weight(age, half_life)` / `markdown_age_report(report)`
 Age-binned error/margin/overconfidence + per-bin recalibration when gold suffices; age discount toward uniform; staleness x uncertainty ranking. Diagnostic-first: weighting hurts if no drift. Guide: `docs/staleness.md`.
@@ -376,7 +376,7 @@ Age-binned error/margin/overconfidence + per-bin recalibration when gold suffice
 ### `drift_diagnosis(reference_cases, reference_gold, recent_cases, recent_gold, ...)` / `recalibration_plan(...)`
 Labelled calibration period vs labelled recent audit window: error difference (Newcombe 95% CI), stale-threshold ask rate, cross-fitted recalibration benefit (reported, never a trigger); recommends recalibrate only on a material level shift or broken budget door, monitor otherwise, abstains below 200 recent known-gold. `recalibration_plan` adds a learning-curve + analytic-floor estimate of recent labels needed to refit (`sufficient_n`, schedule, shortfall). Measured: monitored on all three real time splits (conservative as frozen). Guide: `docs/staleness.md`.
 
-### `age_gradient_test(cases, gold, ages, half_life, ...)` / `gated_age_weighted_cases(cases, gold, ages, half_life, ...)`
+### `age_gradient_test(cases, gold, ages, half_life, ...)` / `gated_age_weighted_cases(...)` — DEPRECATED 2026-12-30 (age weighting hurt/abstained on real splits; `drift_diagnosis`/`recalibration_plan` is the job now; both weighting functions emit DeprecationWarning, kept to reproduce old results)
 Age weighting gated on a within-window gradient: applies only with enough known-gold/errors, age spread, oldest-vs-youngest quartile error gradient >= 0.02, and permutation-significant matched-ask delta_L benefit at the caller-chosen half-life; otherwise abstains and returns unweighted probabilities with named failed conditions. Measured: abstained on all three real datasets, avoiding always-weighted harm; apply path synthetic-tested only.
 
 ### `period_shift_alarm(reference_cases, current_cases, ...)`
@@ -471,5 +471,5 @@ Learning-to-defer score adapter; scores outside [0,1] error.
 `fit(cases, ask_budget=None)` price or budget door; `decide`/`decide_many`; `RegressionCase(prediction, lower, upper, actual)`.
 ### `evaluate_regression(gate, cases, actual=None, n_boot=1000, seed=0)`
 Asymmetric loss vs always-commit/ask/random-matched, selective MAE.
-### `pacing_plan(arrivals, budget, strategy="proportional", reserve_fraction=0.3)` / `evaluate_pacing(cases, budget, cost_ratio=20.0, ...)`
+### `pacing_plan(arrivals, budget, strategy="proportional")` (equal|proportional; reserve removed 2026-12-30, worse than proportional on both real sources) / `evaluate_pacing(cases, budget, cost_ratio=20.0, ...)`
 Offline budget allocation; comparison vs front-loaded and oracle-global.

@@ -13,6 +13,7 @@ it is ranked against realised asymmetric loss on calibration.
 """
 import math
 import random
+import warnings
 from dataclasses import dataclass
 
 from .cascade import _boot_ci
@@ -23,6 +24,46 @@ REGRESSION_CAVEAT = ("Interval width ranks realised loss on "
                      "of the interval does not transfer to the "
                      "auto-committed subset.")
 REGRESSION_SIGNALS = ("width", "relative_width", "tail_risk")
+
+# Signal-validity prerequisite (narrowed 2026-12-30): on
+# calibration, Spearman rank correlation between the
+# uncertainty signal and realised asymmetric loss must reach
+# this, else the gate abstains -- threshold=inf, asks
+# nothing, delta_L 0 by construction, verdict in
+# signal_validity -- instead of spending asks on a signal
+# that does not rank loss. Width
+# anti-ranked loss on superconductivity (delta +0.03
+# harmful) and was null on AI4I; it paid on concrete
+# strength. require_valid_signal=False is the knowing
+# override for comparison arms.
+REGRESSION_MIN_SPEARMAN = 0.10
+
+
+def _ranks(values):
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    ranks = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and \
+                values[order[j + 1]] == values[order[i]]:
+            j += 1
+        avg = (i + j) / 2.0
+        for k in range(i, j + 1):
+            ranks[order[k]] = avg
+        i = j + 1
+    return ranks
+
+
+def _spearman(xs, ys):
+    if len(xs) < 3:
+        return None
+    rx, ry = _ranks(xs), _ranks(ys)
+    mx = sum(rx) / len(rx); my = sum(ry) / len(ry)
+    num = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
+    den = math.sqrt(sum((a - mx) ** 2 for a in rx)
+                    * sum((b - my) ** 2 for b in ry))
+    return num / den if den > 0 else None
 
 
 @dataclass
@@ -67,7 +108,8 @@ class RegressionGate:
     """
 
     def __init__(self, ask_cost=1.0, over_cost=1.0, under_cost=1.0,
-                 signal="width"):
+                 signal="width", require_valid_signal=True,
+                 min_spearman=REGRESSION_MIN_SPEARMAN):
         if ask_cost < 0 or over_cost < 0 or under_cost < 0:
             raise ValueError("costs must be non-negative")
         if signal not in REGRESSION_SIGNALS:
@@ -76,7 +118,10 @@ class RegressionGate:
         self.ask_cost = float(ask_cost)
         self.over_cost, self.under_cost = float(over_cost), float(under_cost)
         self.signal = signal
+        self.require_valid_signal = require_valid_signal
+        self.min_spearman = float(min_spearman)
         self.threshold = None
+        self.signal_validity = None
         self.warnings = []
 
     def uncertainty(self, case):
@@ -113,6 +158,35 @@ class RegressionGate:
                 for c, a in zip(cases, actuals) if a is not None]
         if not rows:
             raise ValueError("no calibration cases with actuals")
+        rho = _spearman([r[0] for r in rows], [r[1] for r in rows])
+        earned = rho is not None and rho >= self.min_spearman
+        self.signal_validity = {
+            "spearman_signal_loss": rho,
+            "min_spearman": self.min_spearman,
+            "n_calibration": len(rows),
+            "verdict": "earned" if earned else "abstain",
+            "basis": ("rank correlation of uncertainty signal "
+                      "with realised asymmetric loss on "
+                      "calibration; width anti-ranked loss on "
+                      "superconductivity and was null on AI4I "
+                      "(2026-12-26), so an unranked signal "
+                      "abstains instead of asking at random"),
+        }
+        if not earned and self.require_valid_signal:
+            self.threshold = math.inf
+            note = ("regression signal %r does not rank realised "
+                    "loss on calibration (Spearman %s vs "
+                    "prerequisite %.2f): gate abstains, asks "
+                    "nothing (always-commit baseline). Fix the "
+                    "interval/signal, or "
+                    "pass require_valid_signal=False to run the "
+                    "arm knowingly."
+                    % (self.signal,
+                       "%.3f" % rho if rho is not None else "undefined",
+                       self.min_spearman))
+            self.warnings.append(note)
+            warnings.warn(note, UserWarning, stacklevel=2)
+            return self
         if ask_budget is not None:
             if not 0.0 <= ask_budget <= 1.0:
                 raise ValueError("ask_budget is a fraction in [0,1]")
@@ -179,5 +253,6 @@ def evaluate_regression(gate, cases, actual=None, n_boot=1000, seed=0):
         "selective_mae": (sum(r[3] for r in committed) / len(committed)
                           if committed else None),
         "mae_always_commit": sum(r[3] for r in rows) / n,
+        "signal_validity": getattr(gate, "signal_validity", None),
         "caveat": REGRESSION_CAVEAT,
     }

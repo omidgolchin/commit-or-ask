@@ -48,7 +48,7 @@ def test_earned_penalty_applies_when_dissent_predicts_error():
     test_a, test_b, test_gold = informative_sources(600, rng)
     cal = fuse_sources([cal_a, cal_b], fusion="primary")
     test = fuse_sources([test_a, test_b], fusion="primary")
-    verdict = earned_penalty(cal, cal_gold)
+    verdict = earned_penalty(cal, cal_gold, mode="penalty")
     assert isinstance(verdict, EarnedPenalty)
     assert verdict.verdict == "apply"
     assert verdict.applies
@@ -62,7 +62,9 @@ def test_earned_penalty_applies_when_dissent_predicts_error():
     assert verdict.penalised(test) == test.penalised(1.0)
     assert verdict.to_dict()["verdict"] == "apply"
     # FusionResult convenience shape agrees.
-    assert cal.earned_penalty(cal_gold).verdict == "apply"
+    assert cal.earned_penalty(cal_gold, mode="penalty").verdict == "apply"
+    # default is triage-only since 2026-12-30
+    assert cal.earned_penalty(cal_gold).verdict == "triage_only"
     # And the earned cases price conflict in the ordinary gate.
     results = {}
     for name, cal_cases, test_cases in (
@@ -86,7 +88,8 @@ def test_earned_penalty_abstains_when_dissent_anti_predicts():
     cases = [[0.9, 0.1]] * 50 + [[0.6, 0.4]] * 50
     disagreement = [0.9] * 50 + [0.0] * 50
     gold = [0] * 50 + [1] * 50
-    verdict = earned_penalty(cases, gold, disagreement=disagreement)
+    verdict = earned_penalty(cases, gold, mode="penalty",
+                             disagreement=disagreement)
     assert verdict.verdict == "abstain"
     assert not verdict.applies
     assert verdict.strength == 0.0
@@ -104,28 +107,28 @@ def test_earned_penalty_abstains_without_evidence():
     cal_a, cal_b, cal_gold = informative_sources(600, rng)
     cal = fuse_sources([cal_a, cal_b], fusion="primary")
     # No gold at all: abstain, never penalise on no evidence.
-    no_gold = earned_penalty(cal)
+    no_gold = earned_penalty(cal, mode="penalty")
     assert no_gold.verdict == "abstain"
     assert no_gold.auroc_disagreement is None
     assert no_gold.apply(cal) == cal.cases
     # Too few known cases in a subset, by a declared criterion.
-    thin = earned_penalty(cal, cal_gold, min_subset=10000)
+    thin = earned_penalty(cal, cal_gold, mode="penalty", min_subset=10000)
     assert thin.verdict == "abstain"
     assert any("at least 10000" in r for r in thin.reasons)
     # A declared stricter AUROC bar is honoured.
-    strict = earned_penalty(cal, cal_gold, min_auroc=1.0)
+    strict = earned_penalty(cal, cal_gold, mode="penalty", min_auroc=1.0)
     assert strict.verdict in ("apply", "abstain")
     if strict.auroc_disagreement < 1.0:
         assert strict.verdict == "abstain"
     # Single-class gold: AUROC undefined, abstain.
     one_class = earned_penalty(
-        [[0.9, 0.1]] * 80, [0] * 80,
+        [[0.9, 0.1]] * 80, [0] * 80, mode="penalty",
         disagreement=[0.0] * 40 + [0.9] * 40)
     assert one_class.verdict == "abstain"
     assert one_class.auroc_disagreement is None
     # Unknown gold excluded; known-wrong counts as error.
     partial_gold = [None] * 300 + cal_gold[300:]
-    partial = earned_penalty(cal, partial_gold)
+    partial = earned_penalty(cal, partial_gold, mode="penalty")
     assert partial.n_known == 300
 
 
@@ -300,7 +303,7 @@ def test_set_valued_gold_in_report_and_earned_penalty():
     report = disagreement_report(cases, disagreement, gold=gold)
     assert report["error_rate"] == pytest.approx(0.5)
     assert report["auroc_disagreement"] == pytest.approx(1.0)
-    verdict = earned_penalty(cases, gold,
+    verdict = earned_penalty(cases, gold, mode="penalty",
                              disagreement=disagreement)
     assert verdict.verdict == "apply"
     with pytest.raises(ValueError, match="gold set is empty"):
@@ -324,7 +327,7 @@ def test_revival_validation_errors():
         earned_penalty(cal, cal_gold, disagreement=[0.0] * 60)
     with pytest.raises(ValueError, match="needs a calibration"):
         earned_penalty(cal.cases, cal_gold)
-    verdict = earned_penalty(cal, cal_gold, min_subset=5)
+    verdict = earned_penalty(cal, cal_gold, mode="penalty", min_subset=5)
     with pytest.raises(ValueError, match="not both"):
         verdict.apply(cal, disagreement=[0.0] * 60)
     with pytest.raises(ValueError, match="limit or share"):

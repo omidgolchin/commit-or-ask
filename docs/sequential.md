@@ -6,10 +6,17 @@ protocols, reports and result JSONs are in `experiments/`
 (data and per-episode dumps are excluded; see each protocol for
 its public data source).
 
-**Which policy? No policy wins everywhere.** `decide_step`
-defaults to `policy="estimated"` (weights estimated from
-calibration), but read the condition map both ways before
-trusting the default:
+**Which policy? Error-only by default (narrowed 2026-12-30).**
+`decide_step` defaults to `policy="estimated_error"` (error-rate
+weights only). The damage term (`policy="estimated"`) is an
+opt-in that refuses unless measured calibration damage clears
+`DAMAGE_PREREQUISITE` (0.25 step-weighted mean excess downstream
+wrongs); `fit_info["recommended_policy"]` reports which your
+calibration earned, `allow_weak_damage=True` overrides knowingly,
+and `evaluate_sequential` still reports every arm for comparison.
+Stored HotpotQA damage was 0.084 -- under the prerequisite, as
+the real-data evidence (point-hurt MuSiQue, near-zero HotpotQA)
+says it should be. Read the condition map both ways:
 
 - Where per-step error rates differ strongly, estimated weights
   helped and position-assumed allocation failed (HotpotQA below:
@@ -106,7 +113,7 @@ ask at higher raw confidence than late steps. Policies compared at
 approximately matched ask rate (achieved rates reported):
 never-ask, independent per-step gate, allocated
 gate (weight assumed from position), estimated gate
-(`policy="estimated"`, the `decide_step` default: weight per
+(`policy="estimated"`, damage opt-in: weight per
 steps-remaining bucket estimated from calibration as error rate x
 (1 + measured downstream damage), where damage is by default
 cumulative excess downstream wrongs — the per-lag excess wrong

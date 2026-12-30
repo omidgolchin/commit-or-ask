@@ -1,5 +1,8 @@
 # Stale context: when the scores are older than the world
 
+
+> **Deprecated 2026-12-30:** age weighting (`age_weighted_cases`, `gated_age_weighted_cases`) emits DeprecationWarning -- it hurt or abstained on every real time split. This module's job is drift diagnosis and recalibration scheduling (`drift_diagnosis`, `recalibration_plan`, `period_shift_alarm`, `age_report`, `stale_triage`). Weighting remains callable only to reproduce old results.
+
 Some cases are scored against context that ages: a cached
 retrieval result, a customer record refreshed irregularly, a plan
 made against last quarter's prices, a document read before the

@@ -227,6 +227,18 @@ def _weight(remaining, propagation):
 
 DAMAGE_ESTIMATORS = ("adjusted_cumulative", "next_step")
 
+# Prerequisite for using the damage term at all (narrowed
+# 2026-12-30): step-weighted mean measured damage over known
+# buckets with steps remaining must reach this. Below it the
+# term reweights buckets by <25% on associational estimates
+# with no demonstrated real-data value (MuSiQue point-hurt,
+# HotpotQA near zero), so decide_step/threshold refuse the
+# "estimated" policy and error-only is the recommendation.
+# evaluate_sequential still reports every policy: comparing
+# arms on labelled data is how the term could earn its way
+# back, and that comparison is explicit, not a default.
+DAMAGE_PREREQUISITE = 0.25
+
 
 def _validate_damage_estimator(value):
     if value not in DAMAGE_ESTIMATORS:
@@ -663,7 +675,22 @@ class SequentialGate:
                 self.estimated_error_weights[rem])
         self.estimated_error_thresholds = err_thr
 
+        known = [(rem, self.estimated_damage[rem],
+                  self.estimated_step_counts[rem])
+                 for rem in self.estimated_damage
+                 if rem > 0 and self.estimated_damage_known[rem]]
+        measured_damage = (
+            sum(d * n for _, d, n in known) / sum(n for _, _, n in known)
+            if known else None)
+        damage_earned = bool(
+            measured_damage is not None
+            and measured_damage >= DAMAGE_PREREQUISITE)
         self.fit_info = {
+            "measured_damage": measured_damage,
+            "damage_prerequisite": DAMAGE_PREREQUISITE,
+            "damage_earned": damage_earned,
+            "recommended_policy": ("estimated" if damage_earned
+                                   else "estimated_error"),
             "n_episodes": len(episodes),
             "n_steps_known": len(rows),
             "ask_budget": self.ask_budget,
@@ -681,14 +708,37 @@ class SequentialGate:
         }
         return self
 
-    def threshold(self, policy, remaining):
-        """Confidence threshold for policy at steps-remaining bucket."""
+    def threshold(self, policy, remaining, allow_weak_damage=False):
+        """Confidence threshold for policy at steps-remaining bucket.
+
+        policy="estimated" is the damage-term opt-in: it refuses
+        (ValueError) when measured calibration damage is below
+        DAMAGE_PREREQUISITE, because there the term has no
+        demonstrated value and error-only ("estimated_error",
+        the decide_step default) is the recommendation. Pass
+        allow_weak_damage=True only to inspect/compare the arm
+        knowingly; evaluate_sequential reports it regardless.
+        """
         if policy == "never_ask":
             return float("-inf")
         if policy == "independent":
             if self.independent_threshold is None:
                 raise RuntimeError("gate is not fitted; call fit() first")
             return self.independent_threshold
+        if policy == "estimated" and remaining > 0 \
+                and not allow_weak_damage \
+                and self.estimated_thresholds \
+                and not self.fit_info.get("damage_earned"):
+            raise ValueError(
+                "damage term not earned on calibration: measured "
+                "damage %s vs prerequisite %.2f; use "
+                "policy='estimated_error' (the default), or pass "
+                "allow_weak_damage=True to inspect the damage arm "
+                "knowingly"
+                % (("%.3f" % self.fit_info["measured_damage"])
+                   if self.fit_info.get("measured_damage") is not None
+                   else "unknown (no known bucket)",
+                   DAMAGE_PREREQUISITE))
         if policy in ("allocated", "estimated", "estimated_error"):
             thresholds = {
                 "allocated": self.allocated_thresholds,
@@ -705,21 +755,24 @@ class SequentialGate:
             return thresholds[nearest]
         raise ValueError("unknown policy %r" % (policy,))
 
-    def decide_step(self, scores, remaining, policy="estimated"):
+    def decide_step(self, scores, remaining,
+                    policy="estimated_error",
+                    allow_weak_damage=False):
         """'commit' or 'ask' for one step with `remaining` steps after it.
 
         Returns the action string only -- unlike Gate.decide, which
         returns a Decision object; use threshold(policy, remaining)
         and confidence() if the numbers are needed. The default
-        policy is "estimated" (weights estimated from calibration).
-        No policy wins everywhere: estimated helped where per-step
-        error rates differed strongly (HotpotQA experiments, where
-        error-rate weighting carried the win and the damage term
-        itself has no demonstrated real-data value); position
-        allocation can still win where damage compounds by
-        position (the bundled simulator, under the legacy
-        next-step damage estimator). See docs/sequential.md and
-        compare policies on your calibration data before choosing.
+        policy is "estimated_error" (error-rate weights only,
+        narrowed 2026-12-30): error-rate weighting carried the
+        HotpotQA win and the damage term has no demonstrated
+        real-data value, so policy="estimated" is an opt-in that
+        refuses unless measured calibration damage clears
+        DAMAGE_PREREQUISITE (allow_weak_damage=True overrides
+        knowingly). fit_info["recommended_policy"] says which
+        your calibration earned. Position allocation can still
+        win where damage compounds by position (the bundled
+        simulator). See docs/sequential.md.
         remaining must be a non-negative integer.
         """
         if isinstance(remaining, bool) \
@@ -732,8 +785,9 @@ class SequentialGate:
         if remaining < 0:
             raise ValueError("remaining must be a non-negative integer")
         conf = confidence(scores, self.signal, self.score_type)
-        return "commit" if conf >= self.threshold(policy, remaining) \
-            else "ask"
+        return "commit" if conf >= self.threshold(
+            policy, remaining,
+            allow_weak_damage=allow_weak_damage) else "ask"
 
 def _episode_losses(gate, episodes, ask_budget):
     """Per-episode loss/asks/wrong-commits under each policy.
@@ -786,7 +840,8 @@ def _episode_losses(gate, episodes, ask_budget):
     def threshold_of(policy, remaining):
         key = (policy, remaining)
         if key not in threshold_cache:
-            threshold_cache[key] = gate.threshold(policy, remaining)
+            threshold_cache[key] = gate.threshold(
+                policy, remaining, allow_weak_damage=True)
         return threshold_cache[key]
 
     out = {p: [] for p in policies}
@@ -1061,8 +1116,9 @@ def simulate_policy(gate, latent, policy, contamination=0.6, seed=0):
                 budget_n = int(gate.ask_budget * total + 0.5)
                 asked = choice != step.gold and asks < budget_n
             else:
-                asked = gate.decide_step(scores, remaining,
-                                         policy) == "ask"
+                asked = gate.decide_step(
+                    scores, remaining, policy,
+                    allow_weak_damage=True) == "ask"
             if asked:
                 asks += 1
                 loss += 1.0

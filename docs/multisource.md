@@ -135,7 +135,7 @@ from commit_or_ask.multisource import (
     reliability_weights)
 
 # (a) Earned penalty: verdict from calibration dissent only.
-verdict = earned_penalty(cal, cal_gold)   # or cal.earned_penalty(cal_gold)
+verdict = earned_penalty(cal, cal_gold, mode="penalty")  # opt-in; default triage_only
 print(verdict.summary())                  # apply / abstain, with evidence
 gate.fit(verdict.apply(cal), cal_gold, ask_budget=0.10)
 result = evaluate(gate, verdict.apply(test), test_gold,
@@ -153,7 +153,7 @@ test = fuse_sources([test_a, test_b], weights=cal.weights)
 weights = reliability_weights(cal, cal_gold)
 ```
 
-**Earned penalty.** `earned_penalty(calibration, gold,
+**Earned penalty (opt-in since 2026-12-30; default is triage-only ranking, because the penalty paid on BANKING77 only).** `earned_penalty(calibration, gold, mode="penalty",
 strength=1.0, mode="penalty", min_auroc=0.55, min_subset=30)`
 estimates dissent informativeness on the calibration split
 and returns an `EarnedPenalty` with verdict `"apply"` only if

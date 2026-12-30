@@ -1,6 +1,29 @@
 # Changelog
 
 ## Unreleased
+- Weak-section narrowings (2026-12-30,
+  `experiments/narrowing-2026-12-30/`): sequential damage term
+  is an opt-in refusing below measured-damage prerequisite
+  (`DAMAGE_PREREQUISITE=0.25`), `decide_step` defaults to
+  error-only `estimated_error`, `fit_info` reports
+  measured_damage/damage_earned/recommended_policy;
+  disagreement penalty defaults to triage-only (`mode="penalty"`
+  opt-in, still earned-or-abstain); age weighting deprecated
+  (`age_weighted_cases`/`gated_age_weighted_cases`
+  DeprecationWarning, drift diagnosis/recalibration is the
+  staleness job); selective regression signal-validity
+  prerequisite (calibration Spearman(signal, loss) >= 0.10 or
+  abstain asking nothing; superconductivity harm removed,
+  concrete unchanged); reserve pacing removed (worse than
+  proportional on both real sources; weight later arrivals in
+  the forecast instead); referral floor insurance price
+  reported in `fit_report["insurance_price"]`. New
+  `score_discrimination_check` (earned/abstain AUROC verdict +
+  most-confident-quartile error; `check_scores` warns
+  weak_discrimination, `Gate.fit_info["discrimination"]`) --
+  scores can lose discrimination on hard negatives
+  (arXiv:2612.42876, abstract-only). Breaking: pacing reserve,
+  earned_penalty/decide_step defaults.
 - Ranked scenarios (2026-12-26): defer-to-model cascade
   (`cascade.py`, compute-priced deferral, learning-to-defer score
   adapter), selective regression (`regression.py`, asymmetric

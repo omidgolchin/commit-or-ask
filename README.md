@@ -276,7 +276,8 @@ result = evaluate_sequential(gate, test_episodes)
 print(sorted(result)[:3])
 ```
 
-No policy wins everywhere: estimated weights helped where per-step error rates differed strongly (HotpotQA:
+Error-only weights are the `decide_step` default (2026-12-30); the damage term is an opt-in refusing
+unless measured calibration damage clears `DAMAGE_PREREQUISITE`. Estimated weights helped where per-step error rates differed strongly (HotpotQA:
 −0.312 [−0.475, −0.147] vs independent, err-only weighting carrying that win), while position allocation can
 win where damage compounds by position (on this library's simulator with the legacy damage estimator,
 estimated lost to allocated by +0.90 [0.61, 1.20]). Damage is now estimated by default as
@@ -405,7 +406,8 @@ print(sorted(out)[:3])
 **Binary screening referral — `ScreeningGate`.** Two thresholds under asymmetric FN/FP costs and a
 sensitivity floor, with an ungradable mandatory-ask channel. The floor is fitted on an exact Clopper–Pearson
 lower bound, not the point estimate — a conservative fitting constraint, still not a post-selection
-guarantee (see [docs/referral.md](docs/referral.md); not a medical device).
+guarantee. The insurance price (extra ask rate/loss vs the point-estimate floor) is reported in
+`fit_report["insurance_price"]` (see [docs/referral.md](docs/referral.md); not a medical device).
 
 ```python
 import random
@@ -426,9 +428,10 @@ print(gate.evaluate(probs[400:], gold[400:])["sensitivity"])
 ```
 
 **Conflicting sources, stale context, gamed patterns.** Three more doors, each with a measured negative
-kept: disagreement penalties pay only when calibration dissent predicts error (`earned_penalty` abstains
-otherwise; [docs/multisource.md](docs/multisource.md)); age weighting hurt on real time splits — diagnose
-level shift first (`drift_diagnosis`; [docs/staleness.md](docs/staleness.md)); anomaly flags are
+kept: disagreement's default job is triage ranking (`earned_penalty` defaults to
+`triage_only`; the gate penalty is an opt-in that must earn it on calibration;
+[docs/multisource.md](docs/multisource.md)); age weighting is deprecated — diagnose
+level shift and recalibrate (`drift_diagnosis`; [docs/staleness.md](docs/staleness.md)); anomaly flags are
 detection-only suspicion, never a security claim, with candidate-count-aware defaults
 ([docs/anomaly.md](docs/anomaly.md)). Examples: `examples/multisource.py`, `examples/staleness.py`,
 `examples/anomaly.py`.
@@ -463,7 +466,9 @@ detection-only suspicion, never a security claim, with candidate-count-aware def
   (`ask_capacity=0.10`) is what makes all three actions real.
 - **`check_scores`** — sanity checks that warn instead of staying
   silent: inverted scores, probabilities declared as logits, saturated margins, non-finite scores, top-k
-  truncation. For saturated scores, `fit_temperature` / `apply_temperature` are a calibration/readability
+  truncation, and weak discrimination (signal AUROC < 0.55 on labelled cases: pricing asks from a score
+  that barely separates right from wrong spends them near-randomly; `score_discrimination_check` is the
+  full earned/abstain verdict, with error rate in the most-confident quartile). For saturated scores, `fit_temperature` / `apply_temperature` are a calibration/readability
   fix (held-out NLL/ECE improved on four real sources, no demonstrated ΔL benefit, price door can worsen) —
   re-check ΔL after scaling, do not scale by default. Input types and the ECE anchor are stated in
   [docs/action.md](docs/action.md#calibration-is-a-prerequisite-enforced).

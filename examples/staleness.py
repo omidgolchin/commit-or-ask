@@ -4,14 +4,16 @@ A ticket router scores intents from a customer record that is
 refreshed irregularly. The scores look just as confident when the
 record is 90 days old as when it is fresh -- but in this synthetic
 world the correct intent drifts away from the record with age, so
-old cases err more at the same margin. Age weighting discounts
-the scores toward uniform by record age before the gate sees
-them; age_report is how you would check, on labelled cases,
-whether error really rises with age before trusting that.
+old cases err more at the same margin. Age weighting is
+deprecated (2026-12-30: it hurt or abstained on real time
+splits, where drift was a level shift, not an age gradient);
+this example shows the module's actual job -- age_report to
+check whether error rises with age, drift_diagnosis /
+recalibration_plan for level shift, stale_triage to order
+re-verification.
 
 Synthetic by construction: the drift here is assumed, not
-measured. On a real system, run age_report on labelled cases
-first -- if error is flat in age, weighting only spends asks.
+measured.
 """
 import os
 import random
@@ -23,7 +25,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__),
 from commit_or_ask import Gate, evaluate  # noqa: E402
 from commit_or_ask.staleness import (  # noqa: E402
     age_report,
-    age_weighted_cases,
+    drift_diagnosis,
     markdown_age_report,
     stale_triage,
 )
@@ -51,11 +53,7 @@ def make_cases(n):
 cal, cal_gold, cal_ages = make_cases(1500)
 test, test_gold, test_ages = make_cases(1500)
 
-for name, cal_cases, test_cases in (
-        ("plain gate       ", cal, test),
-        ("age-weighted gate",
-         age_weighted_cases(cal, cal_ages, half_life=30),
-         age_weighted_cases(test, test_ages, half_life=30))):
+for name, cal_cases, test_cases in (("plain gate", cal, test),):
     gate = Gate(signal="margin", score_type="probabilities",
                 cost_ratio=20)
     with warnings.catch_warnings():
@@ -78,3 +76,6 @@ for row in stale_triage(test, test_ages, half_life=30,
 print()
 print(markdown_age_report(age_report(
     test, test_gold, test_ages, bins=[0, 30, 60, 90, 120])))
+
+diag = drift_diagnosis(cal, cal_gold, test, test_gold)
+print("\ndrift diagnosis:", diag["recommendation"])

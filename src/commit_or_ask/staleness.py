@@ -26,9 +26,19 @@ probabilities; gate the transformed cases with
 Gate(score_type="probabilities") and triage them with
 triage(..., score_type="probabilities").
 
-Revival (2026-12-22, after real time splits showed drift is
-usually a level shift between periods, not an age gradient
-within the window, and ungated age weighting hurt): the tools
+Deprecated (2026-12-30): age weighting itself --
+age_weighted_cases and gated_age_weighted_cases emit
+DeprecationWarning. Real time splits showed drift is usually
+a level shift between periods, not an age gradient within the
+window, and ungated age weighting hurt (AUROC -0.071/-0.008);
+the gated variant abstained on every real split. This
+module's job is now drift diagnosis and recalibration
+scheduling (drift_diagnosis / recalibration_plan /
+period_shift_alarm / age_report / stale_triage). The weighting
+functions remain callable for reproducing old results, not
+as a recommended door.
+
+Revival (2026-12-22): the tools
 below start from that finding instead of assuming the gradient.
 drift_diagnosis / recalibration_plan compare a labelled recent
 window with the calibration period, say whether recalibration
@@ -161,8 +171,8 @@ def decay_weight(age, half_life):
     return 0.5 ** (age / half_life)
 
 
-def age_weighted_cases(cases, ages, half_life,
-                       score_type="probabilities"):
+def _age_weighted_cases_impl(cases, ages, half_life,
+                             score_type="probabilities"):
     """Discount each case's scores toward uniform by context age.
 
     For a case with K candidates, probabilities p and age a:
@@ -225,6 +235,22 @@ def age_weighted_cases(cases, ages, half_life,
             "context that old instead of gating on it."
             % collapsed, UserWarning, stacklevel=2)
     return out
+
+
+def age_weighted_cases(cases, ages, half_life,
+                       score_type="probabilities"):
+    """DEPRECATED (2026-12-30): age weighting hurt on real time
+    splits; use drift_diagnosis / recalibration_plan instead.
+    Kept callable to reproduce old results."""
+    warnings.warn(
+        "age_weighted_cases is deprecated (2026-12-30): age "
+        "weighting hurt on real time splits (drift is usually "
+        "a level shift, not an age gradient). Use "
+        "drift_diagnosis/recalibration_plan; this remains only "
+        "to reproduce old results.",
+        DeprecationWarning, stacklevel=2)
+    return _age_weighted_cases_impl(cases, ages, half_life,
+                                    score_type=score_type)
 
 
 def _validate_limit(limit):
@@ -696,10 +722,11 @@ def age_report(cases, gold, ages, bins=5,
             "age (%.3f youngest bin to %.3f oldest) while mean "
             "margin barely moves (%+.3f) -- the gate cannot see "
             "these errors coming from the scores alone. "
-            "Candidate defences: age_weighted_cases before the "
-            "gate, per-age thresholds where bins have enough "
-            "gold, or refreshing context past an age limit. "
-            "Verify before weighting: a between-bin gradient "
+            "Candidate defences: drift_diagnosis/"
+            "recalibration_plan, per-age thresholds where bins "
+            "have enough gold, or refreshing context past an "
+            "age limit (age weighting is deprecated). "
+            "A between-bin gradient "
             "can be a level shift between periods, not an "
             "age gradient within the deployment window -- on "
             "real time splits (Amazon/arXiv, 2026-12-22) age "
@@ -713,8 +740,8 @@ def age_report(cases, gold, ages, bins=5,
             "error rises with age (%.3f to %.3f) and margin "
             "falls with it (%+.3f): the signal already sees "
             "part of the staleness. Per-age recalibration "
-            "where bins allow, and age weighting as a "
-            "sensitivity check, are the candidate defences"
+            "where bins allow is the candidate defence "
+            "(age weighting deprecated)"
             % (trend["error_rate_youngest"],
                trend["error_rate_oldest"], margin_diff))
     elif error_diff < -0.02:
@@ -1713,7 +1740,10 @@ def gated_age_weighted_cases(cases, gold, ages, half_life,
                              min_correct=20, gradient_min=0.02,
                              alpha=0.05, n_permutations=200,
                              seed=0):
-    """Age weighting only when the window itself says it helps.
+    """DEPRECATED (2026-12-30): abstained on every real split;
+    drift_diagnosis/recalibration_plan is the module's job now.
+
+    Age weighting only when the window itself says it helps.
 
     Runs age_gradient_test on the labelled window. If every
     frozen condition holds (enough gold, age spread, oldest-vs-
@@ -1734,6 +1764,11 @@ def gated_age_weighted_cases(cases, gold, ages, half_life,
     transform live cases the same way the decision says:
     weighted if apply (same half-life), plain if abstain.
     """
+    warnings.warn(
+        "gated_age_weighted_cases is deprecated (2026-12-30): "
+        "it abstained on every real time split. Use "
+        "drift_diagnosis/recalibration_plan instead.",
+        DeprecationWarning, stacklevel=2)
     test = age_gradient_test(
         cases, gold, ages, half_life, score_type=score_type,
         cost_ratio=cost_ratio, ask_budget=ask_budget,
@@ -1742,7 +1777,7 @@ def gated_age_weighted_cases(cases, gold, ages, half_life,
         alpha=alpha, n_permutations=n_permutations, seed=seed)
     cases = _validate_cases(cases)
     if test["gate_open"]:
-        out_cases = age_weighted_cases(
+        out_cases = _age_weighted_cases_impl(
             cases, ages, half_life, score_type=score_type)
         decision = "apply"
         reasons = [

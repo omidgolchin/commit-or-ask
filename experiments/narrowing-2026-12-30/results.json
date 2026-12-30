@@ -1,0 +1,166 @@
+{
+ "discrimination": [
+  {
+   "verdict": "earned",
+   "auroc": 0.8767,
+   "min_auroc": 0.55,
+   "n_known": 3080,
+   "n_wrong": 597,
+   "n_correct": 2483,
+   "error_rate": 0.1938,
+   "error_rate_most_confident_quartile": 0.0026,
+   "reasons": [],
+   "basis": "AUROC of the gate signal as error detector on labelled cases, checked before pricing; a score can lose discrimination on hard negatives while aggregate accuracy looks fine (arXiv:2612.42876, abstract-only)",
+   "dataset": "BANKING77"
+  },
+  {
+   "verdict": "earned",
+   "auroc": 0.8205,
+   "min_auroc": 0.55,
+   "n_known": 7600,
+   "n_wrong": 910,
+   "n_correct": 6690,
+   "error_rate": 0.1197,
+   "error_rate_most_confident_quartile": 0.0237,
+   "reasons": [],
+   "basis": "AUROC of the gate signal as error detector on labelled cases, checked before pricing; a score can lose discrimination on hard negatives while aggregate accuracy looks fine (arXiv:2612.42876, abstract-only)",
+   "dataset": "AG News"
+  },
+  {
+   "verdict": "earned",
+   "auroc": 0.563,
+   "min_auroc": 0.55,
+   "n_known": 1000,
+   "n_wrong": 566,
+   "n_correct": 434,
+   "error_rate": 0.566,
+   "error_rate_most_confident_quartile": 0.444,
+   "reasons": [],
+   "basis": "AUROC of the gate signal as error detector on labelled cases, checked before pricing; a score can lose discrimination on hard negatives while aggregate accuracy looks fine (arXiv:2612.42876, abstract-only)",
+   "dataset": "FEVER claim-only"
+  }
+ ],
+ "regression": [
+  {
+   "dataset": "Superconductivity",
+   "gated": {
+    "validity": {
+     "spearman_signal_loss": -0.2084,
+     "min_spearman": 0.1,
+     "n_calibration": 1329,
+     "verdict": "abstain",
+     "basis": "rank correlation of uncertainty signal with realised asymmetric loss on calibration; width anti-ranked loss on superconductivity and was null on AI4I (2026-12-26), so an unranked signal abstains instead of asking at random"
+    },
+    "ask_rate": 0.0,
+    "delta_vs_commit": 0.0,
+    "delta_ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "ungated": {
+    "validity": {
+     "spearman_signal_loss": -0.2084,
+     "min_spearman": 0.1,
+     "n_calibration": 1329,
+     "verdict": "abstain",
+     "basis": "rank correlation of uncertainty signal with realised asymmetric loss on calibration; width anti-ranked loss on superconductivity and was null on AI4I (2026-12-26), so an unranked signal abstains instead of asking at random"
+    },
+    "ask_rate": 0.1016,
+    "delta_vs_commit": 0.0304,
+    "delta_ci": [
+     0.0169,
+     0.0437
+    ]
+   }
+  },
+  {
+   "dataset": "Concrete strength",
+   "gated": {
+    "validity": {
+     "spearman_signal_loss": 0.2474,
+     "min_spearman": 0.1,
+     "n_calibration": 257,
+     "verdict": "earned",
+     "basis": "rank correlation of uncertainty signal with realised asymmetric loss on calibration; width anti-ranked loss on superconductivity and was null on AI4I (2026-12-26), so an unranked signal abstains instead of asking at random"
+    },
+    "ask_rate": 0.0891,
+    "delta_vs_commit": -0.1197,
+    "delta_ci": [
+     -0.2329,
+     -0.0331
+    ]
+   },
+   "ungated": {
+    "validity": {
+     "spearman_signal_loss": 0.2474,
+     "min_spearman": 0.1,
+     "n_calibration": 257,
+     "verdict": "earned",
+     "basis": "rank correlation of uncertainty signal with realised asymmetric loss on calibration; width anti-ranked loss on superconductivity and was null on AI4I (2026-12-26), so an unranked signal abstains instead of asking at random"
+    },
+    "ask_rate": 0.0891,
+    "delta_vs_commit": -0.1197,
+    "delta_ci": [
+     -0.2329,
+     -0.0331
+    ]
+   }
+  },
+  {
+   "dataset": "AI4I process temp",
+   "gated": {
+    "validity": {
+     "spearman_signal_loss": -0.0204,
+     "min_spearman": 0.1,
+     "n_calibration": 1250,
+     "verdict": "abstain",
+     "basis": "rank correlation of uncertainty signal with realised asymmetric loss on calibration; width anti-ranked loss on superconductivity and was null on AI4I (2026-12-26), so an unranked signal abstains instead of asking at random"
+    },
+    "ask_rate": 0.0,
+    "delta_vs_commit": 0.0,
+    "delta_ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "ungated": {
+    "validity": {
+     "spearman_signal_loss": -0.0204,
+     "min_spearman": 0.1,
+     "n_calibration": 1250,
+     "verdict": "abstain",
+     "basis": "rank correlation of uncertainty signal with realised asymmetric loss on calibration; width anti-ranked loss on superconductivity and was null on AI4I (2026-12-26), so an unranked signal abstains instead of asking at random"
+    },
+    "ask_rate": 0.084,
+    "delta_vs_commit": 0.0002,
+    "delta_ci": [
+     -0.0089,
+     0.0094
+    ]
+   }
+  }
+ ],
+ "referral_insurance": {
+  "dataset": "AI4I machine failure, crude torque+wear score (mechanism check)",
+  "calibration_positives": 235,
+  "fit_report": {
+   "feasible": true,
+   "ask_rate": 0.9966,
+   "loss": 0.9966,
+   "sensitivity": 1.0,
+   "insurance_price": {
+    "extra_ask_rate": 0.0,
+    "extra_loss_per_case": 0.0,
+    "point_floor_ask_rate": 0.9966,
+    "point_floor_loss": 0.9966,
+    "basis": "exact Clopper-Pearson lower-bound floor versus point-estimate floor, same calibration data and declared costs; the insurance premium for the held-out sensitivity miss measured 2026-12-23"
+   }
+  },
+  "heldout": {
+   "ask_rate": 0.9962,
+   "sensitivity": 1.0,
+   "meets_sensitivity_floor": true
+  }
+ }
+}

@@ -2,8 +2,8 @@
 
 Not live streaming (excluded): a planning calculation. Cases
 arrive over periods; the review budget is fixed for the horizon.
-Spend asks early on mediocre cases, or reserve for worse cases
-later? Policies allocate the budget across periods; within a
+Spend asks early on mediocre cases, or spread them across
+periods? Policies allocate the budget across periods; within a
 period the least-confident cases are asked first; unused
 allocation rolls forward. Compared against front-loaded greedy
 (spend as cases arrive) and the oracle-global allocation (all
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 PACING_CAVEAT = ("Offline planning on declared arrival/uncertainty "
                  "patterns; realised arrivals differ. Oracle-global "
                  "is an upper bound, not an achievable policy.")
-PACING_STRATEGIES = ("equal", "proportional", "reserve")
+PACING_STRATEGIES = ("equal", "proportional")
 
 
 @dataclass
@@ -35,37 +35,36 @@ def _as_case(c):
     raise TypeError("cases must be PacingCase or dict")
 
 
-def pacing_plan(arrivals, budget, strategy="proportional",
-                reserve_fraction=0.3):
+def pacing_plan(arrivals, budget, strategy="proportional"):
     """Allocate `budget` asks across periods given forecast arrivals.
 
     equal: same asks each period. proportional: by forecast
-    arrivals. reserve: proportional, but reserve_fraction of the
-    budget is held for the second half of periods (later cases
-    may be worse; declare the belief, it is not measured here).
-    Returns list of per-period allocations summing to <= budget.
+    arrivals (the measured winner; see below). Returns list of
+    per-period allocations summing to <= budget.
+
+    A "reserve" strategy (hold part of the budget for later
+    periods) was removed 2026-12-30: on BANKING77 and AG News
+    real scored cases it was worse than proportional on both
+    (experiments/ranked-scenarios-2026-12-26/). Reserving only
+    pays if later cases really are worse, which is a measured
+    claim about your arrivals, not a default -- if you have
+    that evidence, encode it in the arrival forecast itself
+    (weight later periods up) and use proportional.
     """
     arrivals = [float(a) for a in arrivals]
     if strategy not in PACING_STRATEGIES:
-        raise ValueError("strategy must be one of %r" % (PACING_STRATEGIES,))
+        raise ValueError(
+            "strategy must be one of %r (reserve was removed "
+            "2026-12-30: worse than proportional on both real "
+            "sources tested; weight later arrivals up in the "
+            "forecast instead)" % (PACING_STRATEGIES,))
     if budget < 0 or any(a < 0 for a in arrivals) or not arrivals:
         raise ValueError("budget/arrivals must be non-negative, non-empty")
-    if not 0.0 <= reserve_fraction <= 1.0:
-        raise ValueError("reserve_fraction in [0,1]")
     n = len(arrivals)
     if strategy == "equal":
         weights = [1.0] * n
-    elif strategy == "proportional":
-        weights = arrivals[:]
     else:
-        half = (n + 1) // 2
-        total = sum(arrivals) or 1.0
-        weights = []
-        for i, a in enumerate(arrivals):
-            base = (1 - reserve_fraction) * a / total
-            extra = (reserve_fraction * a / (sum(arrivals[half:]) or 1.0)
-                     if i >= half else 0.0)
-            weights.append(base + extra)
+        weights = arrivals[:]
     wsum = sum(weights) or 1.0
     alloc = [int(math.floor(budget * w / wsum)) for w in weights]
     # distribute remainder to largest fractional parts
@@ -100,7 +99,7 @@ def _run_policy(cases, allocations, cost_ratio):
 
 
 def evaluate_pacing(cases, budget, cost_ratio=20.0,
-                    strategies=PACING_STRATEGIES, reserve_fraction=0.3):
+                    strategies=PACING_STRATEGIES):
     """Compare pacing policies on realised cases (wrong known).
 
     Baselines: front_loaded (spend budget on earliest periods'
@@ -117,7 +116,7 @@ def evaluate_pacing(cases, budget, cost_ratio=20.0,
     out = {"n": len(cases), "budget": budget, "periods": len(periods),
            "arrivals": arrivals, "caveat": PACING_CAVEAT, "policies": {}}
     for s in strategies:
-        alloc = pacing_plan(arrivals, budget, s, reserve_fraction)
+        alloc = pacing_plan(arrivals, budget, s)
         out["policies"][s] = dict(_run_policy(cases, alloc, cost_ratio),
                                   allocation=alloc)
     front = [0] * len(periods)

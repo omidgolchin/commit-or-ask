@@ -343,3 +343,28 @@ price-door degeneracy documented.
 Stranger: fixed review budget, uneven arrivals. Offline planning
 only, streaming excluded. Removal: front-loaded spending.
 Validation: proportional beats front-loaded, reserve negative.
+**U. Score discrimination check (`score_discrimination_check`,
+2026-12-30) -- admitted.** Stranger: anyone about to price asks
+from a score. No-study-numbers: labelled cases + the signal they
+already gate on; AUROC >= 0.55 with >= 30 wrong/correct, else
+abstain verdict, plus most-confident-quartile error rate.
+Removal: thresholds fitted on scores that do not separate right
+from wrong, delta_L pricing noise. Source: user problem --
+scores lose discrimination on hard negatives (arXiv:2612.42876,
+abstract-only, Turkish tax RAG) while aggregate accuracy looks
+fine. Complexity: one function + a `check_scores` warning +
+`Gate.fit_info["discrimination"]`; no new door. Validation:
+BANKING77 AUROC 0.88 earned, AG News 0.82 earned, FEVER
+claim-only 0.56 earned barely with 44% error in the
+most-confident quartile -- the quartile number is the warning
+the AUROC alone misses (`experiments/narrowing-2026-12-30/`).
+
+**Narrowings (2026-12-30), subtraction pass.** Sequential damage
+term: opt-in refusing below measured-damage prerequisite 0.25,
+error-only default. Disagreement penalty: triage-only default,
+penalty opt-in. Age weighting: deprecated (DeprecationWarning),
+drift diagnosis/recalibration is the staleness job. Selective
+regression: signal-validity prerequisite (Spearman >= 0.10) or
+abstain. Reserve pacing: removed. Referral floor: insurance
+price reported. Each removal/narrowing follows its measured
+negative; knowing overrides kept where comparison arms need them.

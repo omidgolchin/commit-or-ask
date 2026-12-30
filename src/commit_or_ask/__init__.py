@@ -40,6 +40,8 @@ _LAZY = {
     "n_for_selective_risk": "gate", "n_for_wrong_commit_reduction": "gate",
     "read_logged_scores": "gate", "risk_coverage": "gate",
     "shift_check": "gate", "signals": "gate", "to_probabilities": "gate",
+    "score_discrimination_check": "gate",
+    "DISCRIMINATION_MIN_AUROC": "gate",
     # compare.py
     "compare_signals": "compare",
     # report.py
@@ -48,6 +50,7 @@ _LAZY = {
     "Episode": "sequential", "SequentialGate": "sequential",
     "Step": "sequential", "compare_policies_simulated": "sequential",
     "evaluate_sequential": "sequential",
+    "DAMAGE_PREREQUISITE": "sequential",
     "latent_to_episodes": "sequential", "make_episode": "sequential",
     "make_latent_episodes": "sequential", "simulate_policy": "sequential",
     # shadow.py
@@ -150,6 +153,7 @@ _LAZY = {
     "RegressionCase": "regression",
     "RegressionDecision": "regression",
     "RegressionGate": "regression",
+    "REGRESSION_MIN_SPEARMAN": "regression",
     "evaluate_regression": "regression",
     # pacing.py
     "PACING_CAVEAT": "pacing", "PACING_STRATEGIES": "pacing",
@@ -219,18 +223,21 @@ __all__ = [
     "EscalationGate", "Gate", "apply_temperature", "auroc", "build_report",
     "cost_worksheet", "check_scores", "clarification_question",
     "compare_policies_simulated", "compare_signals", "evaluate_sequential",
+    "DAMAGE_PREREQUISITE",
     "confidence", "evaluate", "fit_temperature", "from_dataframe",
     "from_jsonl", "from_predict_proba", "from_topk", "grouped_split",
     "group_report", "latent_to_episodes", "make_episode",
     "make_latent_episodes", "markdown_report", "n_for_selective_risk",
     "n_for_wrong_commit_reduction", "rank_label_next",
     "read_logged_scores", "risk_coverage", "shift_check",
+    "score_discrimination_check", "DISCRIMINATION_MIN_AUROC",
     "simulate_policy", "signals", "write_logged_scores",
     "to_probabilities",
     "CASCADE_CAVEAT", "CascadeCase", "CascadeDecision", "CascadeGate",
     "evaluate_cascade", "from_deferral_scores",
     "REGRESSION_CAVEAT", "REGRESSION_SIGNALS", "RegressionCase",
     "RegressionDecision", "RegressionGate", "evaluate_regression",
+    "REGRESSION_MIN_SPEARMAN",
     "PACING_CAVEAT", "PACING_STRATEGIES", "PacingCase",
     "evaluate_pacing", "pacing_plan",
 ]
@@ -248,7 +255,8 @@ if TYPE_CHECKING:
         check_scores, clarification_question, confidence, evaluate,
         group_report, n_for_selective_risk, n_for_wrong_commit_reduction,
         read_logged_scores, risk_coverage, shift_check, signals,
-        to_probabilities,
+        to_probabilities, score_discrimination_check,
+        DISCRIMINATION_MIN_AUROC,
     )
     from .compare import (
         compare_signals,

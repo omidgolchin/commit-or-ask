@@ -40,7 +40,13 @@ calibration positives even with zero misses
 (`min_positives_to_certify`); with fewer, no thresholds can
 certify the floor and fit() says so instead of quietly fitting
 the point estimate. `floor_mode="point"` restores the old
-behaviour for callers who declare that choice.
+behaviour for callers who declare that choice. The price of
+that insurance is reported, not hidden: fit_report carries
+`insurance_price` -- extra ask rate and extra declared loss
+per case versus the point-estimate floor fitted on the same
+calibration data (None when no floor is declared or point
+mode was chosen). Exact bounds fixed the held-out miss; the
+remaining cost is asks, and now it is a number.
 
 Probabilities must mean what they say before thresholds priced
 in costs mean anything: `fit_platt`/`apply_platt` (Platt 1999)
@@ -488,6 +494,7 @@ class ScreeningGate:
                           "not relaxed")
             self.fit_report = {"feasible": False, "reason": reason,
                                **r, **self._floor_fields(r),
+                               "insurance_price": None,
                                "caveat": REFERRAL_CAVEAT}
             warnings.warn(reason)
             return self
@@ -496,8 +503,46 @@ class ScreeningGate:
                            "high": self.high, **r,
                            **self._floor_fields(r),
                            "max_fn_allowed": max_fn,
+                           "insurance_price": self._insurance_price(
+                               probs, gold, quality, r),
                            "caveat": REFERRAL_CAVEAT}
         return self
+
+    def _insurance_price(self, probs, gold, quality, r):
+        """Extra asks/loss the exact-bound floor costs vs point.
+
+        Fits a clone with floor_mode="point" on the same
+        calibration data and diffs ask rate and declared loss.
+        None when no floor declared or point mode chosen (no
+        insurance bought). Negative values are reported as-is:
+        on some calibration sets the bound binds nothing.
+        """
+        if self.sensitivity_floor is None \
+                or self.floor_mode == "point":
+            return None
+        clone = ScreeningGate(
+            fn_cost=self.fn_cost, fp_cost=self.fp_cost,
+            ask_cost=self.ask_cost,
+            sensitivity_floor=self.sensitivity_floor,
+            ask_capacity=self.ask_capacity,
+            quality_threshold=self.quality_threshold,
+            sensitivity_confidence=self.sensitivity_confidence,
+            floor_mode="point")
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            clone.fit(probs, gold, quality)
+        point = clone.fit_report
+        return {
+            "extra_ask_rate": r["ask_rate"] - point["ask_rate"],
+            "extra_loss_per_case": r["loss"] - point["loss"],
+            "point_floor_ask_rate": point["ask_rate"],
+            "point_floor_loss": point["loss"],
+            "basis": ("exact Clopper-Pearson lower-bound floor "
+                      "versus point-estimate floor, same "
+                      "calibration data and declared costs; the "
+                      "insurance premium for the held-out "
+                      "sensitivity miss measured 2026-12-23"),
+        }
 
     def decide(self, prob, quality=None):
         if self.low is None:

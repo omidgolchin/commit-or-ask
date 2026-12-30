@@ -67,7 +67,7 @@ def test_regression_signals_and_errors():
 
 
 def test_pacing_plan_sums():
-    for s in ("equal", "proportional", "reserve"):
+    for s in ("equal", "proportional"):
         alloc = pacing_plan([100, 300, 100, 50], 55, s)
         assert sum(alloc) == 55 and len(alloc) == 4
     with pytest.raises(ValueError):

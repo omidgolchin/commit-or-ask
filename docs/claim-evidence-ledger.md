@@ -59,3 +59,4 @@ error-rate or delta_L claim is made without gold, and
 | Cascade pays when expensive stronger on deferred slice | BANKING77 -0.33, AG News -0.27 vs always-cheap; FEVER weak; weaker-expensive arms negative | experiments/ranked-scenarios-2026-12-26/REPORT.md, rerun run_validation.py |
 | Selective regression budget door | concrete -0.12; superconductivity +0.03 harmful; AI4I null | same report |
 | Pacing proportional > front-loaded; reserve worse | BANKING77/AG News, synthetic surge overlay labelled | same report |
+| Narrowings 2026-12-30: regression guard removes superconductivity harm (+0.030 ungated -> abstain delta 0), concrete unchanged -0.120; discrimination BANKING77 0.877/AG 0.821 earned, FEVER 0.563 with 44% confident-quartile error; HotpotQA damage 0.084 < 0.25 prerequisite | `experiments/narrowing-2026-12-30/REPORT.md` + results.json | Same constructions as ranked-scenarios validation; FEVER claim-only NB |

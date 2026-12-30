@@ -45,11 +45,12 @@ the conflict. Three revival pieces follow from that:
    subset, by default). Otherwise it abstains -- effective
    strength 0, cases unchanged -- with an explicit verdict
    and the calibration evidence behind it.
-5. disagreement_triage() (and earned_penalty mode=
-   "triage_only") ranks cases by disagreement for human
-   review and changes no scores and no gate decision, for
-   when conflict is worth looking at but not worth pricing
-   into the gate.
+5. disagreement_triage() ranks cases by disagreement for
+   human review and changes no scores and no gate decision.
+   Since 2026-12-30 this is disagreement's default job:
+   earned_penalty defaults to mode="triage_only", and the
+   gate penalty (mode="penalty") is an explicit opt-in that
+   must still earn it on calibration.
 6. Reliability-weighted sources, as a declared option:
    weights="reliability" in fuse_sources(), or
    reliability_weights() computed once on calibration.
@@ -385,7 +386,7 @@ class FusionResult:
         return apply_disagreement(
             self.cases, self.disagreement, strength=strength)
 
-    def earned_penalty(self, gold, strength=1.0, mode="penalty",
+    def earned_penalty(self, gold, strength=1.0, mode="triage_only",
                        min_auroc=0.55, min_subset=30):
         """Earned-penalty verdict from this (calibration) result.
 
@@ -1072,9 +1073,16 @@ class EarnedPenalty:
 
 
 def earned_penalty(calibration, gold=None, strength=1.0,
-                   mode="penalty", min_auroc=0.55, min_subset=30,
+                   mode="triage_only", min_auroc=0.55, min_subset=30,
                    disagreement=None):
     """Earn the disagreement penalty on calibration, or abstain.
+
+    Default mode is "triage_only" (narrowed 2026-12-30): the
+    penalty paid on BANKING77 only and was not demonstrated on
+    AG News, FEVER or HotpotQA, so disagreement's default job
+    is ranking cases for human review, not shrinking scores
+    into the gate. mode="penalty" is the explicit opt-in and
+    still has to earn it under the criterion below.
 
     calibration is a FusionResult over calibration cases (or
     plain fused cases with disagreement= given); gold is the

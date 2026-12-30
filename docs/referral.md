@@ -130,3 +130,13 @@ floor 0.95, 20 repeated stratified splits.
   0.678→0.002). SECOM's Platt slope is ≈0: calibrated to the
   base rate, no signal — good ECE, useless score, stated
   plainly.
+
+
+## Insurance price (2026-12-30)
+
+Exact bounds fixed the held-out sensitivity miss; the remaining
+cost is asks, and it is reported: `fit_report["insurance_price"]`
+gives extra ask rate and extra declared loss per case versus the
+point-estimate floor fitted on the same calibration data (None
+when no floor is declared or `floor_mode="point"` was chosen).
+Negative values are reported as-is when the bound binds nothing.

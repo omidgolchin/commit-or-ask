@@ -29,16 +29,25 @@ library's job (see interop); width is not P(correct) and
 conformal coverage does not transfer to the committed subset.
 Measured budget-10% door: concrete strength delta -0.12
 [-0.24,-0.04]; superconductivity +0.03 (width anti-ranked loss
-there -- check signal on calibration before trusting); AI4I null.
+there); AI4I null. Since 2026-12-30 the gate checks itself:
+calibration Spearman(signal, realised loss) must reach 0.10
+(`REGRESSION_MIN_SPEARMAN`) or it abstains -- asks nothing,
+delta 0, verdict in `signal_validity` -- instead of spending
+asks on an unranked signal. Validation
+(`experiments/narrowing-2026-12-30/`): concrete rho 0.25 earned,
+delta -0.12; superconductivity rho -0.21 abstained (ungated
++0.03 harmful); AI4I rho -0.02 abstained (ungated null).
+`require_valid_signal=False` runs the arm knowingly.
 Price door degenerates when ask_cost is cheap vs scaled loss:
 declare ask_cost in loss units deliberately.
 
 ## Budget pacing (`pacing.py`)
 Fixed review budget, uneven arrivals, offline planning (not live
-streaming). `pacing_plan(arrivals, budget, equal|proportional|
-reserve)`; `evaluate_pacing` vs front-loaded greedy and
-oracle-global upper bound. Measured on real scored cases with a
-labelled synthetic surge overlay: proportional beat front-loaded
-on BANKING77 (2.83 vs 3.77) and AG News (1.98 vs 2.74), near
-oracle; reserve was worse than proportional on both -- reserving
-for later only pays if later cases really are worse.
+streaming). `pacing_plan(arrivals, budget, equal|proportional)`;
+`evaluate_pacing` vs front-loaded greedy and oracle-global upper
+bound. Measured on real scored cases with a labelled synthetic
+surge overlay: proportional beat front-loaded on BANKING77
+(2.83 vs 3.77) and AG News (1.98 vs 2.74), near oracle. The
+reserve strategy was removed 2026-12-30: worse than proportional
+on both. If later cases really are worse, that is measured
+evidence to encode in the arrival forecast, not a default.

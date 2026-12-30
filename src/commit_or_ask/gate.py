@@ -789,6 +789,14 @@ class Gate:
             "top_k": self.top_k,
         }
         error_rate = sum(1 for _, c in rows if not c) / len(rows)
+        disc_auroc = _auroc_rows(rows)
+        self.fit_info["discrimination"] = {
+            "auroc": disc_auroc,
+            "min_auroc": DISCRIMINATION_MIN_AUROC,
+            "verdict": ("earned" if disc_auroc is not None
+                        and disc_auroc >= DISCRIMINATION_MIN_AUROC
+                        else "abstain"),
+        }
         # One sorted-groups sweep shared by every door: each
         # ratio/budget/ceiling used to re-sort all rows.
         groups = _sorted_groups(rows)
@@ -1732,6 +1740,95 @@ def auroc(gate, cases, gold):
     return _auroc_rows(rows)
 
 
+DISCRIMINATION_MIN_AUROC = 0.55
+
+
+def score_discrimination_check(cases, gold, signal="margin",
+                               score_type="logits",
+                               min_auroc=DISCRIMINATION_MIN_AUROC,
+                               min_each=30):
+    """Does the score separate right from wrong at all? Check
+    before pricing asks from it.
+
+    Earned-or-abstain, same pattern as the disagreement and
+    regression signal checks: verdict "earned" only if the
+    signal's AUROC as an error detector on labelled cases is
+    at least min_auroc (default 0.55; 0.5 is chance) with at
+    least min_each wrong and correct known-gold cases.
+    Otherwise "abstain": a threshold on this score spends asks
+    near-randomly, and delta_L would price noise.
+
+    Why this exists (2026-12-30, routed paper arXiv:2612.42876,
+    abstract-only): in Turkish tax-ruling RAG, retrieval
+    similarity stopped separating answerable questions from
+    unanswerable hard negatives, so a score-based abstention
+    gate broke exactly on the hard slice while a decision-level
+    commitment did not. A score can lose discrimination where
+    it matters while looking fine in aggregate -- so this also
+    reports error rate in the most-confident quartile: if the
+    confident slice is still error-heavy, no threshold on this
+    score makes committing safe, whatever the AUROC says.
+    Gate.fit runs the AUROC part via check_scores and warns
+    (code "weak_discrimination"); call this directly for the
+    full verdict before pricing.
+    """
+    _validate_signal(signal)
+    _validate_score_type(score_type)
+    min_auroc = _validate_unit_interval(min_auroc, "min_auroc")
+    cases, gold = list(cases), list(gold)
+    _check_aligned(("cases", cases), ("gold", gold))
+    rows = []
+    for scores, g in zip(cases, gold):
+        values = _as_list(scores)
+        conf, choice = _confidence_and_choice(values, signal,
+                                              score_type)
+        gold_index = _normalise_gold(g, len(values))
+        if gold_index is None:
+            continue
+        rows.append((conf, gold_index != KNOWN_WRONG
+                     and choice == gold_index))
+    n_wrong = sum(1 for _, c in rows if not c)
+    n_right = len(rows) - n_wrong
+    value = _auroc_rows(rows)
+    reasons = []
+    if n_wrong < min_each or n_right < min_each:
+        reasons.append(
+            "too few labelled cases to judge discrimination: "
+            "%d wrong, %d correct, need at least %d each"
+            % (n_wrong, n_right, min_each))
+    if value is None:
+        reasons.append("AUROC undefined (single-class gold)")
+    elif value < min_auroc:
+        reasons.append(
+            "signal AUROC %.3f below prerequisite %.2f (0.5 is "
+            "chance): this score does not separate right from "
+            "wrong well enough to price asks from it"
+            % (value, min_auroc))
+    earned = not reasons
+    confident_error = None
+    if rows:
+        ordered = sorted(rows, reverse=True)
+        k = max(1, len(ordered) // 4)
+        confident_error = (sum(1 for _, c in ordered[:k] if not c)
+                           / k)
+    return {
+        "verdict": "earned" if earned else "abstain",
+        "auroc": value,
+        "min_auroc": min_auroc,
+        "n_known": len(rows),
+        "n_wrong": n_wrong,
+        "n_correct": n_right,
+        "error_rate": (n_wrong / len(rows)) if rows else None,
+        "error_rate_most_confident_quartile": confident_error,
+        "reasons": reasons,
+        "basis": ("AUROC of the gate signal as error detector "
+                  "on labelled cases, checked before pricing; "
+                  "a score can lose discrimination on hard "
+                  "negatives while aggregate accuracy looks "
+                  "fine (arXiv:2612.42876, abstract-only)"),
+    }
+
+
 # -- sample size ---------------------------------------------------------
 
 
@@ -2566,6 +2663,50 @@ def check_scores(cases, gold=None, score_type="logits", signal="margin",
                            % max_spread,
             })
 
+    if gold is not None and finite_cases:
+        # Discrimination check before pricing (2026-12-30):
+        # warn when the signal barely separates right from
+        # wrong on labelled cases. Only with enough of both
+        # classes to judge; score_discrimination_check is the
+        # full verdict.
+        rows = []
+        for i, (scores, g) in enumerate(zip(numeric, gold)):
+            if i in bad_set or not scores:
+                continue
+            try:
+                gold_index = _normalise_gold(g, len(scores))
+            except ValueError:
+                continue
+            if gold_index is None:
+                continue
+            try:
+                conf, choice = _confidence_and_choice(
+                    scores, signal, score_type)
+            except ValueError:
+                continue
+            rows.append((conf, gold_index != KNOWN_WRONG
+                         and choice == gold_index))
+        n_wrong = sum(1 for _, c in rows if not c)
+        if n_wrong >= 30 and len(rows) - n_wrong >= 30:
+            value = _auroc_rows(rows)
+            if value is not None and \
+                    value < DISCRIMINATION_MIN_AUROC:
+                notes.append({
+                    "level": "warning",
+                    "code": "weak_discrimination",
+                    "message": "signal %r barely separates right "
+                               "from wrong on labelled cases "
+                               "(AUROC %.3f, 0.5 is chance): "
+                               "pricing asks from this score "
+                               "spends them near-randomly, and "
+                               "scores can lose discrimination "
+                               "exactly on hard negatives. Run "
+                               "score_discrimination_check, try "
+                               "another signal, or use a "
+                               "decision-level commitment instead "
+                               "of a score threshold."
+                               % (signal, value),
+                })
     if top_k is not None:
         if signal == "entropy":
             code = "entropy_top_k_truncated"

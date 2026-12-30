@@ -58,8 +58,8 @@ def test_submodule_attribute_access_is_lazy():
 
 
 def test_all_exported_names_resolve():
-    assert len(commit_or_ask.__all__) == 171
-    assert len(set(commit_or_ask.__all__)) == 171
+    assert len(commit_or_ask.__all__) == 175
+    assert len(set(commit_or_ask.__all__)) == 175
     for name in commit_or_ask.__all__:
         assert getattr(commit_or_ask, name) is not None, name
     assert set(commit_or_ask.__all__) <= set(dir(commit_or_ask))

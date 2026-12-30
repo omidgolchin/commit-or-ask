@@ -112,7 +112,8 @@ def ask_rates_by_position(gate, episodes, policy):
         for t, step in enumerate(ep.steps):
             remaining = len(ep.steps) - 1 - t
             if gate.decide_step(step.scores, remaining,
-                                policy=policy) == "ask":
+                                policy=policy,
+                                allow_weak_damage=True) == "ask":
                 asks[t] += 1
     return [a / len(episodes) for a in asks]
 
@@ -246,10 +247,12 @@ def test_unseen_remaining_uses_nearest_bucket():
     gate = SequentialGate().fit(make_shift_episodes(), ask_budget=0.15)
     # Fitted on 2-step episodes (remaining 0 and 1); a longer
     # episode's early step falls back to the nearest bucket.
-    assert gate.threshold("estimated", 5) == \
+    assert gate.threshold("estimated", 5,
+                          allow_weak_damage=True) == \
         gate.estimated_thresholds[1]
     assert gate.decide_step([5.0, -5.0], remaining=5,
-                            policy="estimated") == "commit"
+                            policy="estimated",
+                            allow_weak_damage=True) == "commit"
 
 
 def test_estimated_before_fit_and_unknown_policy():

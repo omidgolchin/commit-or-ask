@@ -129,7 +129,9 @@ it cannot enforce the split: nothing stops `fit()` on test data.
 
 ## Sequential episodes
 For multi-step agents, `SequentialGate` allocates an ask budget
-across steps. No policy wins everywhere: `policy="estimated"`
+across steps. Default is error-only `policy="estimated_error"`;
+the damage term `policy="estimated"` is an opt-in refusing
+unless measured calibration damage clears the prerequisite.
 (weights from calibration error rates and damage — by default
 difficulty-adjusted cumulative excess downstream wrongs, which
 can exceed 1; `damage_estimator="next_step"` is the legacy
@@ -165,15 +167,16 @@ is what makes all three actions reachable).
 
 ## Conflicting sources, stale context, gamed patterns
 Two sources over the same candidates: `fuse_sources`, then
-`earned_penalty(calibration, gold)` so the disagreement
+`earned_penalty(calibration, gold)` (triage-only by default;
+`mode="penalty"` is the opt-in) so the disagreement
 penalty applies only when calibration dissent predicts error
 (it abstains otherwise; `apply_disagreement` is the always-on
 form), or `disagreement_triage` to rank conflict without
 deciding; reliability weights are a declared option, not
 demonstrated (`docs/multisource.md`). Aging context: run
-`age_report` / `drift_diagnosis` first; `gated_age_weighted_cases`
-weights only on a within-window age gradient with measured
-benefit and abstains otherwise, `period_shift_alarm` watches
+`age_report` / `drift_diagnosis` / `recalibration_plan` (age
+weighting deprecated 2026-12-30, kept only to reproduce old
+results), `period_shift_alarm` watches
 the unlabelled score distribution (`docs/staleness.md`).
 Suspicious score rows: `anomaly_flags` / `triage_anomalies`,
 detection-only; near-duplicate/pattern checks are auto-off at
