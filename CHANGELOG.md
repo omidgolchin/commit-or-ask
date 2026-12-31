@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 — 2026-12-31
 - Coherent spine (`spine.py`, guide `docs/spine.md`): one
   `Case` schema (id/candidates/scores/gold/group/per-case
   costs/route/score_type/metadata) with adapters from scalar

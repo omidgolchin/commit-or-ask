@@ -75,7 +75,7 @@ cite: [docs/citation.md](docs/citation.md).
 pip install commit-or-ask
 ```
 
-That installs the current release (0.7.0) from PyPI. To run the latest
+That installs the current release (0.8.0) from PyPI. To run the latest
 development code instead — behaviour can change between installs — use
 `pip install git+https://github.com/omidgolchin/commit-or-ask`, or pin the
 exact commit you tested for a reproducible install:
@@ -622,7 +622,7 @@ idea, not the idea itself. Per-method citation guidance: [docs/citation.md](docs
 
 Paste-ready BibTeX and a per-method citation table (cite the method you used, not only this package):
 [docs/citation.md](docs/citation.md). See also `CITATION.cff`, or cite: Omid Golchin, *commit-or-ask*,
-version 0.7.0, 2026. https://github.com/omidgolchin/commit-or-ask
+version 0.8.0, 2026. https://github.com/omidgolchin/commit-or-ask
 
 ## Tests
 
