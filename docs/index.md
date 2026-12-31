@@ -8,6 +8,12 @@ point.
 
 - [usage.md](usage.md) — first run, partial use, doors, calibration
   discipline, deployment path.
+- [audit.md](audit.md) — audit the incumbent constant on a scalar
+  log: priced comparison, expected-loss queue, assurance sample,
+  decision record.
+- [recipes.md](recipes.md) — copy-paste integration snippets
+  (LangGraph, FastAPI, HF pipelines, Label Studio/Argilla, MAPIE,
+  LLMRouter), zero framework dependencies.
 - [api.md](api.md) — API reference generated from source signatures.
 - [sequential.md](sequential.md) — multi-step agents, ask-budget
   allocation, damage estimation, condition map both ways.

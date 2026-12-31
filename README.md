@@ -20,6 +20,7 @@ retrain the model behind the scores.
 
 | Your situation | Start with | Guide |
 |---|---|---|
+| A constant already decides commit/review (0.75, 0.8…) | `commit-or-ask audit log.csv --incumbent 0.75` | [audit](docs/audit.md) |
 | Logged candidate scores, some gold | CLI report, then `Gate` | [usage](docs/usage.md) |
 | Logged scores, no gold yet | `triage` / `review_queue` / `quick_report` | [usage](docs/usage.md#start-partial-no-gold--no-behaviour-change) |
 | Live system, cannot change behaviour yet | `wrap_predict`, flag-only, `ShadowGate` | [usage](docs/usage.md#deployment-path) |
@@ -444,7 +445,21 @@ detection-only suspicion, never a security claim, with candidate-count-aware def
 
 ## Around the gate
 
-- **Adapters** bring messy logs as they are: `from_topk`,
+- **Audit the incumbent constant** (unreleased; git install until the next PyPI release) — `commit-or-ask audit log.csv --incumbent 0.75` on the scalar log
+  systems already produce (`id,score,correct[,route,error_cost,ask_cost]`, 0–1 or 0–100 verbalised
+  confidence): discrimination verdict with refusal when the score cannot earn a gate, priced threshold
+  vs your constant held-out with bootstrap interval, expected-loss-ordered review queue, random
+  assurance sample of the committed band (`track_overturns` measures it), and a threshold decision
+  record for governance. Offline, zero serving change. Measured: incumbent 0.75/0.80 beaten held-out
+  on BANKING77/AG News/FEVER at cost ratio 20 (priced gate asks far more — the constant was pricing
+  error cheaper than 20 asks, which is the measurement); expected-loss queue ties uncertainty order
+  under uniform costs and beats it 12.9 vs 3.7 saving/review under heterogeneous costs. Guide:
+  [docs/audit.md](docs/audit.md); recipes for LangGraph/FastAPI/Label Studio/Argilla/MAPIE/LLMRouter:
+  [docs/recipes.md](docs/recipes.md); example: `examples/audit.py`.
+- **Adapters** bring messy logs as they are: `from_label_scores` (Hugging Face pipeline shapes —
+  label/score dicts, dataclasses, `{labels, scores}`; bare vectors need `classes=`, collapsed
+  `(label, confidence)` warns that only top1 is honest), `from_proba` (class order required),
+  `from_topk`,
   `from_jsonl`, `from_dataframe`, `from_predict_proba`, `read_logged_scores` / `write_logged_scores`, all
   returning `(cases, gold, labels, groups)` plus `.case_ids`. Partial gold: `None`/NaN unknown (excluded,
   counted), `"wrong"`/`KNOWN_WRONG` top-pick-known-wrong (valid wherever only top-choice correctness

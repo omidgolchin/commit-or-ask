@@ -349,19 +349,33 @@ _QUEUE_FIELDS = ("rank", "index", "case_id", "group", "label",
                  "runner_up_label", "confidence", "margin", "top1",
                  "entropy", "top1_prob", "runner_up_prob",
                  "question", "slice", "signal", "score_type",
+                 "ordering", "p_error_est", "error_cost",
+                 "ask_cost", "expected_loss_avoided",
                  "caveat", "context")
 
 
 def review_queue(cases, labels=None, groups=None, case_ids=None,
                  signal="margin", score_type="logits", limit=None,
                  share=None, out=None, audit=0, seed=0,
-                 contexts=None):
+                 contexts=None, order="uncertainty",
+                 error_costs=None, ask_cost=1.0, cost_ratio=20.0):
     """The most uncertain cases, ready for a human to work through.
 
     Same ranking as triage(); defaults to the 50 most uncertain
     (or all, if fewer). With out=path, also writes the queue via
     export_review_queue (format from the suffix: .csv/.jsonl/.md)
     and still returns the rows.
+
+    order="expected_loss" ranks by expected loss avoided,
+    (1 - top1_prob) * error_cost - ask_cost, instead of
+    uncertainty alone: a confident case whose error costs 100
+    outranks a borderline case whose error costs 2 -- the order
+    recency/uncertainty queues get backwards. error_costs is a
+    per-case list or scalar (default cost_ratio per case);
+    ask_cost is the per-review price in the same units. The
+    p_error here is the uncalibrated proxy 1 - top1_prob,
+    labelled on every row; for an empirical binned estimate from
+    labelled calibration rows use audit.expected_loss_queue.
 
     labels: flat shared list or per-case lists. case_ids: one
     per case, carried into exports so rows join back to source
@@ -380,12 +394,64 @@ def review_queue(cases, labels=None, groups=None, case_ids=None,
     keeps later calibration honest -- use it.
     """
     audit = _validate_limit(audit, "audit")
+    limit = _validate_limit(limit)
+    if limit is not None and share is not None:
+        raise ValueError("pass limit or share, not both")
+    if order not in ("uncertainty", "expected_loss"):
+        raise ValueError(
+            "order must be 'uncertainty' or 'expected_loss', "
+            "got %r" % (order,))
     if limit is None and share is None:
         limit = 50
-    rows = triage(cases, labels=labels, groups=groups,
-                  case_ids=case_ids, signal=signal,
-                  score_type=score_type, limit=limit, share=share,
-                  contexts=contexts)
+    if order == "expected_loss":
+        all_rows = triage(cases, labels=labels, groups=groups,
+                          case_ids=case_ids, signal=signal,
+                          score_type=score_type,
+                          contexts=contexts)
+        n = len(all_rows)
+        if error_costs is None:
+            costs = [float(cost_ratio)] * n
+        elif isinstance(error_costs, (int, float)):
+            costs = [float(error_costs)] * n
+        else:
+            costs = [float(c) for c in error_costs]
+            if len(costs) != n:
+                raise ValueError(
+                    "error_costs must align with cases (%d vs %d)"
+                    % (len(costs), n))
+        ask_cost = _as_finite_float(ask_cost, "ask_cost")
+        if ask_cost < 0 or any(
+                not math.isfinite(c) or c < 0 for c in costs):
+            raise ValueError(
+                "error_costs and ask_cost must be finite and >= 0")
+        for row in all_rows:
+            row["ordering"] = "expected_loss"
+            row["p_error_est"] = 1.0 - row["top1_prob"]
+            row["error_cost"] = costs[row["index"]]
+            row["ask_cost"] = ask_cost
+            row["expected_loss_avoided"] = (
+                row["p_error_est"] * row["error_cost"] - ask_cost)
+            row["caveat"] = (
+                "expected-loss order with uncalibrated "
+                "p_error proxy 1 - top1_prob; prices stated, "
+                "not measured")
+        all_rows.sort(
+            key=lambda r: (-r["expected_loss_avoided"],
+                           r["confidence"], r["index"]))
+        keep = limit
+        if share is not None:
+            share = _validate_unit_interval(share, "share")
+            keep = math.ceil(share * n)
+        rows = all_rows[:keep] if keep is not None else all_rows
+        for rank, row in enumerate(rows, start=1):
+            row["rank"] = rank
+    else:
+        rows = triage(cases, labels=labels, groups=groups,
+                      case_ids=case_ids, signal=signal,
+                      score_type=score_type, limit=limit,
+                      share=share, contexts=contexts)
+        for row in rows:
+            row["ordering"] = "uncertainty"
     for row in rows:
         row["slice"] = "uncertain"
     if audit:
@@ -475,11 +541,18 @@ def export_review_queue(rows, path, format=None):
         has_context = any(row.get("context") is not None
                           for row in rows)
         confidences = [row.get("confidence") for row in rows]
-        lines = ["# Review queue (most uncertain first)",
+        expected = any(row.get("ordering") == "expected_loss"
+                       for row in rows)
+        lines = ["# Review queue (%s)" % (
+                     "expected loss avoided first" if expected
+                     else "most uncertain first"),
                  "",
-                 "Ranked by signal confidence only -- no gold was "
-                 "used, so this orders suspicion, it does not "
-                 "identify errors.",
+                 ("Ranked by expected loss avoided at stated "
+                  "prices with an uncalibrated p_error proxy; "
+                  "see caveat per row." if expected else
+                  "Ranked by signal confidence only -- no gold "
+                  "was used, so this orders suspicion, it does "
+                  "not identify errors."),
                  "",
                  "| rank | case | top pick | runner-up | "
                  "confidence | question |%s"

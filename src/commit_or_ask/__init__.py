@@ -30,6 +30,7 @@ _LAZY = {
     "from_jsonl": "adapters", "from_predict_proba": "adapters",
     "from_topk": "adapters", "grouped_split": "adapters",
     "rank_label_next": "adapters",
+    "from_label_scores": "adapters", "from_proba": "adapters",
     # gate.py
     "KNOWN_WRONG": "gate", "AdapterResult": "gate",
     "apply_temperature": "gate", "fit_temperature": "gate",
@@ -168,6 +169,15 @@ _LAZY = {
     "crc_threshold": "assurance",
     "recalibrate": "assurance",
     "sensitivity_curves": "assurance",
+    # audit.py
+    "AUDIT_CAVEAT": "audit",
+    "assurance_sample": "audit",
+    "audit_scalar_log": "audit",
+    "expected_loss_queue": "audit",
+    "from_scalar_log": "audit",
+    "markdown_audit_report": "audit",
+    "threshold_decision_record": "audit",
+    "track_overturns": "audit",
 }
 
 _SUBMODULES = frozenset(_LAZY.values()) | {"cli"}
@@ -252,6 +262,10 @@ __all__ = [
     "ASSURANCE_CAVEAT", "apply_recalibrator", "aurc_report",
     "break_even_prices", "certified_threshold", "crc_threshold",
     "recalibrate", "sensitivity_curves",
+    "AUDIT_CAVEAT", "assurance_sample", "audit_scalar_log",
+    "expected_loss_queue", "from_scalar_log",
+    "markdown_audit_report", "threshold_decision_record",
+    "track_overturns", "from_label_scores", "from_proba",
 ]
 
 # For type checkers and editors only; never imported at runtime,
@@ -260,6 +274,13 @@ if TYPE_CHECKING:
     from .adapters import (
         cost_worksheet, from_dataframe, from_jsonl, from_predict_proba,
         from_topk, grouped_split, rank_label_next,
+        from_label_scores, from_proba,
+    )
+    from .audit import (
+        AUDIT_CAVEAT, assurance_sample, audit_scalar_log,
+        expected_loss_queue, from_scalar_log,
+        markdown_audit_report, threshold_decision_record,
+        track_overturns,
     )
     from .gate import (
         KNOWN_WRONG, AdapterResult, apply_temperature, fit_temperature,

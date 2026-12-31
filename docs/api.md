@@ -222,7 +222,7 @@ Attach a confidence flag to every case; decide nothing.
 
 One call from raw scores to a markdown report. Flat labels broadcast and validated; grouped split warns and names groups per side.
 
-### `review_queue(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', limit=None, share=None, out=None, audit=0, seed=0, contexts=None)`
+### `review_queue(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', limit=None, share=None, out=None, audit=0, seed=0, contexts=None, order='uncertainty', error_costs=None, ask_cost=1.0, cost_ratio=20.0)`
 
 The most uncertain cases, ready for a human to work through.
 
@@ -490,3 +490,20 @@ AURC, oracle AURC, excess AURC, random reference, AUROC; tie-averaged.
 Refit delta_L grid over cost ratio x answer reliability with interpolated break-even crossings.
 ### `break_even_prices(gate, cases, gold, cost_ratio=None, threshold_name=None)`
 Exact analytic break-even cost ratio / reliability for a frozen threshold.
+
+## `audit`
+
+Guide: `docs/audit.md`; recipes: `docs/recipes.md`.
+
+### `from_scalar_log(source, score_scale=None)`
+Parse one-row-per-case log (`id,score,correct[,route,group,error_cost,ask_cost]`, CSV/JSONL/JSON path, table, or row dicts; aliases accepted). Scores >1 up to 100 read as verbalised percent and normalised, scale reported. Unknown correctness excluded, never counted wrong.
+### `audit_scalar_log(source, incumbent_threshold=None, cost_ratio=20.0, error_cost=None, ask_cost=None, answer_reliability=1.0, budget=None, split=0.5, seed=0, n_boot=1000, queue_limit=50, assurance_n=50, score_scale=None, min_auroc=None, min_each=30)`
+Offline incumbent-constant audit: calibration/test split (grouped when groups present; in-sample labelled under 40 known rows), discrimination earned/abstain verdict, priced threshold vs incumbent/always-commit/always-ask/random-matched held-out with paired bootstrap CI, expected-loss queue, assurance sample, recommendation (refusal when discrimination abstains). CLI: `commit-or-ask audit log.csv --incumbent 0.75 [--queue-out q.csv] [--decision-record record.md]`.
+### `expected_loss_queue(rows, calibration_rows=None, limit=50, cost_ratio=20.0, error_cost=None, ask_cost=None, answer_reliability=1.0, threshold=None)`
+Order review candidates by expected loss avoided `p_error_est * error_cost - ask_loss`; p_error binned empirically from calibration rows, else uncalibrated `1 - score` proxy labelled per row. `review_queue(..., order="expected_loss", error_costs=...)` is the candidate-score version.
+### `assurance_sample(rows, threshold, n=50, seed=0)` / `track_overturns(sample, outcomes, alpha=None)`
+Seeded random sample of the committed band; overturn rate with Wilson interval, within/exceeds/inconclusive verdict vs alpha, score-quartile breakdown. Unknown outcomes excluded and counted.
+### `markdown_audit_report(result, title='Threshold audit')` / `threshold_decision_record(result, owner=None, date=None, version=None, notes=None)`
+Audit one-pager; governance decision record from an audit result or a fitted Gate.
+### `from_label_scores(output, gold=None, groups=None, case_ids=None, classes=None, warn_truncation=True, complete=False)` / `from_proba(proba, classes=None, gold=None, groups=None, case_ids=None)` (adapters)
+Hugging Face label/score shapes duck-typed: label/score dicts, dataclass-like objects, `{labels, scores}`, `{label: score}`, pair lists; single-case pipeline output detected. Bare vectors require `classes=`; collapsed `(label, confidence)` warns only top1 is honest; top-1-only refused.

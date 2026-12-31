@@ -819,3 +819,271 @@ def cost_worksheet(wrong_commit_minutes, ask_minutes, gate=None,
             "same cases: use for price sensitivity, not as a "
             "held-out estimate")
     return out
+
+
+# -- Hugging Face / framework label-score shapes ---------------------------
+
+
+def _label_score_pair(item):
+    """(label, score) from a dict or dataclass-like object."""
+    if isinstance(item, dict):
+        label = item.get("label", item.get("candidate",
+                                           item.get("name")))
+        score = item.get("score", item.get("prob",
+                                           item.get("logit")))
+        if label is None or score is None:
+            raise ValueError(
+                "label/score dicts need label and score keys, "
+                "got %r" % (item,))
+        return label, score
+    label = getattr(item, "label", None)
+    score = getattr(item, "score", None)
+    if label is not None and score is not None:
+        return label, score
+    label, score = item  # (label, score) pair; raises if not
+    return label, score
+
+
+def _is_label_score_item(item):
+    if isinstance(item, dict):
+        return ("label" in item or "candidate" in item) and \
+            any(k in item for k in ("score", "prob", "logit"))
+    return getattr(item, "label", None) is not None and \
+        getattr(item, "score", None) is not None
+
+
+def _one_label_score_case(case, classes, index):
+    """One case -> (labels, scores, collapsed_flag)."""
+    # {"labels": [...], "scores": [...]} parallel arrays.
+    if isinstance(case, dict) and "labels" in case \
+            and "scores" in case:
+        labels = list(case["labels"])
+        scores = list(case["scores"])
+        if len(labels) != len(scores):
+            raise ValueError(
+                "case %d: labels and scores must align (%d vs %d)"
+                % (index, len(labels), len(scores)))
+        return labels, scores, False
+    # {label: score}
+    if isinstance(case, dict):
+        pairs = list(case.items())
+        return [p[0] for p in pairs], [p[1] for p in pairs], False
+    values = case.tolist() if hasattr(case, "tolist") else case
+    if isinstance(values, (list, tuple)):
+        if values and _is_label_score_item(values[0]):
+            pairs = [_label_score_pair(item) for item in values]
+            return [p[0] for p in pairs], [p[1] for p in pairs], False
+        if values and isinstance(values[0], (list, tuple)) \
+                and len(values[0]) == 2 \
+                and isinstance(values[0][1], (int, float)) \
+                and not isinstance(values[0][1], bool):
+            pairs = [(item[0], item[1]) for item in values]
+            return [p[0] for p in pairs], [p[1] for p in pairs], False
+        # Bare probability/score vector: class order is external
+        # knowledge; without it the numbers are unlabelled and
+        # gold cannot be mapped. Refuse rather than guess.
+        if values and all(
+                isinstance(v, (int, float))
+                and not isinstance(v, bool) for v in values):
+            if isinstance(classes, (str, bytes)):
+                raise ValueError(
+                    "classes must be a list of labels, not a "
+                    "string")
+            if classes is None:
+                raise ValueError(
+                    "case %d is a bare score vector; pass "
+                    "classes=[...] naming the class order "
+                    "(e.g. estimator.classes_) -- without it "
+                    "scores cannot be joined to labels or gold"
+                    % index)
+            if len(values) != len(classes):
+                raise ValueError(
+                    "case %d has %d scores for %d classes"
+                    % (index, len(values), len(classes)))
+            return list(classes), list(values), False
+    # Collapsed (label, confidence): the runner-up is gone.
+    if isinstance(values, (list, tuple)) and len(values) == 2 \
+            and isinstance(values[1], (int, float)):
+        label, confidence_value = values
+        if not 0.0 <= float(confidence_value) <= 1.0:
+            raise ValueError(
+                "case %d: collapsed (label, confidence) has "
+                "confidence %g outside [0, 1]; a percent-scale "
+                "confidence must be rescaled by the caller, "
+                "not fabricated into a negative runner-up"
+                % (index, confidence_value))
+        return [label, "__other__"], \
+            [float(confidence_value),
+             1.0 - float(confidence_value)], True
+    raise ValueError(
+        "case %d: unrecognised label/score shape %r; expected "
+        "[{label, score}, ...], dataclass-like label/score "
+        "objects, {labels, scores}, {label: score}, a bare "
+        "vector with classes=, or a collapsed (label, confidence)"
+        % (index, type(case).__name__))
+
+
+def from_label_scores(output, gold=None, groups=None,
+                      case_ids=None, classes=None,
+                      warn_truncation=True, complete=False):
+    """Adapt framework label/score output, duck-typed, zero imports.
+
+    The shapes Hugging Face pipelines and friends actually return
+    (field study 2026-12-30: three incompatible shapes, top-1-only
+    default destroying the margin):
+
+    - ``[{"label": "spam", "score": 0.93}, ...]`` per case
+      (a bare list of these is read as one case, as a pipeline
+      returns for one input; a list of such lists is a batch)
+    - dataclass-like objects with ``.label`` / ``.score``
+    - ``{"labels": [...], "scores": [...]}`` parallel arrays
+    - ``{label: score}`` dicts and ``(label, score)`` pair lists
+    - bare probability vectors, only with ``classes=[...]``
+      naming the order (refused without: unlabelled numbers
+      cannot join to gold)
+    - collapsed ``(label, confidence)`` tuples, accepted with a
+      loud warning: the runner-up was destroyed upstream, margin
+      is fabricated as confidence vs 1-confidence, and only a
+      top1 reading is honest. Prefer re-running with top_k=None
+      / return_all_scores so the full distribution survives.
+
+    gold/groups/case_ids align per case as in from_topk; a gold
+    label absent from a case becomes KNOWN_WRONG. Unless
+    complete=True, the top-k truncation warning fires: pipeline
+    top_k lists are renormalised subsets. Scores are usually
+    probabilities: use Gate(score_type="probabilities").
+    """
+    # Single-case detection: pipeline output for one input.
+    single = False
+    if isinstance(output, dict):
+        single = True
+        batch = [output]
+    else:
+        items = list(output)
+        if not items:
+            raise ValueError("no cases in label/score output")
+        if _is_label_score_item(items[0]):
+            single = True
+            batch = [items]
+        elif isinstance(items[0], (int, float)) \
+                and not isinstance(items[0], bool):
+            single = True
+            batch = [items]
+        elif isinstance(output, tuple) and len(output) == 2 \
+                and isinstance(output[1], (int, float)) \
+                and not isinstance(output[0], (list, tuple, dict)):
+            single = True
+            batch = [output]
+        else:
+            batch = items
+    if single and gold is not None \
+            and not isinstance(gold, (list, tuple)):
+        gold = [gold]
+    gold = list(gold) if gold is not None else [None] * len(batch)
+    groups = (list(groups) if groups is not None
+              else [None] * len(batch))
+    if not (len(batch) == len(gold) == len(groups)):
+        raise ValueError(
+            "cases, gold and groups must align (%d, %d, %d)"
+            % (len(batch), len(gold), len(groups)))
+    cases, gold_out, labels = [], [], []
+    collapsed = 0
+    for i, case in enumerate(batch):
+        case_labels, scores, was_collapsed = _one_label_score_case(
+            case, classes, i)
+        collapsed += 1 if was_collapsed else 0
+        if len(scores) < 2:
+            raise ValueError(
+                "case %d: need at least two candidates; a "
+                "top-1-only output has no margin to gate on -- "
+                "re-run the pipeline with top_k=None" % i)
+        _check_duplicate_labels(case_labels, "case %d" % i)
+        labels.append(case_labels)
+        cases.append(_finite_scores(scores, "case %d" % i))
+        gold_out.append(_gold_index(gold[i], case_labels))
+    if collapsed:
+        warnings.warn(
+            "%d case(s) arrived collapsed to (label, confidence): "
+            "the runner-up score was destroyed upstream, so "
+            "margin here is confidence vs a fabricated "
+            "1-confidence 'other'. Only top1 is an honest signal "
+            "on such rows; re-run with full scores if you can."
+            % collapsed, UserWarning, stacklevel=2)
+    if warn_truncation and not complete \
+            and collapsed < len(batch):
+        warnings.warn(_TOPK_WARNING, UserWarning, stacklevel=2)
+    return AdapterResult(
+        cases, gold_out, labels, groups,
+        case_ids=_aligned_optional(case_ids, len(cases),
+                                   "case_ids"))
+
+
+def from_proba(proba, classes=None, gold=None, groups=None,
+               case_ids=None):
+    """Adapt bare probability rows; class order is required.
+
+    proba: rows of probabilities (list or array-like with
+    tolist). classes: the label order, e.g. estimator.classes_ --
+    required, because a bare vector without its class order
+    cannot be joined to gold and guessing the order silently
+    corrupts every label. Rows not summing to 1 warn
+    (renormalisation inflates margin/top1); negative or
+    non-finite entries and gold labels outside classes error.
+    Scores are probabilities: Gate(score_type="probabilities").
+    """
+    if classes is None:
+        raise ValueError(
+            "from_proba needs classes=[...] naming the class "
+            "order (e.g. estimator.classes_); bare probability "
+            "rows without it cannot be joined to labels or gold")
+    if isinstance(classes, (str, bytes)):
+        raise ValueError(
+            "classes must be a list of labels, not a string")
+    classes = (classes.tolist() if hasattr(classes, "tolist")
+               else list(classes))
+    if len(classes) < 2:
+        raise ValueError("need at least two classes")
+    _check_duplicate_labels(classes, "classes")
+    rows = proba.tolist() if hasattr(proba, "tolist") else proba
+    rows = list(rows)
+    if rows and isinstance(rows[0], (int, float)):
+        raise ValueError(
+            "proba looks like one flat row; pass [[...]] rows, "
+            "one per case")
+    rows = [list(row.tolist() if hasattr(row, "tolist") else row)
+            for row in rows]
+    if not rows:
+        raise ValueError("proba contains no rows")
+    gold = list(gold) if gold is not None else [None] * len(rows)
+    groups = (list(groups) if groups is not None
+              else [None] * len(rows))
+    if not (len(rows) == len(gold) == len(groups)):
+        raise ValueError("proba, gold and groups must align "
+                         "(%d, %d, %d)"
+                         % (len(rows), len(gold), len(groups)))
+    cases = []
+    off_sum = 0
+    for i, row in enumerate(rows):
+        if len(row) != len(classes):
+            raise ValueError(
+                "proba row %d has %d entries for %d classes"
+                % (i, len(row), len(classes)))
+        values = _finite_scores(row, "proba row %d" % i)
+        if any(v < 0 for v in values):
+            raise ValueError(
+                "proba row %d contains negative probabilities" % i)
+        if abs(sum(values) - 1.0) > 0.05:
+            off_sum += 1
+        cases.append(values)
+    if off_sum:
+        warnings.warn(
+            "%d proba rows do not sum to 1; renormalising them "
+            "inflates margin/top1 relative to the full "
+            "distribution (truncated probabilities?)" % off_sum,
+            UserWarning, stacklevel=2)
+    gold_out = [_gold_index(g, classes, missing="error")
+                for g in gold]
+    return AdapterResult(
+        cases, gold_out, [list(classes) for _ in rows], groups,
+        case_ids=_aligned_optional(case_ids, len(rows),
+                                   "case_ids"))

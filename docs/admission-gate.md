@@ -403,3 +403,37 @@ crossings; exact analytic crossing for a frozen threshold.
 Removal: sensitivity rows at three reliabilities only, no
 break-even statement. Validation: break-evens on three real
 sources; exact crossing unit-tested against evaluate().
+
+**Y. Scalar-log audit + incumbent comparator (`audit.py`,
+2026-12-30) -- admitted.** Source: repo field study (24 public
+repos, `experiments/repo-field-study-2026-12-30/`): incumbent
+constants everywhere (75/60, 0.8, 0.5, 0.6), threshold-finding
+occupied, priced audit of the constant unoccupied. Stranger:
+anyone whose config file holds a confidence cut and whose log
+holds id/score/correct. No-study-numbers: their log + stated
+prices. Removal: audit-first adoption wedge disappears; entry
+price returns to candidate scores + calibration discipline.
+Complexity: one module reusing discrimination/AUROC machinery;
+per-row costs; refusal when score cannot earn a gate.
+Validation: incumbent 0.75/0.80 beaten held-out BANKING77/
+AG News/FEVER at cost 20 with CIs excluding zero (priced asks
+far more -- constant priced error cheaper); simulated
+Kitsune/Coral logs priced; no-discrimination log abstains
+(`experiments/repo-field-2026-12-30/`).
+
+**Z. Expected-loss queue ordering + assurance overturn tracking
+(2026-12-30) -- admitted.** Stranger: anyone working a review
+queue ordered by recency/uncertainty while error costs differ
+per case; anyone whose committed band is never labelled.
+Removal: queue order ignores cost; committed band unmeasured.
+Validation: ties uncertainty exactly under uniform costs
+(negative kept); heterogeneous costs 12.88 vs 3.71 vs 1.61
+saving/review; Wilson coverage 0.966 at true rate 0.05.
+
+**AA. HF label/score shim + decision record + recipes
+(2026-12-30) -- admitted.** Stranger: HF pipeline user facing
+three incompatible output shapes and top-1 margin destruction;
+anyone defending a threshold to a reviewer. Removal: hand-rolled
+shape wrangling, magic constant with no governance artefact.
+Recipes are docs only, zero framework dependencies; no live
+framework installs tested, stated in the guide.

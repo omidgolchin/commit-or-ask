@@ -1,0 +1,205 @@
+{
+  "real_sources": [
+    {
+      "dataset": "BANKING77",
+      "n": 3080,
+      "audits": {
+        "0.75": {
+          "verdict": "earned",
+          "auroc": 0.875023042488974,
+          "confident_quartile_error": 0.0025974025974025974,
+          "priced_threshold": 0.9808999070330784,
+          "incumbent_mean_loss": 1.1292207792207791,
+          "priced_mean_loss": 0.7214285714285714,
+          "difference": -0.4077922077922078,
+          "difference_ci": [
+            -0.6142857142857143,
+            -0.22272727272727272
+          ],
+          "incumbent_asks_per_100": 31.103896103896105,
+          "priced_asks_per_100": 64.35064935064935,
+          "incumbent_wrong_per_100": 4.090909090909091,
+          "priced_wrong_per_100": 0.38961038961038963
+        },
+        "0.8": {
+          "verdict": "earned",
+          "auroc": 0.875023042488974,
+          "confident_quartile_error": 0.0025974025974025974,
+          "priced_threshold": 0.9808999070330784,
+          "incumbent_mean_loss": 1.0155844155844156,
+          "priced_mean_loss": 0.7214285714285714,
+          "difference": -0.29415584415584417,
+          "difference_ci": [
+            -0.4772727272727273,
+            -0.11558441558441558
+          ],
+          "incumbent_asks_per_100": 35.324675324675326,
+          "priced_asks_per_100": 64.35064935064935,
+          "incumbent_wrong_per_100": 3.311688311688312,
+          "priced_wrong_per_100": 0.38961038961038963
+        }
+      },
+      "queue_ordering_10pct": {
+        "budget": 154,
+        "expected_loss_realised_saving_per_review": 13.155844155844155,
+        "uncertainty_realised_saving_per_review": 13.155844155844155,
+        "recency_realised_saving_per_review": 2.3766233766233764
+      }
+    },
+    {
+      "dataset": "AG News",
+      "n": 7600,
+      "audits": {
+        "0.75": {
+          "verdict": "earned",
+          "auroc": 0.8127008510226532,
+          "confident_quartile_error": 0.030526315789473683,
+          "priced_threshold": 0.9999999973925644,
+          "incumbent_mean_loss": 2.0389473684210526,
+          "priced_mean_loss": 0.75,
+          "difference": -1.2889473684210526,
+          "difference_ci": [
+            -1.4697368421052632,
+            -1.1073684210526316
+          ],
+          "incumbent_asks_per_100": 3.3684210526315788,
+          "priced_asks_per_100": 53.94736842105263,
+          "incumbent_wrong_per_100": 10.026315789473685,
+          "priced_wrong_per_100": 1.0526315789473684
+        },
+        "0.8": {
+          "verdict": "earned",
+          "auroc": 0.8127008510226532,
+          "confident_quartile_error": 0.030526315789473683,
+          "priced_threshold": 0.9999999973925644,
+          "incumbent_mean_loss": 1.945,
+          "priced_mean_loss": 0.75,
+          "difference": -1.195,
+          "difference_ci": [
+            -1.3768421052631579,
+            -1.016842105263158
+          ],
+          "incumbent_asks_per_100": 4.5,
+          "priced_asks_per_100": 53.94736842105263,
+          "incumbent_wrong_per_100": 9.5,
+          "priced_wrong_per_100": 1.0526315789473684
+        }
+      },
+      "queue_ordering_10pct": {
+        "budget": 380,
+        "expected_loss_realised_saving_per_review": 7.842105263157895,
+        "uncertainty_realised_saving_per_review": 7.842105263157895,
+        "recency_realised_saving_per_review": 1.4736842105263157
+      }
+    },
+    {
+      "dataset": "FEVER claim-only",
+      "n": 1000,
+      "audits": {
+        "0.75": {
+          "verdict": "earned",
+          "auroc": 0.5979989035087719,
+          "confident_quartile_error": 0.424,
+          "priced_threshold": 0.9885487287837809,
+          "incumbent_mean_loss": 4.388,
+          "priced_mean_loss": 1.068,
+          "difference": -3.32,
+          "difference_ci": [
+            -3.988,
+            -2.678
+          ],
+          "incumbent_asks_per_100": 62.8,
+          "priced_asks_per_100": 98.8,
+          "incumbent_wrong_per_100": 18.8,
+          "priced_wrong_per_100": 0.4
+        },
+        "0.8": {
+          "verdict": "earned",
+          "auroc": 0.5979989035087719,
+          "confident_quartile_error": 0.424,
+          "priced_threshold": 0.9885487287837809,
+          "incumbent_mean_loss": 3.632,
+          "priced_mean_loss": 1.068,
+          "difference": -2.564,
+          "difference_ci": [
+            -3.166,
+            -2.018
+          ],
+          "incumbent_asks_per_100": 71.2,
+          "priced_asks_per_100": 98.8,
+          "incumbent_wrong_per_100": 14.6,
+          "priced_wrong_per_100": 0.4
+        }
+      },
+      "queue_ordering_10pct": {
+        "budget": 50,
+        "expected_loss_realised_saving_per_review": 10.2,
+        "uncertainty_realised_saving_per_review": 10.2,
+        "recency_realised_saving_per_review": 9.8
+      }
+    }
+  ],
+  "simulated": {
+    "kitsune_like_75": {
+      "scale": 100.0,
+      "verdict": "earned",
+      "priced_threshold": 0.94,
+      "incumbent_mean_loss": 1.144,
+      "priced_mean_loss": 0.949,
+      "difference_ci": [
+        -0.363,
+        -0.035
+      ]
+    },
+    "coral_like_0.8_per_row_costs": {
+      "verdict": "earned",
+      "priced_threshold": 0.7665494264265217,
+      "incumbent_mean_loss": 0.84,
+      "priced_mean_loss": 0.815,
+      "difference_ci": [
+        -0.038,
+        -0.012
+      ],
+      "queue_top_error_costs": [
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0
+      ]
+    },
+    "rag_like_no_discrimination": {
+      "verdict": "abstain",
+      "auroc": 0.5297321897755424,
+      "recommendation_prefix": "do not price a gate from this score yet: score AUROC 0.530 b"
+    }
+  },
+  "overturn_coverage": {
+    "true_rate": 0.05,
+    "reps": 2000,
+    "n_sample": 100,
+    "wilson_coverage": 0.9655,
+    "verdicts_alpha_0.02": {
+      "exceeds": 1139,
+      "inconclusive": 861
+    },
+    "verdicts_alpha_0.10": {
+      "inconclusive": 1139,
+      "within": 861
+    }
+  },
+  "queue_heterogeneous_amendment": {
+    "reps": 200,
+    "budget_share": 0.1,
+    "mean_realised_saving_per_review": {
+      "expected_loss": 12.877250000000002,
+      "uncertainty": 3.7102500000000016,
+      "recency": 1.6144999999999998
+    }
+  }
+}

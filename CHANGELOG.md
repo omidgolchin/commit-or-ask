@@ -1,6 +1,30 @@
 # Changelog
 
 ## Unreleased
+- Repo-field-study improvements (2026-12-30,
+  `experiments/repo-field-study-2026-12-30/` field study,
+  `experiments/repo-field-2026-12-30/` validation, guides
+  `docs/audit.md` + `docs/recipes.md`): scalar-log audit
+  (`audit.py`: `from_scalar_log`, `audit_scalar_log`,
+  `markdown_audit_report`; CLI `commit-or-ask audit
+  log.csv --incumbent 0.75`) pricing the incumbent constant
+  held-out vs priced/always/random with bootstrap CI,
+  discrimination refusal, per-row costs, 0-100 verbalised
+  scale; expected-loss queue ordering
+  (`expected_loss_queue`, `review_queue(order=
+  "expected_loss")`); committed-band assurance sample +
+  overturn tracking (`assurance_sample`, `track_overturns`,
+  Wilson interval, alpha verdict); HF label/score shim
+  (`from_label_scores`, `from_proba` requiring class order,
+  collapsed-tuple warning, top-1-only refusal); threshold
+  decision-record export; integration recipes (LangGraph/
+  FastAPI/Label Studio/Argilla/MAPIE/LLMRouter, docs only).
+  Validation: incumbent 0.75/0.80 beaten held-out on
+  BANKING77/AG News/FEVER at cost ratio 20 (CIs exclude zero;
+  priced gate asks far more); queue ties uncertainty under
+  uniform costs, beats it 12.88 vs 3.71 saving/review under
+  heterogeneous costs; no-discrimination log abstains;
+  Wilson coverage 0.966. No live framework installs tested.
 - Assurance bundle (2026-12-30, lit-review first bundle,
   `experiments/assurance-2026-12-30/`, guide
   `docs/assurance.md`): `certified_threshold`

@@ -7,6 +7,8 @@
     commit-or-ask triage logged.csv --limit 50 --out queue.csv
     commit-or-ask curve logged.csv
     commit-or-ask demo            # synthetic data, no file needed
+    commit-or-ask audit log.csv --incumbent 0.75
+                                  # scalar log: id,score,correct
 
 triage/curve need no gold: triage exports the most uncertain
 cases as a review queue, curve prints threshold-free flag-share
@@ -48,6 +50,8 @@ from .adapters import _describe_grouped_split, from_jsonl, grouped_split
 from .gate import Gate, _format_number, read_logged_scores
 from .report import build_report
 from .partial import quick_report, review_queue, uncertainty_curve
+from .audit import (audit_scalar_log, markdown_audit_report,
+                    threshold_decision_record)
 
 _REFERENCE_RATIOS = (5.0, 20.0, 100.0)
 
@@ -313,6 +317,41 @@ def _run_demo(args):
     return "\n".join(header) + report
 
 
+def _run_audit(args):
+    result = audit_scalar_log(
+        args.path, incumbent_threshold=args.incumbent,
+        cost_ratio=args.cost_ratio, error_cost=args.error_cost,
+        ask_cost=args.ask_cost,
+        answer_reliability=args.answer_reliability,
+        budget=args.budget, seed=args.seed, n_boot=args.n_boot,
+        queue_limit=args.queue_limit,
+        assurance_n=args.assurance_n)
+    if args.queue_out:
+        import csv as _csv
+        fields = ["rank", "id", "score", "p_error_est",
+                  "error_cost", "ask_cost",
+                  "expected_loss_avoided", "pays", "route",
+                  "group", "caveat"]
+        with open(args.queue_out, "w", newline="",
+                  encoding="utf-8") as handle:
+            writer = _csv.DictWriter(handle, fieldnames=fields,
+                                     extrasaction="ignore")
+            writer.writeheader()
+            for row in result["queue"]:
+                writer.writerow(row)
+        print("wrote %d queue rows to %s"
+              % (len(result["queue"]), args.queue_out),
+              file=sys.stderr)
+    if args.decision_record:
+        from . import __version__
+        with open(args.decision_record, "w", encoding="utf-8",
+                  newline="\n") as handle:
+            handle.write(threshold_decision_record(
+                result, version=__version__))
+        print("wrote %s" % args.decision_record, file=sys.stderr)
+    return markdown_audit_report(result)
+
+
 def _finite_float(text):
     value = float(text)
     if not math.isfinite(value):
@@ -322,7 +361,7 @@ def _finite_float(text):
 
 
 def main(argv=None):
-    """CLI entry point: evaluate/report/triage/curve on logged scores."""
+    """CLI entry point: evaluate/report/triage/curve/audit/demo."""
     from . import __version__
     # Reports carry candidate/group labels verbatim; on Windows a
     # redirected stdout defaults to the locale code page (cp1252),
@@ -407,6 +446,42 @@ def main(argv=None):
                      choices=["margin", "top1", "entropy"])
     cur.add_argument("--score-type", default="logits",
                      choices=["logits", "probabilities", "scores"])
+    aud = sub.add_parser(
+        "audit",
+        help="audit an incumbent threshold on a scalar log "
+             "(id,score,correct[,route,error_cost,ask_cost])")
+    aud.add_argument("path", help="scalar log .csv or .jsonl")
+    aud.add_argument("--incumbent", type=_finite_float,
+                     default=None,
+                     help="constant in production, on the log's "
+                          "scale (0.75, or 75 for 0-100 scores)")
+    aud.add_argument("--cost-ratio", type=_finite_float,
+                     default=20.0,
+                     help="wrong commit costs this many asks "
+                          "(default 20)")
+    aud.add_argument("--error-cost", type=_finite_float,
+                     default=None,
+                     help="scalar wrong-commit cost (per-row "
+                          "error_cost column wins)")
+    aud.add_argument("--ask-cost", type=_finite_float,
+                     default=None,
+                     help="scalar ask/review cost (per-row "
+                          "ask_cost column wins)")
+    aud.add_argument("--answer-reliability", type=_finite_float,
+                     default=1.0)
+    aud.add_argument("--budget", type=_finite_float, default=None,
+                     help="also fit a budget threshold asking "
+                          "at most this share, e.g. 0.10")
+    aud.add_argument("--seed", type=int, default=0)
+    aud.add_argument("--n-boot", type=int, default=1000)
+    aud.add_argument("--queue-limit", type=int, default=50)
+    aud.add_argument("--assurance-n", type=int, default=50)
+    aud.add_argument("--out", default=None,
+                     help="write the audit report to this path")
+    aud.add_argument("--queue-out", default=None,
+                     help="write expected-loss queue CSV here")
+    aud.add_argument("--decision-record", default=None,
+                     help="write threshold decision record here")
     demo = sub.add_parser(
         "demo", aliases=["sample"],
         help="run the whole pipeline on synthetic data "
@@ -426,6 +501,39 @@ def main(argv=None):
         if args.n_boot < 0:
             parser.error("--n-boot must be >= 0")
         print(_run_demo(args))
+        return 0
+    if args.command == "audit":
+        if args.cost_ratio <= 0:
+            parser.error("--cost-ratio must be positive")
+        for flag, value in (("--error-cost", args.error_cost),
+                            ("--ask-cost", args.ask_cost)):
+            if value is not None and value < 0:
+                parser.error("%s must be >= 0" % flag)
+        if args.budget is not None and not 0.0 <= args.budget <= 1.0:
+            parser.error("--budget must be in [0, 1]")
+        if not 0.0 <= args.answer_reliability <= 1.0:
+            parser.error("--answer-reliability must be in [0, 1]")
+        if args.n_boot < 0 or args.queue_limit < 0 \
+                or args.assurance_n < 0:
+            parser.error("counts must be >= 0")
+        try:
+            text = _run_audit(args)
+        except FileNotFoundError as exc:
+            if exc.filename and str(exc.filename) != str(args.path):
+                parser.error("cannot write output: %s" % exc)
+            parser.error("input file not found: %s" % args.path)
+        except (ValueError, KeyError, OSError) as exc:
+            parser.error(str(exc))
+        if args.out:
+            try:
+                with open(args.out, "w", encoding="utf-8",
+                          newline="\n") as handle:
+                    handle.write(text)
+            except OSError as exc:
+                parser.error("cannot write report: %s" % exc)
+            print("wrote %s" % args.out)
+        else:
+            print(text)
         return 0
     if args.command in ("triage", "curve"):
         if getattr(args, "share", None) is not None and not \
