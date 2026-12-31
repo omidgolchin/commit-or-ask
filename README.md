@@ -44,6 +44,7 @@ demonstration, not a measurement of your system.
 | Need a certified ceiling, not a point estimate | assurance: `certified_threshold` / `crc_threshold` | [assurance](docs/assurance.md) |
 | Inspection / materials / annotation queue / intervention minutes | teams doors | [teams](docs/teams.md) |
 | Joining doors, per-case costs, serving a fitted threshold | spine: `Case`, `Decision`, `priced_queue`, `Gate.to_json` | [spine](docs/spine.md) |
+| After deployment / what to ask / who to ask / full queue / fix later | outer ring: `LiveMonitor`, `design_ask`, `Expert`, `congestion_priced_queue`, `correct_later_decision` | [outer ring](docs/outer-ring.md) |
 | Already have conformal/calibrator/drift/judge outputs | interop adapters (wrap, don't rebuild) | [interop](docs/interop.md) |
 | Suspicious/gamed score patterns | anomaly flags (**experimental**, detection-only) | [anomaly](docs/anomaly.md) |
 
@@ -75,7 +76,7 @@ cite: [docs/citation.md](docs/citation.md).
 pip install commit-or-ask
 ```
 
-That installs the current release (0.9.0) from PyPI. To run the latest
+That installs the current release (0.10.0) from PyPI. To run the latest
 development code instead — behaviour can change between installs — use
 `pip install git+https://github.com/omidgolchin/commit-or-ask`, or pin the
 exact commit you tested for a reproducible install:
@@ -636,7 +637,7 @@ idea, not the idea itself. Per-method citation guidance: [docs/citation.md](docs
 
 Paste-ready BibTeX and a per-method citation table (cite the method you used, not only this package):
 [docs/citation.md](docs/citation.md). See also `CITATION.cff`, or cite: Omid Golchin, *commit-or-ask*,
-version 0.9.0, 2026. https://github.com/omidgolchin/commit-or-ask
+version 0.10.0, 2026. https://github.com/omidgolchin/commit-or-ask
 
 ## Tests
 

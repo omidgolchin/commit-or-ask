@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.10.0 — 2026-12-31
+- **Outer ring** (`outer.py`, guide `docs/outer-ring.md`): the
+  five moments before/after the decision, on the spine
+  (`Case`/`Decision`, no silent prices). `LiveMonitor` watches
+  ask rate, committed-band error, confidence KS and a CUSUM
+  against the calibration baseline (ok/watch/alarm/
+  recalibrate/insufficient_data) and refits or abstains in
+  `recalibrate()`. `design_ask` prices question shapes
+  (confirm/choose-top2/topk/all) exactly over the posterior.
+  `Expert`/`route_to_expert`/`assign_experts` route to humans,
+  models or tests by declared reliability (per group allowed),
+  price, priced latency and capacity;
+  `estimate_expert_reliability` measures reliability from
+  history with Wilson intervals. `congestion_price`/
+  `congestion_priced_queue` raise the ask price with queue
+  utilisation and report the shadow price of capacity.
+  `correct_later_decision`/`evaluate_correct_later` price
+  act-now-flag-fix-later beside commit and ask. Synthetic
+  validation labelled in
+  `experiments/outer-ring-2026-12-31/REPORT.md`; no field
+  evidence yet.
+
 ## 0.9.0 — 2026-12-31
 - **No silent prices (breaking).** Every priced door now requires
   its costs explicitly, or `illustrative_prices=True` (CLI

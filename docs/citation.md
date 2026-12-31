@@ -13,16 +13,16 @@ instead of only this package.
   author  = {Golchin, Omid},
   title   = {commit-or-ask: a priced commit-or-ask gate between
              candidate scores and acting on them},
-  version = {0.9.0},
+  version = {0.10.0},
   year    = {2026},
   url     = {https://github.com/omidgolchin/commit-or-ask},
   license = {MIT}
 }
 ```
 
-Version note: 0.9.0 is the current release, recorded in
+Version note: 0.10.0 is the current release, recorded in
 `CITATION.cff` and published on PyPI. Code installed from the git
-default branch may include unreleased changes on top of 0.9.0 — if
+default branch may include unreleased changes on top of 0.10.0 — if
 you used those, cite the version above **and** the exact commit you
 ran (the install section of the README shows how to pin one), so
 the result is reproducible.

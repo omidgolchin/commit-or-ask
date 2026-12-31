@@ -1,0 +1,41 @@
+{
+  "label": "synthetic simulation, declared prices, seed 7; expected-loss models as documented, not field evidence",
+  "ask_design_mean_expected_loss": {
+    "designed": 2.6323,
+    "always_all": 4.0,
+    "always_confirm": 4.4332,
+    "commit": 8.6556
+  },
+  "experts": {
+    "routed_mean_loss": 3.8623,
+    "commit_mean_loss": 8.6556
+  },
+  "congestion": {
+    "congestion_net_gain": 1486.65,
+    "fixed_price_net_gain_same_capacity": 1531.48,
+    "admitted": 165,
+    "shadow_price_per_minute": 0.0895
+  },
+  "correct_later_mean_loss": {
+    "commit": 8.68,
+    "ask": 2.0,
+    "act_and_correct": 1.836,
+    "priced_policy": 1.6923
+  },
+  "correct_later_differences": {
+    "priced_minus_commit": {
+      "mean": -6.9877,
+      "ci_low": -7.37725,
+      "ci_high": -6.59025
+    },
+    "priced_minus_ask": {
+      "mean": -0.3077000000000006,
+      "ci_low": -0.3731500000000006,
+      "ci_high": -0.2411000000000006
+    }
+  },
+  "monitor": {
+    "false_alarm_of_20": 1,
+    "shift_detected_of_20": 20
+  }
+}

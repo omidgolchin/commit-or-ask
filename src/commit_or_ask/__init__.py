@@ -20,7 +20,7 @@ from importlib import import_module as _import_module
 # under `if TYPE_CHECKING:` below.
 TYPE_CHECKING = False
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 # name -> submodule that defines it. Every public name lives in
 # exactly one submodule; keep this table and __all__ in step.
@@ -206,6 +206,18 @@ _LAZY = {
     "gate_from_json": "spine", "gate_to_dict": "spine",
     "gate_to_json": "spine", "priced_queue": "spine",
     "threshold_sweep": "spine",
+    # outer.py -- before/after the decision moment
+    "OUTER_CAVEAT": "outer",
+    "Expert": "outer",
+    "LiveMonitor": "outer",
+    "assign_experts": "outer",
+    "congestion_price": "outer",
+    "congestion_priced_queue": "outer",
+    "correct_later_decision": "outer",
+    "design_ask": "outer",
+    "estimate_expert_reliability": "outer",
+    "evaluate_correct_later": "outer",
+    "route_to_expert": "outer",
 }
 
 _SUBMODULES = frozenset(_LAZY.values()) | {"cli"}
@@ -295,6 +307,17 @@ __all__ = [
     "markdown_audit_report", "threshold_decision_record",
     "track_overturns", "from_label_scores", "from_proba",
     "TEAMS_CAVEAT", "QueuePolicy", "ask_rate_report", "candidate_log_rows", "evaluate_inspection", "from_candidate_log", "from_detection_log", "from_pred_sigma", "inspection_band", "inspection_decisions", "intervention_budget", "materials_decisions", "sigma_validity_check", "threshold_semantics_table", "translate_threshold", "write_candidate_log",
+    "OUTER_CAVEAT", "Expert", "LiveMonitor", "assign_experts",
+    "congestion_price", "congestion_priced_queue",
+    "correct_later_decision", "design_ask",
+    "estimate_expert_reliability", "evaluate_correct_later",
+    "route_to_expert",
+    "Case", "DECISION_ACTIONS", "EarnedBar", "as_decision",
+    "best_threshold", "calibration_race", "case_from_row",
+    "cases_from_adapter_result", "cases_from_candidate_log",
+    "cases_from_rows", "cases_to_arrays", "earned_verdict",
+    "gate_from_dict", "gate_from_json", "gate_to_dict",
+    "gate_to_json", "priced_queue", "threshold_sweep",
 ]
 
 # For type checkers and editors only; never imported at runtime,
@@ -330,6 +353,13 @@ if TYPE_CHECKING:
         Episode, SequentialGate, Step, compare_policies_simulated,
         evaluate_sequential, latent_to_episodes, make_episode,
         make_latent_episodes, simulate_policy,
+    )
+    from .outer import (
+        OUTER_CAVEAT, Expert, LiveMonitor, assign_experts,
+        congestion_price, congestion_priced_queue,
+        correct_later_decision, design_ask,
+        estimate_expert_reliability, evaluate_correct_later,
+        route_to_expert,
     )
     from .shadow import (
         ShadowGate,

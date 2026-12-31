@@ -623,3 +623,37 @@ The one queue: expected loss avoided per reviewer minute.
 ### `threshold_sweep(confidences, correct, error_costs=None, ask_costs=None, answer_reliability=None, illustrative_prices=False, _door='threshold_sweep')`
 
 The one priced threshold sweep, per-case costs included.
+
+## `outer`
+
+Before/after the decision moment; see [outer-ring.md](outer-ring.md).
+
+### `LiveMonitor(calibration_cases, threshold, alpha=0.01, min_batch=50, window=500, cusum_delta=0.05, cusum_threshold=5.0)`
+Watch ask rate, committed error, confidence KS and CUSUM vs calibration; `observe(batch)`, `recalibrate(recent, ...)`, `to_dict`/`from_dict`.
+
+### `design_ask(case, question_costs=None, reliabilities=None, error_cost=None, shapes=..., k=3, illustrative_prices=False)`
+Cheapest resolving question shape, exact expected loss; commit competes.
+
+### `Expert(name, reliability=None, price=None, latency_minutes=0.0, capacity=None, kind='human', default_reliability=None)`
+Who can resolve a case: human, model, test. Reliability float or per-group dict.
+
+### `route_to_expert(case, experts, error_cost=None, latency_price_per_minute=None, illustrative_prices=False)`
+Lowest expected-loss expert; commit can win.
+
+### `assign_experts(cases, experts, error_cost=None, latency_price_per_minute=None, illustrative_prices=False)`
+Capacity-aware greedy batch assignment, gains reported.
+
+### `estimate_expert_reliability(history, z=1.96)`
+Measured reliability with Wilson intervals, overall and per group.
+
+### `congestion_price(base_ask_cost, utilisation, slope=None, power=None, illustrative_prices=False)`
+Ask price rising with queue utilisation.
+
+### `congestion_priced_queue(rows, capacity_minutes, base_ask_cost=None, slope=None, power=None, illustrative_prices=False)`
+Admit by gain/minute under congestion price; shadow price reported.
+
+### `correct_later_decision(case, error_cost=None, ask_cost=None, answer_reliability=None, flag_cost=None, correction_cost=None, correction_success=None, residual_harm=None, illustrative_prices=False)`
+Commit vs ask vs act-and-correct, priced per case.
+
+### `evaluate_correct_later(cases, n_boot=1000, seed=0, **prices)`
+Realised losses on labelled cases, bootstrap differences vs commit/ask.
