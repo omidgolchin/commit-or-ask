@@ -39,4 +39,4 @@ jobs:
       - name: Test
         run: python -m pytest -q
       - name: CLI smoke test
-        run: commit-or-ask evaluate examples/logged_scores.csv --budget 0.10
+        run: commit-or-ask evaluate examples/logged_scores.csv --budget 0.10 --illustrative-prices
