@@ -39,7 +39,7 @@ included as weak auxiliaries, labelled weak everywhere they
 appear: they rank suspicion at best and are never a substitute
 for agreement or scores.
 
-Ask loss model: priced resampling (omitting call_cost_in_asks warns free resampling); the gate on top is unresolved-wrong. Unified table: docs/reliability.md.
+Ask loss model: priced resampling (call_cost_in_asks has no silent default: omitting it raises unless illustrative_prices=True assumes free resampling, labelled prices_assumed); the gate on top is unresolved-wrong. Unified table: docs/reliability.md.
 """
 
 import math
@@ -49,6 +49,7 @@ import warnings
 from collections import Counter
 from dataclasses import dataclass, field
 
+from ._core import _price_label, _resolve_prices
 from .gate import AdapterResult, KNOWN_WRONG, _as_finite_float
 
 # Hedging / uncertainty markers for the weak text signal. Deliberately
@@ -62,6 +63,47 @@ _HEDGES = (
     "either", "or maybe",
 )
 _WORD = re.compile(r"[a-z']+")
+
+
+def _no_silent_prices(specs, illustrative_prices, door):
+    """Resolve price params with no silent defaults.
+
+    specs: {name: (value_or_None, illustrative_value)}. A missing
+    (None) value raises unless illustrative_prices=True, in
+    which case the illustrative value is used and reported in
+    the returned assumed dict {name: illustrative_value} so
+    every output can label it as assumed, not the caller's.
+    Returns (values dict, assumed dict).
+    """
+    values, assumed = _resolve_prices(specs, illustrative_prices,
+                                      door)
+    if not isinstance(values, dict):
+        values = dict(zip(specs, values))
+    if isinstance(assumed, dict):
+        assumed = dict(assumed)
+    elif assumed is True:
+        assumed = {k: spec[1] for k, spec in specs.items()
+                   if spec[0] is None}
+    elif assumed:
+        assumed = {k: specs[k][1] for k in assumed}
+    else:
+        assumed = {}
+    return values, assumed
+
+
+def _assumed_label(assumed):
+    """Human label for assumed illustrative prices, or None."""
+    if not assumed:
+        return None
+    # _core._price_label(assumed) is the dict form spread into
+    # result dicts ({"illustrative_prices": bool,
+    # "prices_assumed": {...}}); this is its human-string form
+    # for reasons / CLI headers.
+    prices = _price_label(assumed)["prices_assumed"]
+    return ("illustrative prices assumed (not your prices): "
+            + ", ".join("%s=%g" % kv
+                        for kv in prices.items()))
+
 
 
 def _validate_n_samples(n_samples):
@@ -326,9 +368,19 @@ class SampleResult:
                              # would have made anyway
     cached: bool = False
     resample_cost_asks: float = 0.0  # extra_calls priced in asks
+    # Illustrative prices assumed for this result, e.g.
+    # {"call_cost_in_asks": 0.0} when the sampler was built
+    # with illustrative_prices=True and no declared call cost.
+    # Empty when the call cost was declared.
+    prices_assumed: dict = field(default_factory=dict,
+                                 compare=False)
     basis: str = field(default=(
         "agreement across black-box samples; stability, not a "
         "calibrated probability"))
+
+    @property
+    def illustrative_prices(self):
+        return bool(self.prices_assumed)
 
 
 class BlackBoxSampler:
@@ -349,10 +401,15 @@ class BlackBoxSampler:
     human clarification, call_cost_in_asks=0.1, and each case's
     resampling costs (n_samples - 1) * 0.1 asks, charged
     whether the gate then commits or asks. net_delta_l()
-    subtracts that from a gross delta_L. Omitting it warns
-    loudly (free resampling is an assumption to declare:
-    pass call_cost_in_asks=0 explicitly for gross-only
-    numbers); the summary says so either way. Loss model:
+    subtracts that from a gross delta_L. It has no silent
+    default (breaking change): omitting call_cost_in_asks
+    raises, unless illustrative_prices=True, which assumes
+    the old default call_cost_in_asks=0 (free resampling,
+    gross-only numbers) as an explicitly illustrative price
+    -- recorded in ``prices_assumed`` on the sampler, every
+    SampleResult and cost_summary(). Pass
+    call_cost_in_asks=0 explicitly to declare free
+    resampling as your own price. Loss model:
     docs/reliability.md.
 
     Caching: identical inputs (by cache_key(x), default the
@@ -371,7 +428,8 @@ class BlackBoxSampler:
 
     def __init__(self, predict, n_samples=5, perturb=None,
                  seed=0, cache=True, cache_key=None,
-                 call_cost_in_asks=None):
+                 call_cost_in_asks=None,
+                 illustrative_prices=False):
         if not callable(predict):
             raise ValueError("predict must be callable")
         if perturb is not None and not callable(perturb):
@@ -383,15 +441,11 @@ class BlackBoxSampler:
         self._rng = random.Random(seed)
         self.cache_enabled = bool(cache)
         self.cache_key = cache_key
-        if call_cost_in_asks is None:
-            warnings.warn(
-                "BlackBoxSampler defaults assumed: "
-                "call_cost_in_asks=0 (free resampling: every "
-                "extra call priced at zero, delta_L figures "
-                "gross). Pass call_cost_in_asks explicitly "
-                "(0 declares the assumption).",
-                UserWarning, stacklevel=2)
-            call_cost_in_asks = 0.0
+        prices, self.prices_assumed = _no_silent_prices(
+            {"call_cost_in_asks": (call_cost_in_asks, 0.0)},
+            illustrative_prices, "scorefree BlackBoxSampler")
+        call_cost_in_asks = prices["call_cost_in_asks"]
+        self.illustrative_prices = bool(self.prices_assumed)
         cost = _as_finite_float(call_cost_in_asks,
                                 "call_cost_in_asks")
         if cost < 0:
@@ -427,7 +481,8 @@ class BlackBoxSampler:
                 first_label=stored.first_label,
                 agreement_with_first=stored.agreement_with_first,
                 n_calls=0, extra_calls=0, cached=True,
-                resample_cost_asks=0.0)
+                resample_cost_asks=0.0,
+                prices_assumed=dict(stored.prices_assumed))
         samples = [self.predict(x)]
         for i in range(1, self.n_samples):
             xi = self.perturb(x, self._rng, i) \
@@ -447,7 +502,8 @@ class BlackBoxSampler:
             / len(samples),
             n_calls=self.n_samples, extra_calls=extra,
             cached=False,
-            resample_cost_asks=extra * self.call_cost_in_asks)
+            resample_cost_asks=extra * self.call_cost_in_asks,
+            prices_assumed=dict(self.prices_assumed))
         self.total_calls += self.n_samples
         self.total_extra_calls += extra
         self.cases_sampled += 1
@@ -461,15 +517,23 @@ class BlackBoxSampler:
         """Sample many cases -> (AdapterResult, [SampleResult]).
 
         The AdapterResult feeds Gate(score_type="probabilities")
-        directly; gold/labels/groups/case_ids pass through to
-        from_agreement(). Warns when every case is unanimous
-        (deterministic black box / perturbations too weak).
+        directly and carries the sampler's illustrative_prices/
+        prices_assumed label as attributes; gold/labels/groups/
+        case_ids pass through to from_agreement(). Warns when
+        every case is unanimous (deterministic black box /
+        perturbations too weak).
         """
         inputs = list(inputs)
         results = [self.sample(x) for x in inputs]
         adapted = from_agreement(
             [r.samples for r in results], gold=gold, labels=labels,
             groups=groups, case_ids=case_ids, candidate=candidate)
+        # The AdapterResult carries the sampler's assumed-price
+        # label: resampling priced on an illustrative call
+        # cost must not read as caller-priced downstream.
+        adapted.prices_assumed = dict(self.prices_assumed)
+        adapted.illustrative_prices = bool(self.prices_assumed)
+        adapted.price_label = _assumed_label(self.prices_assumed)
         return adapted, results
 
     def decide(self, x, gate, labels=None, candidate="plurality",
@@ -485,9 +549,38 @@ class BlackBoxSampler:
         Decision.label is the plurality label, and the runner-up
         label is on the SampleResult for the clarification
         question. The resampling cost is on the SampleResult --
-        it is spent whether the gate commits or asks.
+        it is spent whether the gate commits or asks. The
+        Decision carries the sampler's illustrative_prices/
+        prices_assumed label merged with any gate assumed
+        prices (detail, provenance and attributes).
         """
         result = self.sample(x)
+
+        def labelled(decision):
+            # Merge the sampler's assumed call-cost label into
+            # the gate Decision (detail + provenance +
+            # attributes), alongside any gate assumed prices.
+            assumed = dict(
+                (getattr(decision, "detail", None) or {}).get(
+                    "prices_assumed") or {})
+            assumed.update(self.prices_assumed)
+            label = _price_label(assumed)
+            if getattr(decision, "detail", None) is None:
+                decision.detail = {}
+            decision.detail.update(label)
+            if getattr(decision, "provenance", None) is None:
+                decision.provenance = {}
+            decision.provenance.update(label)
+            decision.prices_assumed = dict(assumed)
+            decision.illustrative_prices = bool(assumed)
+            if self.prices_assumed:
+                note = _assumed_label(self.prices_assumed)
+                decision.caveat = (
+                    "%s; %s" % (decision.caveat, note)
+                    if getattr(decision, "caveat", None)
+                    else note)
+            return decision
+
         if candidate == "first":
             if labels is not None:
                 raise ValueError(
@@ -496,7 +589,7 @@ class BlackBoxSampler:
             decision = gate.decide(
                 case, labels=[result.first_label, None],
                 **decide_kwargs)
-            return decision, result
+            return labelled(decision), result
         if candidate != "plurality":
             raise ValueError(
                 "candidate must be 'plurality' or 'first', got %r"
@@ -517,7 +610,7 @@ class BlackBoxSampler:
                         for lab in case_labels]
         decision = gate.decide(case, labels=case_labels,
                                **decide_kwargs)
-        return decision, result
+        return labelled(decision), result
 
     def clear_cache(self):
         self._cache.clear()
@@ -531,6 +624,9 @@ class BlackBoxSampler:
             "cache_hits": self.cache_hits,
             "n_samples": self.n_samples,
             "call_cost_in_asks": self.call_cost_in_asks,
+            "prices_assumed": dict(self.prices_assumed),
+            "illustrative_prices": bool(self.prices_assumed),
+            "price_label": _assumed_label(self.prices_assumed),
             "resample_cost_asks_total":
                 self.total_extra_calls * self.call_cost_in_asks,
             "resample_cost_asks_per_case": (
@@ -540,8 +636,11 @@ class BlackBoxSampler:
                       "pipeline would have made; priced at "
                       "call_cost_in_asks each"
                       if self.call_cost_in_asks else
-                      "call_cost_in_asks=0: resampling cost "
-                      "unpriced, delta_L figures are gross"),
+                      "call_cost_in_asks=0%s: resampling cost "
+                      "unpriced, delta_L figures are gross"
+                      % (" assumed illustrative (free "
+                         "resampling was not declared)"
+                         if self.prices_assumed else "")),
         }
 
 
@@ -554,7 +653,10 @@ def net_delta_l(delta_l, n_samples, call_cost_in_asks):
     delta_l + (n_samples - 1) * call_cost_in_asks. A score-free
     gate whose gross delta_L is smaller than its resampling
     bill loses money at that call price -- read this number,
-    not the gross one, before deploying.
+    not the gross one, before deploying. call_cost_in_asks is
+    required with no default and no illustrative form: the
+    return is a bare float, so an assumed price could not be
+    labelled in the output.
     """
     n = _validate_n_samples(n_samples)
     cost = _as_finite_float(call_cost_in_asks, "call_cost_in_asks")

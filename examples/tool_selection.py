@@ -50,7 +50,7 @@ def main():
     test_cases, test_gold, test_labels, _ = from_topk(
         test_logs, test_gold, warn_truncation=False)
 
-    gate = Gate(cost_ratio=worksheet["cost_ratio"], top_k=3).fit(
+    gate = Gate(cost_ratio=worksheet["cost_ratio"], top_k=3, answer_reliability=1.0).fit(
         cal_cases, cal_gold, ask_budget=0.10)
     result = evaluate(gate, test_cases, test_gold,
                       cost_ratios=[worksheet["cost_ratio"]],

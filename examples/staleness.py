@@ -55,7 +55,7 @@ test, test_gold, test_ages = make_cases(1500)
 
 for name, cal_cases, test_cases in (("plain gate", cal, test),):
     gate = Gate(signal="margin", score_type="probabilities",
-                cost_ratio=20)
+                cost_ratio=20, answer_reliability=1.0)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gate.fit(cal_cases, cal_gold, ask_budget=0.10)
@@ -75,7 +75,7 @@ for row in stale_triage(test, test_ages, half_life=30,
 
 print()
 print(markdown_age_report(age_report(
-    test, test_gold, test_ages, bins=[0, 30, 60, 90, 120])))
+    test, test_gold, test_ages, bins=[0, 30, 60, 90, 120], cost_ratio=20.0)))
 
-diag = drift_diagnosis(cal, cal_gold, test, test_gold)
+diag = drift_diagnosis(cal, cal_gold, test, test_gold, cost_ratio=20.0)
 print("\ndrift diagnosis:", diag["recommendation"])

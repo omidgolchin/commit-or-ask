@@ -14,7 +14,7 @@ to the plurality), margin (top share minus runner-up share).
 `from_agreement(samples_per_case, gold=...)` turns vote counts
 into ordinary gate cases — vote shares as probabilities — so
 fit/evaluate, the three doors, triage and reports all work
-unchanged with `Gate(score_type="probabilities")`.
+unchanged with `Gate(score_type="probabilities", cost_ratio=20, answer_reliability=1.0)`.
 
 Two choices of commit candidate:
 
@@ -24,7 +24,7 @@ Two choices of commit candidate:
 - `candidate="first"`: the first sample — the answer the
   pipeline already produced — commits, and the signal is the
   share of resamples agreeing with it. Gate with
-  `Gate(score_type="scores", signal="margin")`. Use this when
+  `Gate(score_type="scores", signal="margin", cost_ratio=20, answer_reliability=1.0)`. Use this when
   resamples only check an existing answer (paraphrase or
   perturbation checks): plurality can flip the commit to a
   label the system never chose and inflate the error rate.
@@ -42,7 +42,7 @@ sampler = BlackBoxSampler(
     call_cost_in_asks=0.1,   # one extra call = 0.1 asks
 )
 cal, _ = sampler.sample_many(cal_inputs, gold=cal_gold_labels)
-gate = Gate(score_type="probabilities", cost_ratio=20)
+gate = Gate(score_type="probabilities", cost_ratio=20, answer_reliability=1.0)
 gate.fit(cal.cases, cal.gold, ask_budget=0.10)
 decision, sampled = sampler.decide(x, gate)
 ```
@@ -63,8 +63,8 @@ call_cost_in_asks)` subtracts the resampling bill from a gross
 delta_L; `sampler.cost_summary()` totals it. At n=5 and a call
 costing a tenth of an ask, resampling costs 0.4 asks per case —
 enough to eat a large share of a typical budget-door saving.
-Omitting `call_cost_in_asks` warns loudly (free resampling
-gross figures); pass `0` explicitly to declare that. At call
+Omitting `call_cost_in_asks` raises (no silent prices); pass `0`
+explicitly to declare gross-only, or illustrative mode labelled. At call
 cost equal to an ask, score-free gating almost never pays. Cheap calls or expensive wrong commits are the regime
 where it works.
 

@@ -21,6 +21,7 @@ def fitted(**kw):
             scores={"functional": 0.505, "performance": 0.495},
             text="The system shall log every event.",
             gold="performance" if i % 2 else "functional"))
+    kw.setdefault("wrong_cost",10.0); kw.setdefault("ask_cost",1.0); kw.setdefault("safety_multiplier",2.0)
     return RequirementGate(**kw).fit(cases)
 
 
@@ -116,15 +117,15 @@ def test_gate_logits_and_evaluate():
 
 def test_gate_validation_errors():
     with pytest.raises(ValueError):
-        RequirementGate(safety_multiplier=0.5)
+        RequirementGate(safety_multiplier=0.5, wrong_cost=10.0, ask_cost=1.0)
     with pytest.raises(ValueError):
         RequirementCase(scores={})
     with pytest.raises(ValueError):
         RequirementCase(scores={"a": 0.0, "b": 0.0})
     with pytest.raises(ValueError):
-        RequirementGate().decide({"a": 1.0})
+        RequirementGate(wrong_cost=10.0, ask_cost=1.0, safety_multiplier=2.0).decide({"a": 1.0})
     with pytest.raises(ValueError):
-        RequirementGate().fit([RequirementCase(scores={"a": 1})])
+        RequirementGate(wrong_cost=10.0, ask_cost=1.0, safety_multiplier=2.0).fit([RequirementCase(scores={"a": 1})])
 
 
 def test_clarification_top2_and_defects():
@@ -156,23 +157,23 @@ def test_standards_mapping_three_outcomes():
 
 def test_tradespace_commit_ask_and_feasibility():
     clear = select_tradespace(
-        [TradespaceCandidate(20, 0.5, label="A"),
-         TradespaceCandidate(9, 1, label="B")], ask_cost=0.1)
+        [TradespaceCandidate(20, 0.5, label="A", cost=0.0),
+         TradespaceCandidate(9, 1, label="B", cost=0.0)], ask_cost=0.1)
     assert clear["action"] == "commit"
     assert clear["leader_label"] == "A"
     close = select_tradespace(
-        [TradespaceCandidate(10, 1, label="A"),
-         TradespaceCandidate(9.9, 3, label="B")], ask_cost=0.1)
+        [TradespaceCandidate(10, 1, label="A", cost=0.0),
+         TradespaceCandidate(9.9, 3, label="B", cost=0.0)], ask_cost=0.1)
     assert close["action"] == "ask"
     assert close["expected_regret"] > 0.1
     # feasibility flips the leader
     risky = select_tradespace(
         [TradespaceCandidate(20, 0.5, feasible_prob=0.3,
-                             label="risky"),
-         TradespaceCandidate(9, 0.5, label="safe")],
+                             label="risky", cost=0.0),
+         TradespaceCandidate(9, 0.5, label="safe", cost=0.0)],
         ask_cost=100.0)
     assert risky["leader_label"] == "safe"
     with pytest.raises(ValueError):
-        select_tradespace([TradespaceCandidate(1)])
+        select_tradespace([TradespaceCandidate(1, cost=0.0)], ask_cost=1.0)
     with pytest.raises(ValueError):
-        TradespaceCandidate(1, feasible_prob=1.5)
+        TradespaceCandidate(1, feasible_prob=1.5, cost=0.0)

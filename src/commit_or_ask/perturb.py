@@ -45,6 +45,8 @@ import random
 import re
 import warnings
 
+from ._core import (_price_label, _resolve_prices,
+                    _validate_reliability)
 from .gate import Gate, _as_finite_float
 from .scorefree import BlackBoxSampler, _label_key, net_delta_l
 
@@ -326,7 +328,7 @@ def _quantile(sorted_vals, q):
 
 
 def _gate_delta_l(agreement, correct, ask_budget, cost_ratio,
-                  seed):
+                  seed, assumed=None, answer_reliability=1.0):
     """Split-half budget-door delta_L, candidate="first" cases.
 
     Threshold fitted on a seeded calibration half, delta_L point
@@ -348,7 +350,13 @@ def _gate_delta_l(agreement, correct, ask_budget, cost_ratio,
         return [0 if correct[i] else "wrong" for i in idxs]
 
     gate = Gate(score_type="scores", signal="margin",
-                cost_ratio=cost_ratio)
+                cost_ratio=(None if assumed
+                            and "cost_ratio" in assumed
+                            else cost_ratio),
+                answer_reliability=(
+                    None if assumed and "answer_reliability" in assumed
+                    else answer_reliability),
+                illustrative_prices=bool(assumed))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gate.fit(cases(cal), gold(cal), ask_budget=ask_budget)
@@ -364,9 +372,19 @@ def _gate_delta_l(agreement, correct, ask_budget, cost_ratio,
             wrong_commits += 1
     n = len(test)
     err = sum(1 for i in test if not correct[i]) / n
-    loss_gate = asks / n + cost_ratio * wrong_commits / n
+    # Unresolved-wrong ask model, same as Gate: every ask is
+    # charged 1 + (1 - answer_reliability) * cost_ratio in
+    # expectation, whether or not the top pick was correct --
+    # an unresolved answer leaves the case wrong. Pricing asks
+    # at a flat 1 here would flatter the gate whenever
+    # answer_reliability < 1.
+    ask_loss = 1.0 + (1.0 - answer_reliability) * cost_ratio
+    loss_gate = ask_loss * asks / n \
+        + cost_ratio * wrong_commits / n
     return {
         "delta_l": loss_gate - cost_ratio * err,
+        "answer_reliability": answer_reliability,
+        "ask_loss": ask_loss,
         "ask_rate_test": asks / n,
         "threshold": threshold,
         "n_cal": len(cal),
@@ -380,12 +398,14 @@ def _gate_delta_l(agreement, correct, ask_budget, cost_ratio,
 def calibrate_perturbation(predict, inputs, gold,
                            strengths=STRENGTH_LADDER,
                            kind="mixed", n_samples=5, seed=0,
-                           ask_budget=0.10, cost_ratio=20,
+                           ask_budget=0.10, cost_ratio=None,
                            call_cost_in_asks=None,
+                           answer_reliability=None,
                            max_unanimous=0.90, min_auroc=0.60,
                            max_flip_rate=0.50,
                            max_accuracy_drop=0.20,
-                           perturb_for_strength=None):
+                           perturb_for_strength=None,
+                           illustrative_prices=False):
     """Measure the perturbation-strength ladder on labelled cases.
 
     predict(x) -> one label (deterministic black box; scores, if
@@ -418,6 +438,18 @@ def calibrate_perturbation(predict, inputs, gold,
     crank strength until disagreement appears (that manufactures
     signal about the perturbation).
 
+    Breaking (no silent prices): cost_ratio and
+    call_cost_in_asks default to None and must be declared
+    (call_cost_in_asks=0 declares free resampling); or pass
+    illustrative_prices=True for the old cost_ratio=20,
+    call_cost_in_asks=0 and answer_reliability=1.0, labelled
+    illustrative_prices/prices_assumed in the result,
+    criteria, gate rows, recommendation and markdown report.
+    Gate delta_L prices every ask at
+    1 + (1 - answer_reliability) * cost_ratio (the Gate
+    unresolved-wrong model); answer_reliability is echoed in
+    the result, criteria and each gate row.
+
     perturb_for_strength: optional callable strength ->
     perturb(x, rng, i), for non-text modalities or a paraphrase
     model; overrides kind. Cost: len(strengths) * n_cases *
@@ -443,17 +475,22 @@ def calibrate_perturbation(predict, inputs, gold,
         raise ValueError(
             "kind must be one of %s, got %r"
             % (", ".join(PERTURBATION_KINDS), kind))
-    if call_cost_in_asks is None:
-        warnings.warn(
-            "calibrate_perturbation defaults assumed: "
-            "call_cost_in_asks=0 (free resampling, delta_L "
-            "gross). Pass call_cost_in_asks explicitly (0 "
-            "declares the assumption).",
-            UserWarning, stacklevel=2)
-        call_cost_in_asks = 0.0
-    cost = _as_finite_float(call_cost_in_asks, "call_cost_in_asks")
+    values, assumed = _resolve_prices(
+        {"cost_ratio": (cost_ratio, 20.0),
+         "call_cost_in_asks": (call_cost_in_asks, 0.0),
+         "answer_reliability": (answer_reliability, 1.0)},
+        illustrative_prices=illustrative_prices,
+        door="calibrate_perturbation")
+    cost_ratio = _as_finite_float(values["cost_ratio"],
+                                  "cost_ratio")
+    if cost_ratio <= 0:
+        raise ValueError("cost_ratio must be positive")
+    cost = _as_finite_float(values["call_cost_in_asks"],
+                            "call_cost_in_asks")
     if cost < 0:
         raise ValueError("call_cost_in_asks must be >= 0")
+    answer_reliability = _validate_reliability(
+        values["answer_reliability"])
 
     rows = []
     total_calls = 0
@@ -510,11 +547,14 @@ def calibrate_perturbation(predict, inputs, gold,
             if n_lab else None
         flip_rate = flips / perturbed_total if perturbed_total else 0.0
         gate_row = _gate_delta_l(
-            agreement, correct, ask_budget, cost_ratio, seed + 1)
+            agreement, correct, ask_budget, cost_ratio, seed + 1,
+            assumed=assumed,
+            answer_reliability=answer_reliability)
         if gate_row is not None:
             gate_row["net_delta_l"] = net_delta_l(
                 gate_row["delta_l"], n_samples, cost)
             gate_row["call_cost_in_asks"] = cost
+            gate_row.update(_price_label(assumed))
 
         ordered = sorted(agreement)
         histogram = {}
@@ -619,7 +659,17 @@ def calibrate_perturbation(predict, inputs, gold,
             "reason": reason,
         }
 
+    if assumed:
+        recommendation["reason"] += (
+            " Illustrative prices assumed (%s), not "
+            "caller-declared; gate delta_L is priced at "
+            "assumed prices."
+            % ", ".join("%s=%g" % item
+                        for item in assumed.items()))
+
     return {
+        **_price_label(assumed),
+        "answer_reliability": answer_reliability,
         "kind": kind if perturb_for_strength is None else "custom",
         "n_samples": n_samples,
         "seed": seed,
@@ -633,6 +683,8 @@ def calibrate_perturbation(predict, inputs, gold,
             "ask_budget": ask_budget,
             "cost_ratio": cost_ratio,
             "call_cost_in_asks": cost,
+            "answer_reliability": answer_reliability,
+            **_price_label(assumed),
         },
         "rows": rows,
         "recommendation": recommendation,
@@ -654,11 +706,22 @@ def markdown_perturbation_report(report):
     lines = [
         "Perturbation calibration (kind=%s, n_samples=%d, "
         "%d cases, %d predict calls). Criteria: unanimous < %g, "
-        "AUROC >= %g, flip <= %g, accuracy drop <= %g."
+        "AUROC >= %g, flip <= %g, accuracy drop <= %g. "
+        "Gate delta_L prices asks at 1 + (1 - "
+        "answer_reliability) * cost_ratio with "
+        "answer_reliability=%g, cost_ratio=%g."
         % (report["kind"], report["n_samples"], report["n_cases"],
            report["total_predict_calls"], crit["max_unanimous"],
            crit["min_auroc"], crit["max_flip_rate"],
-           crit["max_accuracy_drop"]),
+           crit["max_accuracy_drop"],
+           crit.get("answer_reliability",
+                    report.get("answer_reliability", 1.0)),
+           crit["cost_ratio"])
+        + (" Illustrative prices assumed (%s), not "
+           "caller-declared."
+           % ", ".join("%s=%g" % item for item in
+                       report["prices_assumed"].items())
+           if report.get("prices_assumed") else ""),
         "",
         "| strength | agree mean | unanimous | flip | AUROC | "
         "perturbed acc | acc drop | gate dL (budget) | ask | "

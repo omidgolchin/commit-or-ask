@@ -29,7 +29,34 @@ import math
 import warnings
 from dataclasses import dataclass
 
+from ._core import _price_label, _resolve_prices
 from .gate import AdapterResult, KNOWN_WRONG
+
+def _resolve_ratio(cost_ratio, illustrative_prices, door,
+                   priced):
+    """No silent prices: resolve cost_ratio only when a priced
+    loss will actually be computed (gold present); an unpriced
+    summary needs no declared price. A supplied ratio is always
+    validated. Returns (cost_ratio_or_None, assumed)."""
+    if not priced:
+        if cost_ratio is not None:
+            cost_ratio = _finite(cost_ratio, "cost_ratio")
+            if cost_ratio <= 0:
+                raise ValueError("cost_ratio must be positive")
+        return cost_ratio, {}
+    values, assumed = _resolve_prices(
+        {"cost_ratio": (cost_ratio, 20.0)},
+        illustrative_prices=illustrative_prices, door=door)
+    cost_ratio = _finite(values["cost_ratio"], "cost_ratio")
+    if cost_ratio <= 0:
+        raise ValueError("cost_ratio must be positive")
+    return cost_ratio, assumed
+
+
+ASK_LOSS_MODEL = (
+    "perfect-resolution: an ask costs 1 and fully resolves "
+    "the case (answer_reliability=1.0); priced losses here "
+    "charge no residual error cost on asks")
 
 INTEROP_CAVEAT = (
     "Adapters consume other libraries' outputs duck-typed and "
@@ -138,8 +165,9 @@ def _set_members(row, labels, name):
 
 
 def from_prediction_sets(sets, labels, scores=None, gold=None,
-                         alpha_index=0, cost_ratio=20.0,
-                         case_ids=None, groups=None):
+                         alpha_index=0, cost_ratio=None,
+                         case_ids=None, groups=None,
+                         illustrative_prices=False):
     """Price acting on conformal prediction sets.
 
     sets: MAPIE's second ``predict`` output, shape
@@ -157,15 +185,18 @@ def from_prediction_sets(sets, labels, scores=None, gold=None,
     question). The conformal coverage guarantee, if any, is
     the producing library's; summary reports empirical
     coverage on your gold, never a guarantee.
+
+    Breaking (no silent prices): cost_ratio defaults to None;
+    with gold (a priced loss) declare it or pass
+    illustrative_prices=True for the old cost_ratio=20,
+    labelled illustrative_prices/prices_assumed in summary.
+    Without gold nothing is priced and no price is required.
     """
     labels = list(labels)
     if len(labels) < 2:
         raise ValueError("need at least two labels")
     if len(set(map(repr, labels))) != len(labels):
         raise ValueError("duplicate labels %r" % (labels,))
-    cost_ratio = _finite(cost_ratio, "cost_ratio")
-    if cost_ratio <= 0:
-        raise ValueError("cost_ratio must be positive")
     raw = _rows(sets, "sets")
     # MAPIE 3-D: rows are (n_classes, n_alphas) grids.
     if raw and raw[0] and isinstance(
@@ -212,6 +243,10 @@ def from_prediction_sets(sets, labels, scores=None, gold=None,
     if not (len(gold) == len(case_ids) == len(groups) == n):
         raise ValueError("gold/case_ids/groups must align with "
                          "sets (%d)" % n)
+    cost_ratio, assumed = _resolve_ratio(
+        cost_ratio, illustrative_prices, "from_prediction_sets",
+        priced=any(g is not None and g != KNOWN_WRONG
+                   for g in gold))
     rows, set_cases = [], []
     asks = empty = multi = 0
     covered = gold_known = wrong_single = committed = 0
@@ -266,6 +301,8 @@ def from_prediction_sets(sets, labels, scores=None, gold=None,
                 "gold": g, "labels": list(labels),
                 "case_id": case_ids[i], "group": groups[i]})
     summary = {
+        **_price_label(assumed),
+        "ask_loss_model": ASK_LOSS_MODEL,
         "n": n, "ask_rate": asks / n, "empty_rate": empty / n,
         "multi_rate": multi / n,
         "mean_set_size": sum(r["size"] for r in rows) / n,
@@ -587,8 +624,9 @@ def attach_explanations(rows, explanations, feature_names=None,
 # -- regression intervals, rejection masks, eval scores -------------
 
 def from_prediction_intervals(intervals, threshold, estimates=None,
-                              gold=None, cost_ratio=20.0,
-                              case_ids=None):
+                              gold=None, cost_ratio=None,
+                              case_ids=None,
+                              illustrative_prices=False):
     """Price acting on regression prediction intervals.
 
     intervals: (lower, upper) per case -- MAPIE
@@ -603,12 +641,14 @@ def from_prediction_intervals(intervals, threshold, estimates=None,
     true values; priced loss counts a wrong-side commit at
     cost_ratio, an ask at 1. Interval coverage remains the
     producing library's claim.
+
+    Breaking (no silent prices): cost_ratio defaults to None;
+    with gold declare it or pass illustrative_prices=True for
+    the old cost_ratio=20, labelled in summary. Without gold
+    nothing is priced and no price is required.
     """
     rows_in = _rows(intervals, "intervals")
     threshold = _finite(threshold, "threshold")
-    cost_ratio = _finite(cost_ratio, "cost_ratio")
-    if cost_ratio <= 0:
-        raise ValueError("cost_ratio must be positive")
     n = len(rows_in)
     estimates = (list(estimates) if estimates is not None
                  else [None] * n)
@@ -618,6 +658,10 @@ def from_prediction_intervals(intervals, threshold, estimates=None,
     if not (len(estimates) == len(gold) == len(case_ids) == n):
         raise ValueError("estimates/gold/case_ids must align "
                          "with intervals")
+    cost_ratio, assumed = _resolve_ratio(
+        cost_ratio, illustrative_prices,
+        "from_prediction_intervals",
+        priced=any(g is not None for g in gold))
     rows, asks = [], 0
     covered = gold_known = wrong = committed = 0
     loss_rule = loss_always = 0.0
@@ -659,7 +703,9 @@ def from_prediction_intervals(intervals, threshold, estimates=None,
             "reason": ("interval straddles threshold"
                        if action == "ask" else
                        "interval wholly %s threshold" % side)})
-    summary = {"n": n, "ask_rate": asks / n,
+    summary = {**_price_label(assumed),
+               "ask_loss_model": ASK_LOSS_MODEL,
+               "n": n, "ask_rate": asks / n,
                "mean_width": sum(r["width"] for r in rows) / n,
                "estimates": ("supplied" if estimates[0] is not None
                              or n == 0 else "interval midpoints"),
@@ -678,8 +724,9 @@ def from_prediction_intervals(intervals, threshold, estimates=None,
 
 
 def from_rejection_mask(confidences, rejected, labels=None,
-                        choices=None, gold=None, cost_ratio=20.0,
-                        case_ids=None):
+                        choices=None, gold=None, cost_ratio=None,
+                        case_ids=None,
+                        illustrative_prices=False):
     """Price a selective model's existing reject rule.
 
     confidences: per-case confidence (incerto
@@ -691,6 +738,11 @@ def from_rejection_mask(confidences, rejected, labels=None,
     coverage-constrained policy can be compared with the
     cost-priced gate on the same cases. Confidence is not
     assumed to be P(correct); it is carried for ranking.
+
+    Breaking (no silent prices): cost_ratio defaults to None;
+    with gold+choices (a priced loss) declare it or pass
+    illustrative_prices=True for the old cost_ratio=20,
+    labelled in summary. Unpriced calls need no price.
     """
     confidences = [_finite(c, "confidences")
                    for c in _tolist(confidences)]
@@ -699,15 +751,16 @@ def from_rejection_mask(confidences, rejected, labels=None,
     if not n or len(rejected) != n:
         raise ValueError("confidences/rejected must align, "
                          "non-empty")
-    cost_ratio = _finite(cost_ratio, "cost_ratio")
-    if cost_ratio <= 0:
-        raise ValueError("cost_ratio must be positive")
     choices = list(choices) if choices is not None else [None] * n
     gold = list(gold) if gold is not None else [None] * n
     case_ids = (list(case_ids) if case_ids is not None
                 else [None] * n)
     if not (len(choices) == len(gold) == len(case_ids) == n):
         raise ValueError("choices/gold/case_ids must align")
+    cost_ratio, assumed = _resolve_ratio(
+        cost_ratio, illustrative_prices, "from_rejection_mask",
+        priced=any(g is not None and c is not None
+                   for g, c in zip(gold, choices)))
     rows, asks = [], 0
     known = wrong = committed = 0
     loss_rule = loss_always = 0.0
@@ -728,7 +781,9 @@ def from_rejection_mask(confidences, rejected, labels=None,
             "choice": choices[i],
             "reason": ("rejected by selective rule"
                        if rejected[i] else "accepted")})
-    summary = {"n": n, "ask_rate": asks / n,
+    summary = {**_price_label(assumed),
+               "ask_loss_model": ASK_LOSS_MODEL,
+               "n": n, "ask_rate": asks / n,
                "caveat": INTEROP_CAVEAT}
     if known:
         summary.update({

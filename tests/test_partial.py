@@ -59,7 +59,7 @@ def test_flag_cases_below_and_share_with_basis():
 
 
 def test_gate_flag_only():
-    gate = Gate(cost_ratio=20).fit(CASES * 4, [0, 0, 0, 0, 0] * 4)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(CASES * 4, [0, 0, 0, 0, 0] * 4)
     out = gate.flag([0.1, 0.1, 0.1], labels=["a", "b", "c"])
     assert set(out) >= {"flag", "confidence", "threshold",
                         "question"}
@@ -67,11 +67,11 @@ def test_gate_flag_only():
 
 
 def test_review_queue_and_exports(tmp_path):
-    rows = review_queue(CASES, labels=LABELS, limit=3)
+    rows = review_queue(CASES, labels=LABELS, limit=3, ask_cost=1.0, cost_ratio=20.0)
     assert [r["index"] for r in rows] == [4, 2, 1]
     for name in ("q.csv", "q.jsonl", "q.md"):
         path = tmp_path / name
-        review_queue(CASES, labels=LABELS, limit=3, out=str(path))
+        review_queue(CASES, labels=LABELS, limit=3, out=str(path), ask_cost=1.0, cost_ratio=20.0)
         text = path.read_text()
         assert "confidence" in text
     with open(tmp_path / "q.csv") as fh:
@@ -96,12 +96,12 @@ def test_uncertainty_curve_threshold_free():
 
 
 def test_quick_report_no_gold_never_invents_delta():
-    text = quick_report(CASES, labels=LABELS)
+    text = quick_report(CASES, labels=LABELS, cost_ratio=20.0, answer_reliability=1.0)
     assert "no gold" in text
     assert "delta_L" not in text.split("Next step")[0]
     assert "Most uncertain" in text
     text = quick_report(CASES, gold=[0, None, None, None, None],
-                        budget=0.1)
+                        budget=0.1, cost_ratio=20.0, answer_reliability=1.0)
     assert "too few" in text and "budget" in text
 
 
@@ -111,14 +111,14 @@ def test_quick_report_with_gold_full_discipline():
         clear = i % 2 == 0
         cases.append([3.0, 0.0] if clear else [0.2, 0.1])
         gold.append(0 if clear or i % 4 == 1 else 1)
-    text = quick_report(cases, gold=gold, budget=0.1, n_boot=10)
+    text = quick_report(cases, gold=gold, budget=0.1, n_boot=10, cost_ratio=20.0, answer_reliability=1.0)
     assert "Calibration" in text and "delta_L" in text
 
 
 def test_quick_report_sources(tmp_path):
     # top-k logs
     text = quick_report([[("a", 2.0), ("b", 1.9)],
-                         [("a", 3.0), ("b", 0.0)]])
+                         [("a", 3.0), ("b", 0.0)]], cost_ratio=20.0, answer_reliability=1.0)
     assert "top-k" in text
     # CSV path with gold
     path = tmp_path / "log.csv"
@@ -129,10 +129,10 @@ def test_quick_report_sources(tmp_path):
         for i in range(40):
             w.writerow([f"c{i}", "a", 2.0, "a", "g1"])
             w.writerow([f"c{i}", "b", 0.0, "a", "g1"])
-    assert "Triage" in quick_report(str(path)) or \
-        "Commit-or-ask" in quick_report(str(path))
+    assert "Triage" in quick_report(str(path), cost_ratio=20.0, answer_reliability=1.0) or \
+        "Commit-or-ask" in quick_report(str(path), cost_ratio=20.0, answer_reliability=1.0)
     out = tmp_path / "r.md"
-    quick_report(CASES, out=str(out))
+    quick_report(CASES, out=str(out), cost_ratio=20.0, answer_reliability=1.0)
     assert out.read_text().startswith("# Triage")
 
 
@@ -222,20 +222,20 @@ def test_cli_triage_curve_and_nogold_evaluate(tmp_path, capsys):
     assert cli_main(["curve", str(path)]) == 0
     assert "threshold-free" in capsys.readouterr().out
     # evaluate with no gold degrades to triage, does not fail.
-    assert cli_main(["evaluate", str(path)]) == 0
+    assert cli_main(["evaluate", str(path), "--illustrative-prices"]) == 0
     assert "no gold" in capsys.readouterr().out
 
 
 def test_review_queue_audit_slice_and_caveat_travels(tmp_path):
     rows = review_queue(CASES, labels=LABELS, limit=2, audit=2,
-                        seed=1)
+                        seed=1, ask_cost=1.0, cost_ratio=20.0)
     assert [r["slice"] for r in rows] == ["uncertain"] * 2 + \
         ["audit"] * 2
     assert all("not an error probability" in r["caveat"]
                for r in rows)
     out = tmp_path / "q.csv"
     review_queue(CASES, labels=LABELS, limit=2, audit=1,
-                 out=str(out))
+                 out=str(out), ask_cost=1.0, cost_ratio=20.0)
     text = out.read_text()
     assert "caveat" in text and "audit" in text
 

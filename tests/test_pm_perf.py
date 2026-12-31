@@ -122,7 +122,7 @@ def test_requirement_fit_sweep_matches_brute_force():
 
 def test_requirement_evaluate_reason_counts():
     rng = random.Random(5)
-    gate = RequirementGate().fit(_requirement_cases(rng, 80))
+    gate = RequirementGate(wrong_cost=10.0, ask_cost=1.0, safety_multiplier=2.0).fit(_requirement_cases(rng, 80))
     cases = _requirement_cases(rng, 50)
     out = gate.evaluate(cases)
     brute = {}
@@ -165,7 +165,7 @@ def test_setvalued_per_case_labels_match_flat():
     gold = [[rng.randrange(8)] for _ in range(200)]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        gate = SetGate(k=2).fit(cases, gold_sets=gold,
+        gate = SetGate(k=2, cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold_sets=gold,
                                 labels=labels)
         flat = gate.decide_many(cases, labels=labels)
         per_case = gate.decide_many(
@@ -184,7 +184,7 @@ def test_setvalued_setcase_overrides_still_apply():
              for _ in range(30)]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        gate = SetGate().fit(cases)
+        gate = SetGate(cost_ratio=20.0, answer_reliability=1.0).fit(cases)
         plain = gate.decide_many(cases)
         overridden = gate.decide_many(
             cases, labels=[["x", "y", "z"]] * 30)
@@ -197,7 +197,7 @@ def test_setvalued_setcase_overrides_still_apply():
 def _action_cases(n):
     return [ActionCase(
         scores=[0.85, 0.15] if i % 3 else [0.55, 0.45],
-        gold=0 if i % 4 else 1, wrong_costs=20.0)
+        gold=0 if i % 4 else 1, wrong_costs=20.0, ask_cost=1.0, operator_reliability=1.0, escalate_reliability=1.0, delay_cost_per_s=0.0, ask_latency_s=0.0, escalate_latency_s=0.0)
         for i in range(n)]
 
 
@@ -248,7 +248,7 @@ def test_evaluate_sequential_n_boot_zero():
     rng = random.Random(4)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        gate = SequentialGate().fit(_episodes(rng, 100))
+        gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(_episodes(rng, 100))
         out = evaluate_sequential(gate, _episodes(rng, 50),
                                   n_boot=0)
     assert out["delta_vs_never_ask"]["independent"]["ci"] is None
@@ -259,7 +259,7 @@ def test_evaluate_sequential_aggregated_large_n():
     rng = random.Random(6)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        gate = SequentialGate().fit(_episodes(rng, 300))
+        gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(_episodes(rng, 300))
         out = evaluate_sequential(gate, _episodes(rng, 2500),
                                   n_boot=200, seed=3)
     entry = out["delta_vs_never_ask"]["independent"]
@@ -276,7 +276,7 @@ def _screen_candidates(rng, n, grouped=False):
             mean=rng.gauss(10, 2), sd=1.5,
             true_value=rng.gauss(10, 2),
             group=("fam%d" % (i // 5)) if grouped else None,
-            shared_sd=0.8 if grouped else 0.0))
+            shared_sd=0.8 if grouped else 0.0, cost=1.0))
     return out
 
 
@@ -284,17 +284,17 @@ def test_evaluate_screening_n_random_zero_and_adaptive():
     rng = random.Random(8)
     cands = _screen_candidates(rng, 100)
     out = evaluate_screening(cands, tau=10.0, budget=10,
-                             n_random=0)
+                             n_random=0, test_sd=0.0, cost_in_payoff=0.0)
     assert out["random_median"]["payoff"] is None
     assert out["random_median"]["n_random"] == 0
-    out = evaluate_screening(cands, tau=10.0, budget=10)
+    out = evaluate_screening(cands, tau=10.0, budget=10, test_sd=0.0, cost_in_payoff=0.0)
     assert out["random_median"]["n_random"] == 500
     assert _adaptive_n_random(100) == 500
     assert _adaptive_n_random(10000) == 100
     assert _adaptive_n_random(100000) == 20
     with pytest.raises(ValueError):
         evaluate_screening(cands, tau=10.0, budget=10,
-                           n_random=-5)
+                           n_random=-5, test_sd=0.0, cost_in_payoff=0.0)
 
 
 def test_evaluate_screening_payoff_matches_full_session():
@@ -303,9 +303,9 @@ def test_evaluate_screening_payoff_matches_full_session():
     rng = random.Random(12)
     cands = _screen_candidates(rng, 60, grouped=True)
     out = evaluate_screening(cands, tau=10.0, budget=5,
-                             strategies=("voi",), n_random=0)
-    selected = select_batch(cands, tau=10.0, budget=5)["selected"]
-    session = ScreeningSession(cands, tau=10.0)
+                             strategies=("voi",), n_random=0, test_sd=0.0, cost_in_payoff=0.0)
+    selected = select_batch(cands, tau=10.0, budget=5, test_sd=0.0, cost_in_payoff=0.0)["selected"]
+    session = ScreeningSession(cands, tau=10.0, test_sd=0.0, cost_in_payoff=0.0)
     for i in selected:
         session.record(i, cands[i].true_value)
     brute = sum(cands[i].true_value - 10.0
@@ -316,7 +316,7 @@ def test_evaluate_screening_payoff_matches_full_session():
 
 def test_screening_family_guard():
     big = [ScreenCandidate(mean=10.0, sd=2.0, group="g",
-                           shared_sd=1.0) for _ in range(501)]
+                           shared_sd=1.0, cost=1.0) for _ in range(501)]
     with pytest.warns(UserWarning, match="501 members"):
         ScreeningSession(big, tau=10.0, test_sd=0.0,
                          cost_in_payoff=0.0)
@@ -324,7 +324,7 @@ def test_screening_family_guard():
         ScreeningSession(big, tau=10.0, test_sd=0.0,
                          cost_in_payoff=0.0, max_family_size=100)
     # Independent pool: no matrix, no warning, marginals work.
-    pool = [ScreenCandidate(mean=10.0, sd=1.0)
+    pool = [ScreenCandidate(mean=10.0, sd=1.0, cost=1.0)
             for _ in range(2000)]
     with warnings.catch_warnings():
         warnings.simplefilter("error")

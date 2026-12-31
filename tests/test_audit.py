@@ -98,7 +98,7 @@ def test_from_scalar_log_csv_and_jsonl(tmp_path):
 
 
 def test_audit_priced_beats_or_matches_incumbent_table():
-    result = audit_scalar_log(make_log(), incumbent_threshold=0.75)
+    result = audit_scalar_log(make_log(), incumbent_threshold=0.75, cost_ratio=20.0, answer_reliability=1.0)
     assert result["discrimination"]["verdict"] == "earned"
     table = result["table"]
     for key in ("incumbent", "priced", "always_commit",
@@ -120,7 +120,7 @@ def test_audit_priced_beats_or_matches_incumbent_table():
 
 def test_audit_percent_incumbent():
     result = audit_scalar_log(make_log(scale=100.0),
-                              incumbent_threshold=75)
+                              incumbent_threshold=75, cost_ratio=20.0, answer_reliability=1.0)
     assert result["score_scale"] == 100.0
     assert result["incumbent_threshold"] == pytest.approx(0.75)
 
@@ -130,7 +130,7 @@ def test_audit_refuses_when_score_does_not_discriminate():
     rows = [{"id": i, "score": rng.random(),
              "correct": int(rng.random() < 0.7)}
             for i in range(800)]
-    result = audit_scalar_log(rows, incumbent_threshold=0.8)
+    result = audit_scalar_log(rows, incumbent_threshold=0.8, cost_ratio=20.0, answer_reliability=1.0)
     assert result["discrimination"]["verdict"] == "abstain"
     assert result["recommendation"].startswith(
         "do not price a gate from this score yet")
@@ -138,7 +138,7 @@ def test_audit_refuses_when_score_does_not_discriminate():
 
 def test_audit_in_sample_small_log_labelled():
     result = audit_scalar_log(make_log(n=30),
-                              incumbent_threshold=0.75)
+                              incumbent_threshold=0.75, cost_ratio=20.0, answer_reliability=1.0)
     assert result["in_sample"] is True
     assert "in-sample" in result["split"]
     assert "In-sample" in markdown_audit_report(result)
@@ -147,20 +147,20 @@ def test_audit_in_sample_small_log_labelled():
 def test_audit_too_few_known_errors():
     rows = [{"score": 0.9, "correct": ""} for _ in range(50)]
     with pytest.raises(ValueError, match="known correctness"):
-        audit_scalar_log(rows)
+        audit_scalar_log(rows, cost_ratio=20.0, answer_reliability=1.0)
 
 
 def test_audit_per_row_costs_move_threshold():
     # Cheap errors: committing is fine, priced threshold low.
     cheap = [dict(r, error_cost=1) for r in make_log()]
     dear = [dict(r, error_cost=200) for r in make_log()]
-    low = audit_scalar_log(cheap)["priced_threshold"]
-    high = audit_scalar_log(dear)["priced_threshold"]
+    low = audit_scalar_log(cheap, cost_ratio=20.0, answer_reliability=1.0)["priced_threshold"]
+    high = audit_scalar_log(dear, cost_ratio=20.0, answer_reliability=1.0)["priced_threshold"]
     assert high > low
 
 
 def test_audit_budget_door():
-    result = audit_scalar_log(make_log(), budget=0.10)
+    result = audit_scalar_log(make_log(), budget=0.10, cost_ratio=20.0, answer_reliability=1.0)
     assert "budget" in result["table"]
     assert result["table"]["budget"]["ask_rate"] < 0.25
 
@@ -169,7 +169,7 @@ def test_audit_grouped_split():
     rows = make_log()
     for i, row in enumerate(rows):
         row["group"] = "site-%d" % (i % 4)
-    result = audit_scalar_log(rows, incumbent_threshold=0.75)
+    result = audit_scalar_log(rows, incumbent_threshold=0.75, cost_ratio=20.0, answer_reliability=1.0)
     assert "grouped split" in result["split"]
 
 
@@ -185,7 +185,7 @@ def test_expected_loss_queue_cost_beats_uncertainty():
         {"id": "unsure-cheap", "score": 0.30, "correct": False,
          "error_cost": 2, "ask_cost": 1},
     ]
-    queue = expected_loss_queue(rows, limit=None)
+    queue = expected_loss_queue(rows, limit=None, cost_ratio=20.0, answer_reliability=1.0)
     # 0.01*100-1 = 0 vs 0.19*2-1 < 0 vs 0.70*2-1 = 0.4:
     # unsure-cheap first, confident-dear second, borderline last.
     assert [r["id"] for r in queue] == [
@@ -199,7 +199,7 @@ def test_expected_loss_queue_calibration_basis_and_threshold():
     calibration = from_scalar_log(make_log())["rows"]
     queue = expected_loss_queue(
         calibration, calibration_rows=calibration,
-        threshold=0.75, limit=10)
+        threshold=0.75, limit=10, cost_ratio=20.0, answer_reliability=1.0)
     assert len(queue) == 10
     assert all(r["score"] < 0.75 for r in queue)
     assert "binned empirical" in queue[0]["caveat"]
@@ -212,13 +212,13 @@ def test_review_queue_expected_loss_order():
     queue = review_queue(
         cases, labels=["a", "b"], limit=3,
         order="expected_loss", error_costs=[1000, 1, 1],
-        ask_cost=1.0, score_type="probabilities")
+        ask_cost=1.0, score_type="probabilities", cost_ratio=20.0)
     # Confident but catastrophic-if-wrong case ranks first.
     assert queue[0]["index"] == 0
     assert queue[0]["ordering"] == "expected_loss"
     assert "uncalibrated" in queue[0]["caveat"]
     with pytest.raises(ValueError, match="order"):
-        review_queue(cases, order="recency")
+        review_queue(cases, order="recency", ask_cost=1.0, cost_ratio=20.0)
 
 
 # -- assurance / overturns -------------------------------------------------------
@@ -334,7 +334,7 @@ def test_from_proba_requires_classes_and_validates():
 
 
 def test_threshold_decision_record_audit_and_gate():
-    result = audit_scalar_log(make_log(), incumbent_threshold=0.75)
+    result = audit_scalar_log(make_log(), incumbent_threshold=0.75, cost_ratio=20.0, answer_reliability=1.0)
     record = threshold_decision_record(
         result, owner="review-team", date="2026-12-30",
         version="0.6.0")
@@ -343,7 +343,7 @@ def test_threshold_decision_record_audit_and_gate():
     assert "Discrimination: earned" in record
     assert "review-team" in record
 
-    gate = Gate(score_type="probabilities")
+    gate = Gate(score_type="probabilities", cost_ratio=20.0, answer_reliability=1.0)
     cases = [[0.9, 0.1], [0.55, 0.45]] * 50
     gold = [0, 1] * 50
     with warnings.catch_warnings():
@@ -353,7 +353,7 @@ def test_threshold_decision_record_audit_and_gate():
     assert "Signal: margin" in gate_record
     assert "cost ratio 20" in gate_record
     with pytest.raises(ValueError, match="fitted Gate"):
-        threshold_decision_record(Gate())
+        threshold_decision_record(Gate(cost_ratio=20.0, answer_reliability=1.0))
 
 
 def test_cli_audit(tmp_path, capsys):
@@ -366,6 +366,7 @@ def test_cli_audit(tmp_path, capsys):
     queue_out = tmp_path / "queue.csv"
     record_out = tmp_path / "record.md"
     code = main(["audit", str(path), "--incumbent", "0.75",
+                 "--cost-ratio", "20", "--answer-reliability", "1",
                  "--queue-out", str(queue_out),
                  "--decision-record", str(record_out)])
     assert code == 0
@@ -397,7 +398,7 @@ def test_audit_queue_and_assurance_prefer_unknown_rows():
         rows.append({"id": "u-%d" % i, "score": 0.95,
                      "correct": "", "error_cost": 100,
                      "ask_cost": 1})
-    result = audit_scalar_log(rows, incumbent_threshold=0.75)
+    result = audit_scalar_log(rows, incumbent_threshold=0.75, cost_ratio=20.0, answer_reliability=1.0)
     assert "unknown-correctness" in result["queue_basis"]
     assert "unknown-correctness" in result["assurance_basis"]
     assert result["assurance_sample"]
@@ -409,12 +410,12 @@ def test_review_queue_expected_loss_validation():
     cases = [[0.9, 0.1], [0.6, 0.4]]
     with pytest.raises(ValueError, match="limit or share"):
         review_queue(cases, limit=1, share=0.5,
-                     order="expected_loss")
+                     order="expected_loss", ask_cost=1.0, cost_ratio=20.0)
     with pytest.raises(ValueError):
-        review_queue(cases, limit=-1, order="expected_loss")
+        review_queue(cases, limit=-1, order="expected_loss", ask_cost=1.0, cost_ratio=20.0)
     with pytest.raises(ValueError, match="finite"):
         review_queue(cases, order="expected_loss",
-                     error_costs=[float("nan"), 1.0])
+                     error_costs=[float("nan"), 1.0], ask_cost=1.0, cost_ratio=20.0)
 
 
 def test_collapsed_confidence_range_and_numeric_labels():

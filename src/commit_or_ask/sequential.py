@@ -133,6 +133,7 @@ import random
 import warnings
 from dataclasses import dataclass, field
 
+from ._core import _price_label, _resolve_prices
 from .gate import (
     _as_finite_float,
     _as_list,
@@ -334,16 +335,35 @@ class SequentialGate:
     estimated_error_weights / estimated_error_thresholds are
     exposed the same way. Weights come only from the calibration
     episodes passed to fit().
+
+    No silent prices (breaking change): cost_ratio and
+    answer_reliability have no defaults -- a reliability of 1.0
+    (asking always resolves the step) is a price-like
+    assumption, not a fact. Pass both explicitly, or pass
+    illustrative_prices=True to use the labelled illustrative
+    cost_ratio=20 / answer_reliability=1.0; assumed values are
+    recorded on self.prices_assumed / self.illustrative_prices
+    and labelled in fit_info and evaluate_sequential() /
+    compare_policies_simulated() results, which also echo the
+    answer_reliability in force either way. (decide_step
+    returns the action string only; read the reliability and
+    label off the gate / fit_info.)
     """
 
     _INVALIDATING = ("signal", "cost_ratio", "propagation",
                      "answer_reliability", "score_type", "top_k",
                      "damage_estimator")
 
-    def __init__(self, signal="margin", cost_ratio=20.0,
-                 propagation=0.5, answer_reliability=1.0,
+    def __init__(self, signal="margin", cost_ratio=None,
+                 propagation=0.5, answer_reliability=None,
                  score_type="logits", top_k=None,
-                 damage_estimator="adjusted_cumulative"):
+                 damage_estimator="adjusted_cumulative",
+                 illustrative_prices=False):
+        prices, assumed = _resolve_prices(
+            {"cost_ratio": (cost_ratio, 20.0),
+             "answer_reliability": (answer_reliability, 1.0)},
+            illustrative_prices=illustrative_prices,
+            door="SequentialGate")
         self.ask_budget = None
         self.independent_threshold = None
         self.allocated_thresholds = {}   # steps_remaining -> threshold
@@ -358,12 +378,15 @@ class SequentialGate:
         self.fit_info = {}
         self.warnings = []
         self.signal = signal
-        self.cost_ratio = cost_ratio
+        self.cost_ratio = prices["cost_ratio"]
         self.propagation = propagation
-        self.answer_reliability = answer_reliability
+        self.answer_reliability = prices["answer_reliability"]
         self.score_type = score_type
         self.top_k = top_k
         self.damage_estimator = damage_estimator
+        self.prices_assumed = assumed
+        self.illustrative_prices = bool(assumed)
+        self._illustrative_opt_in = bool(illustrative_prices)
 
     def __setattr__(self, name, value):
         if name in self._INVALIDATING:
@@ -389,6 +412,15 @@ class SequentialGate:
             if (old is not sentinel and old != value
                     and self.ask_budget is not None):
                 self._clear_fitted()
+            assumed = self.__dict__.get("prices_assumed")
+            if assumed and name in assumed:
+                # Explicit assignment declares that price; it is
+                # no longer an assumed illustrative one.
+                assumed = dict(assumed)
+                del assumed[name]
+                super().__setattr__("prices_assumed", assumed)
+                super().__setattr__("illustrative_prices",
+                                    bool(assumed))
         else:
             super().__setattr__(name, value)
 
@@ -707,6 +739,7 @@ class SequentialGate:
             "answer_reliability": self.answer_reliability,
             "top_k": self.top_k,
             "damage_estimator": self.damage_estimator,
+            **_price_label(getattr(self, "prices_assumed", {})),
         }
         return self
 
@@ -969,6 +1002,8 @@ def evaluate_sequential(gate, episodes, n_boot=1000, seed=0):
                         "matched-rate policy"),
         "propagation": gate.propagation,
         "cost_ratio": gate.cost_ratio,
+        "answer_reliability": gate.answer_reliability,
+        **_price_label(getattr(gate, "prices_assumed", {})),
         "policies": summary,
         "delta_vs_never_ask": delta_vs_never,
         "allocated_vs_independent": paired(
@@ -1137,7 +1172,11 @@ def simulate_policy(gate, latent, policy, contamination=0.6, seed=0):
                 loss += gate.cost_ratio
                 level += 1
         results.append({"loss": loss, "asks": asks,
-                        "wrong_commits": wrong, "n_steps": total})
+                        "wrong_commits": wrong, "n_steps": total,
+                        "answer_reliability":
+                            gate.answer_reliability,
+                        **_price_label(getattr(
+                            gate, "prices_assumed", {}))})
     return results
 
 
@@ -1178,9 +1217,12 @@ def compare_policies_simulated(gate, latent, contamination=0.6,
 
     return {
         "synthetic": True,
+        **_price_label(getattr(gate, "prices_assumed", {})),
         "n_episodes": n_ep,
         "contamination": contamination,
         "ask_budget": gate.ask_budget,
+        "cost_ratio": gate.cost_ratio,
+        "answer_reliability": gate.answer_reliability,
         "achieved_ask_rates": {
             policy: summary[policy]["ask_rate"]
             for policy in summary},

@@ -68,6 +68,7 @@ report = calibrate_perturbation(
     cal_inputs, cal_gold,    # labelled cases
     kind="mixed", n_samples=5, seed=0,
     call_cost_in_asks=0.05,  # price the extra calls
+    cost_ratio=20, answer_reliability=1.0,
 )
 print(markdown_perturbation_report(report))
 rec = report["recommendation"]   # weakest usable strength, or floor

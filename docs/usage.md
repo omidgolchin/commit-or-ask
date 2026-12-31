@@ -14,8 +14,8 @@ known) and run:
 
 ```bash
 pip install git+https://github.com/omidgolchin/commit-or-ask
-commit-or-ask evaluate logged.csv --budget 0.10
-commit-or-ask report logged.csv --cost-ratio 20 --out report.md
+commit-or-ask evaluate logged.csv --budget 0.10 --cost-ratio 20 --answer-reliability 1
+commit-or-ask report logged.csv --cost-ratio 20 --answer-reliability 1 --out report.md
 ```
 
 Read the report's delta_L (loss saved vs always committing, with
@@ -38,7 +38,7 @@ that is a finding, not a failure of the tool.
   labels may be a flat shared list or per-case lists, case_id
   and context payload travel into the export.
 - `uncertainty_curve(cases)` -- flag-share cuts, no threshold.
-- `quick_report("logged.csv")` -- full report with gold, triage
+- `quick_report("logged.csv", cost_ratio=20, answer_reliability=1.0)` -- full report with gold, triage
   report without; never an invented delta_L.
 - `wrap_predict(predict, sink="scores.jsonl")` -- log scores from
   the existing call site, return value unchanged.
@@ -50,7 +50,7 @@ errors is unknown until ranked cases are labelled.
 ## No scores? Score-free mode
 `BlackBoxSampler(predict, n_samples=5, perturb=..., call_cost_in_asks=...)`
 resamples a label-only system; `from_agreement` turns vote counts
-into gate cases (`Gate(score_type="probabilities")`, or
+into gate cases (`Gate(score_type="probabilities", cost_ratio=20, answer_reliability=1.0)`, or
 `candidate="first"` + `score_type="scores"` to gate the original
 answer). Extra calls are priced in ask units; read `net_delta_l`,
 not gross. Deterministic + identical inputs = unanimous = no
@@ -67,7 +67,7 @@ usable strength — or an honest no-signal floor. Guide:
 `from_ranked_sets(scores, gold_sets=..., labels=..., k=2)` (or
 `committed_sets=[...]` for emitted plans/tag sets) builds
 `SetCase`s; `SetGate(signal="coverage", loss="missing",
-cost_ratio=20)` fits price/budget doors on calibration sets and
+cost_ratio=20, answer_reliability=1.0)` fits price/budget doors on calibration sets and
 `evaluate_setvalued` reports delta_L vs always-commit and vs a
 random gate at the matched ask rate, wrong sets per 100, and
 mean missing/false members. Declare the loss mode first:

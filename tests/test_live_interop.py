@@ -43,7 +43,7 @@ def test_live_crepes_prediction_sets_and_pvalues():
     result = from_prediction_sets(
         [list(map(bool, row)) for row in sets],
         labels=["a", "b", "c"], scores=test_probs,
-        gold=["a", "b", "b"])
+        gold=["a", "b", "b"], cost_ratio=20.0)
     assert [r["action"] for r in result.rows] == \
         ["commit", "ask", "commit"]
     assert result.summary["wrong_singleton_rate"] == 0.0

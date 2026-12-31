@@ -110,7 +110,7 @@ pricing.
 
 ## Sensitivity and break-even
 
-`sensitivity_curves(cal, cal_gold, test, test_gold)` refits
+`sensitivity_curves(cal, cal_gold, test, test_gold, cost_ratios=[5, 20, 100])` refits
 the threshold at each (cost_ratio, answer_reliability) cell
 and measures ΔL on test, with break-even crossings
 interpolated between grid points (log scale for cost ratio),

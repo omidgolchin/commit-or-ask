@@ -17,7 +17,7 @@ Before wiring anything live, audit the constant you run today on
 the log you already have — see [audit.md](audit.md):
 
 ```bash
-commit-or-ask audit log.csv --incumbent 0.75 \
+commit-or-ask audit log.csv --incumbent 0.75 --cost-ratio 20 --answer-reliability 1 \
     --queue-out queue.csv --decision-record record.md
 ```
 
@@ -31,7 +31,7 @@ candidate scores when you have them, or audit the scalar first:
 from commit_or_ask import Gate
 
 gate = Gate(signal="margin", score_type="probabilities",
-            cost_ratio=20)
+            cost_ratio=20, answer_reliability=1.0)
 gate.fit(calibration_cases, calibration_gold)  # logged scores+gold
 
 def route(state):
@@ -54,7 +54,7 @@ from fastapi import FastAPI
 from commit_or_ask import Gate
 
 app = FastAPI()
-gate = Gate(score_type="probabilities", cost_ratio=20)
+gate = Gate(score_type="probabilities", cost_ratio=20, answer_reliability=1.0)
 gate.fit(calibration_cases, calibration_gold)
 
 @app.post("/classify")
@@ -83,7 +83,7 @@ from commit_or_ask import Gate, from_label_scores
 output = pipe(texts, top_k=None)   # full distribution survives
 cases, gold, labels, groups = from_label_scores(
     output, gold=true_labels, complete=True)
-gate = Gate(score_type="probabilities", cost_ratio=20)
+gate = Gate(score_type="probabilities", cost_ratio=20, answer_reliability=1.0)
 gate.fit(cases, gold)
 ```
 
@@ -108,7 +108,8 @@ from commit_or_ask import (
 parsed = from_scalar_log("predictions.csv")  # id,score,correct,...
 queue = expected_loss_queue(
     parsed["rows"], calibration_rows=parsed["rows"],
-    threshold=0.75, limit=200)
+    threshold=0.75, limit=200, cost_ratio=20,
+    answer_reliability=1.0)
 sample = assurance_sample(parsed["rows"], threshold=0.75,
                           n=100, seed=0)
 # Import queue + sample as tasks; label; track_overturns(sample,
@@ -125,7 +126,8 @@ through the interop adapter, then price singleton commits:
 from commit_or_ask import from_prediction_sets
 
 result = from_prediction_sets(prediction_sets, labels=classes,
-                              gold=true_labels)
+                              gold=true_labels, cost_ratio=20,
+                              answer_reliability=1.0)
 # result: singleton commits, empty/multi asks, empirical
 # coverage, SetGate-ready cases. Marginal conformal coverage
 # does not transfer to the auto-committed subset -- the adapter
@@ -140,7 +142,7 @@ layer. A plugin router can defer by priced loss instead:
 ```python
 from commit_or_ask import CascadeGate, evaluate_cascade
 
-gate = CascadeGate(cost_ratio=20)  # cheap commits, expensive rest
+gate = CascadeGate(cost_ratio=20, defer_cost=1, cheap_cost=0, latency_price=0, cheap_latency=0, expensive_latency=0)  # cheap commits, expensive rest
 gate.fit([{"cheap_scores": c, "expensive_scores": e, "gold": g}
           for c, e, g in calibration])
 decision = gate.decide({"cheap_scores": cheap_scores,
@@ -175,7 +177,7 @@ against inspect_ai.
 from commit_or_ask import Gate, ask_rate_report
 
 gate = Gate(signal="margin", score_type="probabilities",
-            cost_ratio=20)
+            cost_ratio=20, answer_reliability=1.0)
 gate.fit(calibration_cases, calibration_gold)
 decisions = []
 

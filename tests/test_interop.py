@@ -22,16 +22,16 @@ def test_mapie_3d_sets_alpha_index():
     out = from_prediction_sets(sets, LABELS, alpha_index=0,
                                gold=["cat", "fox"],
                                scores=[[0.7, 0.2, 0.1],
-                                       [0.1, 0.5, 0.4]])
+                                       [0.1, 0.5, 0.4]], cost_ratio=20.0)
     assert [r["action"] for r in out.rows] == ["commit", "ask"]
     assert out.rows[1]["question"] == "dog or fox?"
     assert out.summary["empirical_coverage"] == 1.0
     assert out.summary["ask_rate"] == 0.5
     assert len(out.set_cases) == 2
-    out1 = from_prediction_sets(sets, LABELS, alpha_index=1)
+    out1 = from_prediction_sets(sets, LABELS, alpha_index=1, cost_ratio=20.0)
     assert out1.rows[0]["size"] == 2
     with pytest.raises(ValueError, match="alpha_index"):
-        from_prediction_sets(sets, LABELS, alpha_index=5)
+        from_prediction_sets(sets, LABELS, alpha_index=5, cost_ratio=20.0)
 
 
 def test_crepes_binary_and_label_sets():
@@ -43,15 +43,15 @@ def test_crepes_binary_and_label_sets():
     assert out.summary["empty_rate"] == pytest.approx(1 / 3)
     assert out.summary["empirical_coverage"] == pytest.approx(1 / 3)
     labelled = from_prediction_sets(
-        [["cat"], ["dog", "fox"]], LABELS)
+        [["cat"], ["dog", "fox"]], LABELS, cost_ratio=20.0)
     assert labelled.rows[1]["set"] == ["dog", "fox"]
 
 
 def test_prediction_sets_validation():
     with pytest.raises(ValueError, match="duplicate"):
-        from_prediction_sets([[1, 0]], ["a", "a"])
+        from_prediction_sets([[1, 0]], ["a", "a"], cost_ratio=20.0)
     with pytest.raises(ValueError, match="not among labels"):
-        from_prediction_sets([["zebra"]], LABELS)
+        from_prediction_sets([["zebra"]], LABELS, cost_ratio=20.0)
 
 
 def test_conformal_pvalues_to_gate():
@@ -59,7 +59,7 @@ def test_conformal_pvalues_to_gate():
         [[0.9, 0.05, 0.02], [0.4, 0.35, 0.3]], LABELS,
         gold=["cat", "dog"])
     cases, gold, labels, groups = result
-    gate = Gate(score_type="scores", cost_ratio=5)
+    gate = Gate(score_type="scores", cost_ratio=5, answer_reliability=1.0)
     gate.fit(cases * 20, gold * 20)
     assert gate.decide(cases[0]).action in ("commit", "ask")
     with pytest.raises(ValueError, match=r"outside \[0, 1\]"):
@@ -102,7 +102,7 @@ def test_drift_verdict_alibi_and_evidently():
 def test_active_learning_indices_and_modal_strategy():
     cases = [[0.99, 0.01], [0.55, 0.45], [0.8, 0.2]] * 10
     gold = [0, 0, 0] * 10
-    gate = Gate(score_type="probabilities", cost_ratio=20)
+    gate = Gate(score_type="probabilities", cost_ratio=20, answer_reliability=1.0)
     gate.fit(cases, gold)
     indices, rows = active_learning_indices(gate, cases, 3)
     assert len(indices) == 3 and rows[0]["index"] == indices[0]
@@ -120,7 +120,7 @@ def test_active_learning_indices_and_modal_strategy():
 def test_attach_explanations_shap_and_lime_shapes():
     rows = review_queue([[0.55, 0.45], [0.9, 0.1]],
                         labels=["a", "b"],
-                        case_ids=["c1", "c2"])
+                        case_ids=["c1", "c2"], ask_cost=1.0, cost_ratio=20.0)
     out = attach_explanations(
         rows, {"c1": [0.1, -0.8, 0.3],
                "c2": [("age", 0.2), ("income", -0.5)]},

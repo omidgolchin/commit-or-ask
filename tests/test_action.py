@@ -6,7 +6,9 @@ from commit_or_ask.action import (
 
 def case(**kw):
     base = dict(scores=[0.6, 0.4], labels=["A", "B"],
-                wrong_costs=[0, 50], ask_cost=1.0, stop_cost=3.0)
+                wrong_costs=[0, 50], ask_cost=1.0, stop_cost=3.0,
+                operator_reliability=1.0, escalate_reliability=1.0,
+                delay_cost_per_s=0.0, ask_latency_s=0.0, escalate_latency_s=0.0)
     base.update(kw)
     return ActionCase(**base)
 
@@ -72,13 +74,13 @@ def test_operator_reliability_residual():
 
 def test_no_costs_declared_raises():
     with pytest.raises(ValueError, match="declared"):
-        ActionGate().decide(ActionCase(scores=[0.6, 0.4]))
+        ActionGate().decide(ActionCase(scores=[0.6, 0.4], ask_cost=1.0, operator_reliability=1.0, escalate_reliability=1.0, delay_cost_per_s=0.0, ask_latency_s=0.0, escalate_latency_s=0.0))
 
 
 def test_cost_matrix():
     g = ActionGate(cost_matrix=[[0, 50], [5, 0]])
     d = g.decide(ActionCase(scores=[0.6, 0.4], ask_cost=1,
-                            stop_cost=3))
+                            stop_cost=3, operator_reliability=1.0, escalate_reliability=1.0, delay_cost_per_s=0.0, ask_latency_s=0.0, escalate_latency_s=0.0))
     assert d.action == "ask"
 
 

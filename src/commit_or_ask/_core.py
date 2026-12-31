@@ -60,6 +60,123 @@ def _validate_price(value, name):
     return out
 
 
+def _resolve_prices(specs, illustrative_prices=False, door=""):
+    """Resolve declared prices: no silent prices (breaking change).
+
+    specs: {name: (value, illustrative_default)}. A value of None
+    means the caller did not declare that price. Missing prices
+    raise unless illustrative_prices=True, in which case the old
+    defaults are used and recorded as assumed, so every output
+    can label them illustrative instead of presenting an invented
+    price as the caller's. Returns (values, assumed): values maps
+    every name to the price to use; assumed maps only the names
+    filled from illustrative defaults to those defaults ({} when
+    every price was declared explicitly).
+    """
+    values = {}
+    assumed = {}
+    missing = []
+    for name, (value, default) in specs.items():
+        if value is None:
+            if illustrative_prices:
+                values[name] = default
+                assumed[name] = default
+            else:
+                missing.append((name, default))
+        else:
+            values[name] = value
+    if missing:
+        names = ", ".join(name for name, _ in missing)
+        labelled = ", ".join(
+            "%s=%s" % (name, "%g" % default
+                       if isinstance(default, (int, float))
+                       and not isinstance(default, bool)
+                       else repr(default))
+            for name, default in missing)
+        where = " (%s)" % door if door else ""
+        raise ValueError(
+            "no silent prices%s: pass %s explicitly, or "
+            "illustrative_prices=True to use labelled "
+            "illustrative %s" % (where, names, labelled))
+    return values, assumed
+
+
+def _price_label(assumed):
+    """Output label for assumed prices: spread into result dicts,
+    Decision provenance/detail, and fit_info so an illustrative
+    price is never presented as a declared one."""
+    assumed = dict(assumed or {})
+    return {"illustrative_prices": bool(assumed),
+            "prices_assumed": assumed}
+
+
+def _resolve_per_case_costs(error_costs, ask_costs, known,
+                            cost_ratio, illustrative_prices=False,
+                            door=""):
+    """Resolve per-case error/ask costs: no silent numeraire mixing.
+
+    known: per-case mask (True where gold is known, so the case
+    actually prices a threshold/loss). Returns (errors, asks,
+    assumed) as full-length lists, or (None, None, {}) when
+    neither side was supplied (the caller then prices in ask
+    units from its declared cost_ratio -- a declared numeraire,
+    not a fill).
+
+    When either side is supplied, the other side must be
+    supplied too, complete on known-gold cases: filling a
+    missing error cost with cost_ratio or a missing ask cost
+    with 1 would silently mix the caller's units (say dollars)
+    with ask units. Missing sides/entries raise unless
+    illustrative_prices=True, which fills error=cost_ratio /
+    ask=1 and records the filled side in assumed
+    ({"error_costs": cost_ratio} / {"ask_costs": 1.0}) so
+    outputs label it. None entries on unknown-gold cases never
+    price anything, so they do not count as missing (the spine
+    sweep's rule); they are filled with the same defaults for
+    alignment only. Supplied entries are validated as
+    non-negative finite prices.
+    """
+    if error_costs is None and ask_costs is None:
+        return None, None, {}
+    known = list(known)
+    sides = {}
+    for name, costs in (("error_costs", error_costs),
+                        ("ask_costs", ask_costs)):
+        if costs is None:
+            sides[name] = None
+            continue
+        costs = list(costs)
+        if len(costs) != len(known):
+            raise ValueError("%s must align with cases" % name)
+        sides[name] = [
+            None if value is None
+            else _validate_price(value, name) for value in costs]
+    defaults = {"error_costs": float(cost_ratio),
+                "ask_costs": 1.0}
+    specs = {}
+    for name, costs in sides.items():
+        missing = costs is None or any(
+            value is None and is_known
+            for value, is_known in zip(costs, known))
+        if missing:
+            specs[name] = (None, defaults[name])
+    _, assumed = _resolve_prices(
+        specs, illustrative_prices=illustrative_prices,
+        door=("%s per-case costs; filling only one side would "
+              "mix numeraires" % door) if door else
+        "per-case costs; filling only one side would mix "
+        "numeraires")
+    resolved = {}
+    for name, costs in sides.items():
+        if costs is None:
+            resolved[name] = [defaults[name]] * len(known)
+        else:
+            resolved[name] = [
+                defaults[name] if value is None else value
+                for value in costs]
+    return resolved["error_costs"], resolved["ask_costs"], assumed
+
+
 def _validate_reliability(value, name="answer_reliability"):
     out = _as_finite_float(value, name)
     if not 0.0 <= out <= 1.0:

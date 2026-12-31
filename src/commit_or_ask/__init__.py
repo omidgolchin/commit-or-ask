@@ -6,10 +6,10 @@ imports no submodule, so ``import commit_or_ask`` stays cheap and
 defines Gate. Submodules themselves (``commit_or_ask.gate`` and
 friends) are reachable as attributes too, and load on first use.
 
-The priced door: ``Gate`` defaults to ``cost_ratio=20.0`` -- one
-wrong commit is priced as twenty asks. That default is a price
-you are choosing, not a measured constant; pass your own ratio
-(or a budget/ceiling door) when twenty is not your price.
+No silent prices (0.9.0, breaking): every priced door requires
+its costs explicitly, or ``illustrative_prices=True`` to use the
+old defaults (e.g. ``cost_ratio=20``) labelled as assumed in
+every verdict/output (``illustrative_prices``/``prices_assumed``).
 """
 
 from importlib import import_module as _import_module
@@ -20,7 +20,7 @@ from importlib import import_module as _import_module
 # under `if TYPE_CHECKING:` below.
 TYPE_CHECKING = False
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 # name -> submodule that defines it. Every public name lives in
 # exactly one submodule; keep this table and __all__ in step.

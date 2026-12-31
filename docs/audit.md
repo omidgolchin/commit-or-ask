@@ -37,8 +37,8 @@ t-103,0.87,,commit,20,1
 ## Run it
 
 ```bash
-commit-or-ask audit log.csv --incumbent 0.75
-commit-or-ask audit log.csv --incumbent 75 --cost-ratio 20 \
+commit-or-ask audit log.csv --incumbent 0.75 --cost-ratio 20 --answer-reliability 1
+commit-or-ask audit log.csv --incumbent 75 --cost-ratio 20 --answer-reliability 1 \
     --queue-out queue.csv --decision-record record.md
 ```
 
@@ -46,7 +46,7 @@ commit-or-ask audit log.csv --incumbent 75 --cost-ratio 20 \
 from commit_or_ask import audit_scalar_log, markdown_audit_report
 
 result = audit_scalar_log("log.csv", incumbent_threshold=0.75,
-                          cost_ratio=20)
+                          cost_ratio=20, answer_reliability=1.0)
 print(result["recommendation"])
 print(markdown_audit_report(result))
 ```

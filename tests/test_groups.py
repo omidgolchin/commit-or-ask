@@ -27,7 +27,7 @@ def test_group_thresholds_protect_hard_group():
                                signal="top1",
                                score_type="probabilities")
     assert fit["thresholds"]["hard"] >= fit["thresholds"]["easy"]
-    out = evaluate_group_gate(fit, cases, gold, groups)
+    out = evaluate_group_gate(fit, cases, gold, groups, cost_ratio=20.0)
     assert out["group_thresholds"]["worst_group_wrong_rate"] <= \
         out["single_threshold"]["worst_group_wrong_rate"] + 1e-9
 
@@ -50,7 +50,7 @@ def test_unseen_group_reported():
     fit = fit_group_thresholds(cases, gold, groups, ceiling=0.05,
                                signal="top1",
                                score_type="probabilities")
-    out = evaluate_group_gate(fit, [[0.9, 0.1]], [0], ["new-site"])
+    out = evaluate_group_gate(fit, [[0.9, 0.1]], [0], ["new-site"], cost_ratio=20.0)
     assert out["unseen_groups_got_overall"] == ["new-site"]
 
 

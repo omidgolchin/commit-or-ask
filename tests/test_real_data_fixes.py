@@ -91,7 +91,7 @@ def test_threshold_sweep_matches_brute_force():
 def test_fit_evaluate_compare_at_scale_shape():
     cal_c, cal_g = make_cases(800, seed=3)
     test_c, test_g = make_cases(800, seed=4)
-    gate = Gate(cost_ratio=20).fit(
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(
         cal_c, cal_g, cost_ratios=[5, 20, 100], ask_budget=0.1,
         selective_risk_ceiling=0.05, wrong_commit_ceiling=0.02)
     result = evaluate(gate, test_c, test_g, n_boot=200,
@@ -99,7 +99,7 @@ def test_fit_evaluate_compare_at_scale_shape():
     assert result["auroc"] == pytest.approx(
         auroc(gate, test_c, test_g))
     compared = compare_signals(cal_c, cal_g, test_c, test_g,
-                               n_boot=100)
+                               n_boot=100, cost_ratio=20.0, answer_reliability=1.0)
     assert compared["signals"]["margin"]["auroc_ci"] is not None
 
 
@@ -128,7 +128,7 @@ FLAT = ["a", "b", "c"]
 def test_flat_labels_broadcast_everywhere():
     assert triage(CASES, labels=FLAT)[0]["label"] in FLAT
     assert flag_cases(CASES, labels=FLAT, share=0.34)[0]["label"]
-    rows = review_queue(CASES, labels=FLAT, limit=2)
+    rows = review_queue(CASES, labels=FLAT, limit=2, ask_cost=1.0, cost_ratio=20.0)
     assert all(r["labels"] == FLAT for r in rows)
     # Per-case shape still works, mixed with None.
     rows = triage(CASES, labels=[FLAT, None, FLAT])
@@ -150,12 +150,12 @@ def test_labels_error_hints_both_shapes():
 def test_quick_report_flat_labels_not_silently_ignored():
     cases, gold = make_cases(200, seed=5, k=3)
     text = quick_report(cases, gold=gold, labels=["x", "y", "z"],
-                        n_boot=10)
+                        n_boot=10, cost_ratio=20.0, answer_reliability=1.0)
     assert "Candidates: x, y, z" in text
     with pytest.raises(ValueError, match="flat shared"):
         quick_report(cases, gold=gold, labels=["x", "y"],
-                     n_boot=10)
-    text = quick_report(CASES, labels=FLAT)
+                     n_boot=10, cost_ratio=20.0, answer_reliability=1.0)
+    text = quick_report(CASES, labels=FLAT, cost_ratio=20.0, answer_reliability=1.0)
     assert "a or b" in text or "b or c" in text or "a or c" in text
 
 
@@ -216,18 +216,18 @@ def test_review_queue_contexts_in_exports(tmp_path):
                 "claim three"]
     rows = review_queue(CASES, labels=FLAT, limit=3,
                         case_ids=["i1", "i2", "i3"],
-                        contexts=contexts)
+                        contexts=contexts, ask_cost=1.0, cost_ratio=20.0)
     assert {r["context"] if isinstance(r["context"], str)
             else r["context"]["claim"] for r in rows}
     for name in ("q.csv", "q.jsonl", "q.md"):
         path = tmp_path / name
         review_queue(CASES, labels=FLAT, limit=3,
                      case_ids=["i1", "i2", "i3"],
-                     contexts=contexts, out=str(path))
+                     contexts=contexts, out=str(path), ask_cost=1.0, cost_ratio=20.0)
         text = path.read_text()
         assert "claim" in text and "i1" in text or "i2" in text
     with pytest.raises(ValueError, match="contexts"):
-        review_queue(CASES, contexts="one string")
+        review_queue(CASES, contexts="one string", ask_cost=1.0, cost_ratio=20.0)
 
 
 # -- 4. degeneracy warnings -------------------------------------------------
@@ -238,7 +238,7 @@ def test_priced_always_ask_flagged_and_warned():
     gold = [0, 0] * 50  # 50% error, margin tiny
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        gate = Gate(cost_ratio=20).fit(cases, gold)
+        gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cases, gold)
     info = gate.threshold_info["cost_ratio=20"]
     assert info["always_ask"] is True
     assert info["ask_rate"] == 1.0
@@ -254,7 +254,7 @@ def test_escalation_dominated_tier_warns():
     cases, gold = make_cases(400, seed=7)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        gate = EscalationGate().fit(cases, gold)  # defaults
+        gate = EscalationGate(cost_ratio=20.0, ask_price=1.0, escalate_price=5.0, answer_reliability=1.0, escalate_reliability=1.0).fit(cases, gold)  # defaults
     assert gate.dominated_tier == "escalate"
     assert gate.fit_rates["escalate"] == 0.0
     assert any("dominated" in str(w.message) for w in caught)
@@ -262,7 +262,7 @@ def test_escalation_dominated_tier_warns():
     assert result["dominated_tier"] == "escalate"
     assert result["degeneracy"]
     # Cheaper escalate flips domination onto ask.
-    gate2 = EscalationGate(ask_price=5.0, escalate_price=1.0)
+    gate2 = EscalationGate(ask_price=5.0, escalate_price=1.0, cost_ratio=20.0, answer_reliability=1.0, escalate_reliability=1.0)
     assert gate2.dominated_tier == "ask"
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -274,7 +274,7 @@ def test_escalation_dominated_tier_warns():
 
 def test_markdown_context_string_is_one_block():
     cases, gold = make_cases(200, seed=8)
-    gate = Gate().fit(cases, gold)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold)
     result = evaluate(gate, cases, gold, n_boot=0)
     text = markdown_report(result, context="one line of context")
     assert "one line of context" in text
@@ -291,7 +291,7 @@ def test_markdown_context_string_is_one_block():
 
 def test_grouped_bootstrap_unit_and_n_groups_in_markdown():
     cases, gold = make_cases(400, seed=9)
-    gate = Gate().fit(cases, gold)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold)
     groups = ["topic-%d" % (i % 4) for i in range(400)]
     text = build_report(gate, cases, gold, groups=groups,
                         n_boot=50)
@@ -339,7 +339,7 @@ def test_cli_grouped_split_warns_and_names_groups(tmp_path, capsys):
     write_logged_scores(
         cases, gold, FLAT, str(path),
         groups=["World", "Sports", "Business", "SciTech"] * 50)
-    assert cli_main(["evaluate", str(path), "--n-boot", "10"]) == 0
+    assert cli_main(["evaluate", str(path), "--cost-ratio", "20", "--answer-reliability", "1", "--n-boot", "10"]) == 0
     captured = capsys.readouterr()
     assert "split unit" in captured.err
     assert "split unit" in captured.out
@@ -351,7 +351,7 @@ def test_quick_report_grouped_split_warns_and_names():
     cases, gold = make_cases(200, seed=11, k=3)
     groups = ["short", "long"] * 100
     text = quick_report(cases, gold=gold, groups=groups,
-                        labels=FLAT, n_boot=10)
+                        labels=FLAT, n_boot=10, cost_ratio=20.0, answer_reliability=1.0)
     assert "WARNING: group is the split unit" in text
     assert "Calibration groups (1):" in text
     assert "Test groups (1):" in text
@@ -487,7 +487,7 @@ def test_scores_type_raw_margin_no_probability_warning():
     # Same data as logits warns (the AG News false positive).
     codes = [n["code"] for n in check_scores(cosines, gold)]
     assert "looks_like_probabilities" in codes
-    gate = Gate(score_type="scores", cost_ratio=20)
+    gate = Gate(score_type="scores", cost_ratio=20, answer_reliability=1.0)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         gate.fit(cosines, gold)
@@ -500,7 +500,7 @@ def test_scores_type_raw_margin_no_probability_warning():
 
 def test_reliability_sensitivity_rows():
     cases, gold = make_cases(400, seed=14)
-    gate = Gate(cost_ratio=20).fit(cases, gold)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cases, gold)
     result = evaluate(gate, cases, gold, n_boot=0)
     rows = result["reliability_sensitivity"]
     assert [r["answer_reliability"] for r in rows] == [1.0, 0.9, 0.8]

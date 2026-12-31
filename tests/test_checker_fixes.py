@@ -87,7 +87,7 @@ def _write_csv(path, n=400, seed=48):
 
 def test_cli_chosen_cost_ratio_shown_and_prices_budget(tmp_path, capsys):
     csv_path = _write_csv(tmp_path / "logged.csv")
-    assert cli_main(["evaluate", str(csv_path), "--cost-ratio", "7",
+    assert cli_main(["evaluate", str(csv_path), "--cost-ratio", "7", "--answer-reliability", "1",
                      "--budget", "0.10", "--n-boot", "50"]) == 0
     out = capsys.readouterr().out
     # Chosen ratio row present, budget row priced at it, stated.
@@ -107,14 +107,14 @@ def test_cli_doors_combine_and_clean_errors(tmp_path, capsys):
     assert cli_main(["evaluate", str(csv_path), "--budget", "0.10",
                      "--risk-ceiling", "0.05",
                      "--wrong-commit-ceiling", "0.05",
-                     "--cost-ratio", "7", "--n-boot", "20"]) == 0
+                     "--cost-ratio", "7", "--answer-reliability", "1", "--n-boot", "20"]) == 0
     out = capsys.readouterr().out
     for fragment in ("ask_budget=0.1", "selective_risk<=0.05",
                      "wrong_commit<=0.05", "| cost ratio 7 |"):
         assert fragment in out
     # Clean errors, no traceback: missing file, bad values.
     with pytest.raises(SystemExit) as excinfo:
-        cli_main(["evaluate", str(tmp_path / "nope.csv")])
+        cli_main(["evaluate", str(tmp_path / "nope.csv"), "--illustrative-prices"])
     assert excinfo.value.code == 2
     assert "not found" in capsys.readouterr().err
     for argv in (["evaluate", str(csv_path), "--cost-ratio", "-3"],
@@ -148,11 +148,11 @@ def test_topk_warning_all_signals_and_inflation():
 
 def test_topk_reachable_from_gate_fit_and_adapters_warn():
     cases, gold = make_cases(200, seed=1)
-    gate = Gate(top_k=2)
+    gate = Gate(top_k=2, cost_ratio=20.0, answer_reliability=1.0)
     with pytest.warns(UserWarning, match="truncated"):
         gate.fit(cases, gold)
     assert any("top_k" in n["code"] for n in gate.warnings)
-    gate2 = Gate()
+    gate2 = Gate(cost_ratio=20.0, answer_reliability=1.0)
     with pytest.warns(UserWarning, match="truncated"):
         gate2.fit(cases, gold, top_k=2)
     assert gate2.top_k == 2
@@ -218,16 +218,16 @@ def test_predict_proba_gold_not_in_classes_is_error():
 
 def test_gate_gold_validation():
     cases, gold = make_cases(100, seed=2)
-    gate = Gate().fit(cases, [float(g) for g in gold])  # integral floats
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, [float(g) for g in gold])  # integral floats
     assert gate.threshold is not None
     with pytest.raises(ValueError):
-        Gate().fit(cases, [99] * len(cases))
+        Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, [99] * len(cases))
     with pytest.raises(ValueError):
-        Gate().fit(cases, ["cand0"] * len(cases))
+        Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, ["cand0"] * len(cases))
     # NaN gold is unknown, not wrong.
     gold_nan = list(gold)
     gold_nan[:50] = [float("nan")] * 50
-    gate = Gate().fit(cases, gold_nan)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold_nan)
     assert gate.fit_info["n_unknown_excluded"] == 50
 
 
@@ -236,7 +236,7 @@ def test_gate_gold_validation():
 
 def test_refit_clears_stale_thresholds():
     cases, gold = make_cases(300, seed=3)
-    gate = Gate(cost_ratio=20).fit(cases, gold, cost_ratios=[5, 20],
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cases, gold, cost_ratios=[5, 20],
                                    ask_budget=0.1)
     assert "ask_budget=0.1" in gate.named_thresholds
     gate.fit(cases, gold)  # no budget door this time
@@ -255,12 +255,12 @@ def test_mutation_after_fit_invalidates():
     for attr, value in (("signal", "top1"), ("cost_ratio", 7.0),
                         ("score_type", "probabilities"),
                         ("answer_reliability", 0.8), ("top_k", 2)):
-        gate = Gate().fit(cases, gold)
+        gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold)
         setattr(gate, attr, value)
         assert gate.thresholds == {}, attr
         with pytest.raises(RuntimeError):
             gate.decide(cases[0])
-    gate = Gate().fit(cases, gold)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold)
     gate.signal = "margin"  # same value: no invalidation
     assert gate.thresholds
     with pytest.raises(ValueError):
@@ -268,11 +268,11 @@ def test_mutation_after_fit_invalidates():
     with pytest.raises(ValueError):
         gate.cost_ratio = float("nan")
     # Escalation and sequential gates behave the same way.
-    esc = EscalationGate().fit(cases, gold)
+    esc = EscalationGate(cost_ratio=20.0, ask_price=1.0, escalate_price=5.0, answer_reliability=1.0, escalate_reliability=1.0).fit(cases, gold)
     esc.ask_price = 2.0
     assert esc.ask_threshold is None
     cal = latent_to_episodes(make_latent_episodes(100, seed=5))
-    seq = SequentialGate().fit(cal)
+    seq = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(cal)
     seq.propagation = 0.0
     assert seq.ask_budget is None and seq.estimated_thresholds == {}
 
@@ -285,7 +285,7 @@ def test_budget_ties_undershoot_surfaced():
     # met by asking the tied group (that would be 0.5).
     cases = [[2.0, 0.0]] * 50 + [[0.1, 0.0]] * 50
     gold = [0] * 100
-    gate = Gate(cost_ratio=20).fit(cases, gold, ask_budget=0.4)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cases, gold, ask_budget=0.4)
     info = gate.threshold_info["ask_budget=0.4"]
     assert info["achieved_ask_rate"] <= 0.4
     assert info["budget_undershoot"] == pytest.approx(
@@ -298,7 +298,7 @@ def test_budget_ties_undershoot_surfaced():
 def test_ceiling_only_always_ask_flagged():
     cases = [[0.1, 0.0], [0.0, 0.1]] * 50
     gold = [1, 0] * 50  # top pick always wrong
-    gate = Gate().fit(cases, gold, wrong_commit_ceiling=0.0)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold, wrong_commit_ceiling=0.0)
     info = gate.threshold_info["wrong_commit<=0"]
     assert info["only_always_ask"] is True
     assert info["achieved_ask_rate"] == 1.0
@@ -323,7 +323,7 @@ def test_sequential_oracle_global_cap_and_achieved_rates():
         return eps
 
     from commit_or_ask import evaluate_sequential
-    gate = SequentialGate().fit(two_step(300, 7), ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(two_step(300, 7), ask_budget=0.15)
     result = evaluate_sequential(gate, two_step(300, 8), n_boot=20)
     oracle_rate = result["achieved_ask_rates"]["oracle"]
     assert 0.10 <= oracle_rate <= 0.15 + 1e-9
@@ -349,7 +349,7 @@ def test_shadow_prevented_is_reliability_expectation():
 
 def test_shadow_duplicate_none_and_deep_copy():
     cases, gold = make_cases(200, seed=10)
-    gate = Gate().fit(cases, gold)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold)
     shadow = ShadowGate(gate)
     shadow.observe(cases[0], case_id="a")
     with pytest.raises(ValueError, match="duplicate"):
@@ -376,10 +376,10 @@ def test_validation_prices_enums_and_lengths():
         with pytest.raises(ValueError):
             Gate(**kwargs)
     with pytest.raises(ValueError):
-        EscalationGate(ask_price=-1)
+        EscalationGate(ask_price=-1, cost_ratio=20.0, escalate_price=5.0, answer_reliability=1.0, escalate_reliability=1.0)
     with pytest.raises(ValueError):
-        EscalationGate(escalate_price=float("inf"))
-    gate = Gate().fit(cases, gold)
+        EscalationGate(escalate_price=float("inf"), cost_ratio=20.0, ask_price=1.0, answer_reliability=1.0, escalate_reliability=1.0)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold)
     with pytest.raises(ValueError):
         auroc(gate, cases, gold[:-1])
     with pytest.raises(ValueError):
@@ -387,9 +387,9 @@ def test_validation_prices_enums_and_lengths():
     with pytest.raises(ValueError):
         shift_check(gate, cases, gold[:-1], cases, gold)
     with pytest.raises(ValueError):
-        EscalationGate().fit(cases, gold).evaluate(cases, gold[:-1])
+        EscalationGate(cost_ratio=20.0, ask_price=1.0, escalate_price=5.0, answer_reliability=1.0, escalate_reliability=1.0).fit(cases, gold).evaluate(cases, gold[:-1])
     with pytest.raises(ValueError):
-        compare_signals(cases, gold[:-1], cases, gold)
+        compare_signals(cases, gold[:-1], cases, gold, cost_ratio=20.0, answer_reliability=1.0)
     with pytest.raises(ValueError):
         make_episode([[2.0, 0.0], [1.0, 0.0]], golds=[0])
     with pytest.raises(ValueError):
@@ -397,7 +397,7 @@ def test_validation_prices_enums_and_lengths():
     with pytest.raises(ValueError):
         evaluate(gate, cases, gold, n_boot=-1)
     with pytest.raises(ValueError):
-        compare_signals(cases, gold, cases, gold, n_boot=-5)
+        compare_signals(cases, gold, cases, gold, n_boot=-5, cost_ratio=20.0, answer_reliability=1.0)
     # n_boot=0 is the documented "no interval" switch.
     result = evaluate(gate, cases, gold, cost_ratios=[20], n_boot=0)
     assert result["by_cost_ratio"][20.0]["delta_L_ci"] is None
@@ -428,7 +428,7 @@ def test_check_scores_nan_negative_per_case_scale_and_row():
 def test_bootstrap_single_group_fallback_flagged():
     cal_c, cal_g = make_cases(300, seed=12)
     test_c, test_g = make_cases(300, seed=13)
-    gate = Gate().fit(cal_c, cal_g)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cal_c, cal_g)
     result = evaluate(gate, test_c, test_g, cost_ratios=[20],
                       groups=["only"] * 300, n_boot=50)
     assert result["bootstrap"]["single_group_fallback"] is True
@@ -442,7 +442,7 @@ def test_bootstrap_single_group_fallback_flagged():
 
 def test_group_report_includes_all_unknown_group():
     cases, gold = make_cases(200, seed=14)
-    gate = Gate().fit(cases, gold)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold)
     groups = ["known"] * 100 + ["mystery"] * 100
     gold2 = list(gold)
     gold2[100:] = [None] * 100
@@ -458,7 +458,7 @@ def test_group_report_includes_all_unknown_group():
 
 def test_shift_check_small_batch_caveat():
     cal_c, cal_g = make_cases(500, seed=15)
-    gate = Gate().fit(cal_c, cal_g)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cal_c, cal_g)
     result = shift_check(gate, cal_c, cal_g, cal_c[:10], cal_g[:10],
                          n_boot=100)
     assert result["small_batch"] is True
@@ -468,7 +468,7 @@ def test_shift_check_small_batch_caveat():
 def test_compare_signals_selection_bias_and_all_signals():
     cal_c, cal_g = make_cases(400, seed=16)
     test_c, test_g = make_cases(400, seed=17)
-    result = compare_signals(cal_c, cal_g, test_c, test_g, n_boot=100)
+    result = compare_signals(cal_c, cal_g, test_c, test_g, n_boot=100, cost_ratio=20.0, answer_reliability=1.0)
     assert "Selection bias" in result["note"]
     assert set(result["advantage_vs"]) == (
         set(result["signals"]) - {result["ranked_by_delta_L"][0]})
@@ -477,7 +477,7 @@ def test_compare_signals_selection_bias_and_all_signals():
             assert entry["ci"] is not None and entry["ci"][1] < 0
     with pytest.raises(ValueError):
         compare_signals(cal_c, cal_g, test_c, test_g,
-                        custom_signals={"margin": lambda s: 0.0})
+                        custom_signals={"margin": lambda s: 0.0}, cost_ratio=20.0, answer_reliability=1.0)
 
 
 def test_grouped_split_closer_to_target():
@@ -497,7 +497,7 @@ def test_grouped_split_closer_to_target():
 
 def test_named_threshold_docstring_format_and_decide_both():
     cases, gold = make_cases(200, seed=18)
-    gate = Gate().fit(cases, gold, ask_budget=0.10)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold, ask_budget=0.10)
     assert "ask_budget=0.1" in gate.named_thresholds  # %g format
     with pytest.raises(ValueError):
         gate.decide(cases[0], cost_ratio=20,
@@ -535,7 +535,7 @@ def test_from_jsonl_path_and_clean_errors(tmp_path):
 
 def test_report_markdown_escaping():
     cases, gold = make_cases(200, seed=19)
-    gate = Gate().fit(cases, gold)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold)
     result = evaluate(gate, cases, gold, cost_ratios=[20], n_boot=0)
     groups = group_report(gate, cases, gold,
                           ["a|b\nc"] * 100 + ["d"] * 100)
@@ -547,7 +547,7 @@ def test_report_markdown_escaping():
 
 def test_decide_step_default_estimated_and_validation():
     cal = latent_to_episodes(make_latent_episodes(200, seed=20))
-    gate = SequentialGate().fit(cal, ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(cal, ask_budget=0.15)
     action = gate.decide_step([5.0, -5.0], remaining=2)
     assert action == "commit" and isinstance(action, str)
     assert gate.decide_step([5.0, -5.0], remaining=2,
@@ -560,7 +560,7 @@ def test_decide_step_default_estimated_and_validation():
 
 def test_rank_label_next_and_worksheet_and_sample_size_validation():
     cases, gold = make_cases(200, seed=21)
-    gate = Gate().fit(cases, gold)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold)
     assert rank_label_next(gate, cases, limit=0) == []
     with pytest.raises(ValueError):
         rank_label_next(gate, cases, limit=-1)
@@ -593,7 +593,7 @@ def test_empty_latent_and_episode_errors():
     with pytest.raises(ValueError):
         latent_to_episodes([])
     cal = latent_to_episodes(make_latent_episodes(50, seed=22))
-    gate = SequentialGate().fit(cal)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(cal)
     with pytest.raises(ValueError):
         compare_policies_simulated(gate, [])
     with pytest.raises(ValueError):

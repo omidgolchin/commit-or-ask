@@ -32,6 +32,7 @@ Ask loss model: perfect resolution, flat ask cost in mean-loss reporting (ask=1,
 
 import warnings
 
+from ._core import _price_label, _resolve_prices
 from .gate import KNOWN_WRONG, signals, _validate_score_type
 
 GROUP_CAVEAT = (
@@ -39,6 +40,17 @@ GROUP_CAVEAT = (
     "held-out group rates; group definitions and permissibility "
     "are the caller's governance decision. Not a fairness "
     "certification."
+)
+
+# Echoed as ask_loss_model in every output: unlike Gate, this
+# module has no answer_reliability parameter, so mean-loss
+# reporting prices an ask as perfect resolution. Stated in the
+# result, not only in the module docstring, so a loss number
+# never travels without its ask model.
+ASK_LOSS_MODEL = (
+    "perfect resolution: ask=1, wrong commit=cost_ratio, asked "
+    "cases resolved (no answer_reliability parameter; an "
+    "unreliable answer would cost more than this model charges)"
 )
 
 
@@ -160,16 +172,32 @@ def fit_group_thresholds(cases, gold, groups, ceiling=0.02,
                                     "wrong_commit_rate": overall_wrong},
             "per_group": per_group, "small_groups": small,
             "ceiling": ceiling, "signal": signal,
-            "score_type": score_type, "caveat": GROUP_CAVEAT}
+            "score_type": score_type, "caveat": GROUP_CAVEAT,
+            "ask_loss_model": ASK_LOSS_MODEL,
+            # Threshold fitting itself uses no price.
+            **_price_label({})}
 
 
-def evaluate_group_gate(fit, cases, gold, groups, cost_ratio=20.0):
+def evaluate_group_gate(fit, cases, gold, groups, cost_ratio=None,
+                        illustrative_prices=False):
     """Held-out: per-group thresholds vs the single overall one.
 
     Reports overall/worst-group wrong-commit and ask rates and
     mean loss (ask=1, wrong commit=cost_ratio) for both policies,
-    and whether each group met the ceiling held-out.
+    and whether each group met the ceiling held-out. The loss
+    prices asks as perfect resolution (no reliability
+    parameter); the result echoes that as ask_loss_model.
+
+    No silent prices (breaking change): cost_ratio has no default.
+    Pass it explicitly, or pass illustrative_prices=True to use the
+    labelled illustrative cost_ratio=20; the result carries
+    illustrative_prices / prices_assumed either way.
     """
+    prices, assumed = _resolve_prices(
+        {"cost_ratio": (cost_ratio, 20.0)},
+        illustrative_prices=illustrative_prices,
+        door="evaluate_group_gate")
+    cost_ratio = float(prices["cost_ratio"])
     rows = _rows(cases, gold, groups, fit["signal"],
                  fit["score_type"])
 
@@ -219,4 +247,6 @@ def evaluate_group_gate(fit, cases, gold, groups, cost_ratio=20.0):
     return {"group_thresholds": grouped, "single_threshold": single,
             "ceiling": fit["ceiling"], "cost_ratio": cost_ratio,
             "unseen_groups_got_overall": unseen,
-            "caveat": GROUP_CAVEAT}
+            "caveat": GROUP_CAVEAT,
+            "ask_loss_model": ASK_LOSS_MODEL,
+            **_price_label(assumed)}

@@ -47,7 +47,7 @@ from commit_or_ask.staleness import age_weighted_cases
 cal_w = age_weighted_cases(cal_cases, cal_ages, half_life=30)   # days
 test_w = age_weighted_cases(test_cases, test_ages, half_life=30)
 gate = Gate(signal="margin", score_type="probabilities",
-            cost_ratio=20)
+            cost_ratio=20, answer_reliability=1.0)
 gate.fit(cal_w, cal_gold, ask_budget=0.10)
 result = evaluate(gate, test_w, test_gold,
                   threshold_names=["ask_budget=0.1"])
@@ -219,8 +219,10 @@ the future test period. All four functions live in
 ```python
 from commit_or_ask.staleness import drift_diagnosis, recalibration_plan
 
-diag = drift_diagnosis(cal_cases, cal_gold, recent_cases, recent_gold)
-plan = recalibration_plan(cal_cases, cal_gold, recent_cases, recent_gold)
+diag = drift_diagnosis(cal_cases, cal_gold, recent_cases, recent_gold,
+                       cost_ratio=20)
+plan = recalibration_plan(cal_cases, cal_gold, recent_cases, recent_gold,
+                          cost_ratio=20)
 plan["schedule"]       # recalibrate_now / collect_more_labels / monitor / abstain...
 plan["sufficient_n"]   # recent labelled cases needed to refit the threshold
 ```
@@ -272,7 +274,8 @@ guarantee. Reuters cal_age (665) cannot reach 865.
 ```python
 from commit_or_ask.staleness import gated_age_weighted_cases
 
-out = gated_age_weighted_cases(cal_cases, cal_gold, cal_ages, half_life=30)
+out = gated_age_weighted_cases(cal_cases, cal_gold, cal_ages, half_life=30,
+                               cost_ratio=20)
 out["decision"]           # "apply" or "abstain"
 out["cases"]              # weighted probabilities, or unweighted if abstain
 out["failed_conditions"]  # every failed condition, named

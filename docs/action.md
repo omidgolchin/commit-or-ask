@@ -16,7 +16,8 @@ case = ActionCase(
     tier="irreversible",          # reversible|costly|irreversible|safety_critical
     wrong_costs=[0, 50],          # cost if true candidate is B
     ask_cost=1, stop_cost=3,      # operator question / safe halt
-    ask_latency_s=20, deadline_s=60, delay_cost_per_s=0.01)
+    ask_latency_s=20, deadline_s=60, delay_cost_per_s=0.01,
+    operator_reliability=1.0)
 decision = gate.decide(case)      # action, expected_losses, reason
 ```
 

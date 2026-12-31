@@ -109,7 +109,7 @@ def test_transformed_cases_work_with_gate_evaluate_triage():
     cases, gold, ages = _synthetic(600, seed=1, stale_error=True)
     weighted = age_weighted_cases(cases, ages, half_life=30)
     gate = Gate(signal="margin", score_type="probabilities",
-                cost_ratio=20)
+                cost_ratio=20, answer_reliability=1.0)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gate.fit(weighted[:300], gold[:300], ask_budget=0.10)
@@ -162,7 +162,7 @@ def test_age_report_bins_and_counts():
     cases = [[0.9, 0.1]] * 4 + [[0.6, 0.4]] * 4
     gold = [0, 0, 1, None, 0, 1, "wrong", 1]
     ages = [1, 2, 3, 4, 50, 60, 70, 80]
-    report = age_report(cases, gold, ages, bins=[0, 10, 100])
+    report = age_report(cases, gold, ages, bins=[0, 10, 100], cost_ratio=20.0)
     young, old = report["bins"]
     assert young["n"] == 4 and young["n_known_gold"] == 3
     assert young["n_unknown_gold"] == 1
@@ -175,21 +175,21 @@ def test_age_report_bins_and_counts():
         "error_rate_diff_oldest_minus_youngest"] == pytest.approx(
             3 / 4 - 1 / 3)
     # Integer bins: equal-width over the observed range.
-    report5 = age_report(cases, gold, ages, bins=4)
+    report5 = age_report(cases, gold, ages, bins=4, cost_ratio=20.0)
     assert len(report5["bins"]) == 4
     assert sum(b["n"] for b in report5["bins"]) == 8
     # Ages outside explicit edges are an error, never dropped.
     with pytest.raises(ValueError, match="outside the bins"):
-        age_report(cases, gold, ages, bins=[0, 10])
+        age_report(cases, gold, ages, bins=[0, 10], cost_ratio=20.0)
     with pytest.raises(ValueError):
-        age_report(cases, gold, ages, bins=[10, 10])
+        age_report(cases, gold, ages, bins=[10, 10], cost_ratio=20.0)
     with pytest.raises(ValueError):
-        age_report(cases, gold[:-1], ages)
+        age_report(cases, gold[:-1], ages, cost_ratio=20.0)
 
 
 def test_age_report_insufficient_gold_says_so():
     cases, gold, ages = _synthetic(60, seed=2, stale_error=True)
-    report = age_report(cases, gold, ages, bins=[0, 60, 120])
+    report = age_report(cases, gold, ages, bins=[0, 60, 120], cost_ratio=20.0)
     for row in report["bins"]:
         rec = row["recalibration"]
         assert rec["status"] == "insufficient_gold"
@@ -202,7 +202,7 @@ def test_age_report_insufficient_gold_says_so():
 def test_age_report_recalibration_with_enough_gold():
     cases, gold, ages = _synthetic(2000, seed=3, stale_error=True)
     report = age_report(cases, gold, ages, bins=[0, 60, 120],
-                        min_gold_per_bin=100)
+                        min_gold_per_bin=100, cost_ratio=20.0)
     for row in report["bins"]:
         rec = row["recalibration"]
         assert rec["status"] == "ok"
@@ -221,7 +221,7 @@ def test_age_report_recalibration_with_enough_gold():
 
 def test_age_report_no_gradient_says_unsupported():
     cases, gold, ages = _synthetic(2000, seed=4, stale_error=False)
-    report = age_report(cases, gold, ages, bins=[0, 60, 120])
+    report = age_report(cases, gold, ages, bins=[0, 60, 120], cost_ratio=20.0)
     assert any("unsupported" in s or "falls with age" in s
                for s in report["suggestions"])
     assert any("proxy" in c for c in report["caveats"])
@@ -230,10 +230,10 @@ def test_age_report_no_gradient_says_unsupported():
 
 def test_age_report_empty_bin_and_single_age():
     report = age_report([[0.9, 0.1], [0.8, 0.2]], [0, 0], [5, 5],
-                        bins=3)
+                        bins=3, cost_ratio=20.0)
     assert len(report["bins"]) == 1  # one distinct age, one bin
     report = age_report([[0.9, 0.1]] * 3, [0, 1, 0], [1, 2, 3],
-                        bins=[0, 10, 20, 30])
+                        bins=[0, 10, 20, 30], cost_ratio=20.0)
     assert report["bins"][1]["n"] == 0
     assert report["bins"][1]["error_rate"] is None
     assert report["bins"][1]["recalibration"]["status"] == \
@@ -243,7 +243,7 @@ def test_age_report_empty_bin_and_single_age():
 def test_markdown_age_report():
     cases, gold, ages = _synthetic(500, seed=5, stale_error=True)
     report = age_report(cases, gold, ages, bins=[0, 30, 60, 90, 120],
-                        min_gold_per_bin=200)
+                        min_gold_per_bin=200, cost_ratio=20.0)
     md = markdown_age_report(report)
     assert "| age bin |" in md
     assert "## Recalibration by age bin" in md
@@ -256,7 +256,7 @@ def test_age_report_suggestion_requires_verification():
     cases = [[0.9, 0.1]] * 40
     gold = [0] * 20 + [1] * 20
     ages = list(range(20)) + list(range(100, 120))
-    report = age_report(cases, gold, ages, bins=[0, 50, 150])
+    report = age_report(cases, gold, ages, bins=[0, 50, 150], cost_ratio=20.0)
     text = " ".join(report["suggestions"])
     assert "confident-but-stale" in text
     assert "permutation" in text

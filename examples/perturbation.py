@@ -52,7 +52,7 @@ def make_cases(n):
 
 inputs, gold = make_cases(500)
 report = calibrate_perturbation(predict, inputs, gold,
-                                kind="mixed", n_samples=5, seed=0)
+                                kind="mixed", n_samples=5, seed=0, cost_ratio=20.0, call_cost_in_asks=0.0, answer_reliability=1.0)
 print(markdown_perturbation_report(report))
 
 rec = report["recommendation"]
@@ -64,7 +64,7 @@ if rec["strength"] is not None:
     cal, _ = sampler.sample_many(inputs, gold=gold,
                                  candidate="first")
     gate = Gate(score_type="scores", signal="margin",
-                cost_ratio=20)
+                cost_ratio=20, answer_reliability=1.0)
     gate.fit(cal.cases, cal.gold, ask_budget=0.10)
     decision, sampled = sampler.decide(
         "card balance card balance please check today", gate,

@@ -50,7 +50,7 @@ race = recalibrate(top1, correct)
 print("recalibrator race winner:", race["method"],
       "-", race["chosen_because"])
 
-gate = Gate(cost_ratio=20, score_type="probabilities")
+gate = Gate(cost_ratio=20, score_type="probabilities", answer_reliability=1.0)
 gate.fit(cal_cases, cal_gold)
 print("AURC:", {k: round(v, 4) for k, v in
                 aurc_report(gate, test_cases, test_gold).items()
@@ -62,6 +62,7 @@ print("frozen gate pays for cost_ratio above %.2f,"
          be["break_even_reliability"]))
 sens = sensitivity_curves(cal_cases, cal_gold,
                           test_cases, test_gold,
+                          cost_ratios=(1,2,5,10,20,50,100,200),
                           score_type="probabilities")
 print("refit break-even cost ratios at reliability 1:",
       [round(x, 2) for x in sens["by_reliability"][1.0]

@@ -39,14 +39,15 @@ symmetrically. Price them separately, with inspector minutes:
 from commit_or_ask import inspection_band, inspection_decisions
 
 band = inspection_band(scrap_cost=10, escape_cost=100,
-                       review_minutes=2, inspector_minute_cost=1)
+                       review_minutes=2, inspector_minute_cost=1,
+                       review_reliability=1.0)
 # pass below p_defect 0.02, reject above 0.80, review between;
 # band_exists is False when inspector time is too expensive
 # for a review tier to pay at all.
 
 result = inspection_decisions(
     rows, scrap_cost=10, escape_cost=100, review_minutes=2,
-    inspector_minute_cost=1,
+    inspector_minute_cost=1, review_reliability=1.0,
     category_costs={"cosmetic": {"escape_cost": 1, "scrap_cost": 1}},
     capacity_minutes=480)  # human-time cap, downgrades flagged
 ```
@@ -71,11 +72,12 @@ check = sigma_validity_check(rows, tau=5.0)   # earned / abstain
 result = materials_decisions(rows, tau=5.0,
                              false_commit_cost=100,
                              missed_cost=100, test_cost=5,
-                             test_budget=50)
+                             test_budget=50, test_reliability=1.0)
 ```
 
-Test is priced as revealing pass/fail exactly (a validation
-assay); noisy tests belong in `screening.value_of_test`. This is
+`test_reliability` is required: 1.0 declares a validation assay
+revealing pass/fail exactly; lower values price residual error.
+Noisy information-creating tests belong in `screening.value_of_test`. This is
 the stop/commit gate around a planner, not another acquisition
 function. `direction="below"` for pass-is-low properties (energy
 above hull).
@@ -87,7 +89,8 @@ In front of the annotation/review queue you already have:
 ```python
 from commit_or_ask import QueuePolicy
 
-selection = QueuePolicy(budget_minutes=480, audit_share=0.1).select(rows)
+selection = QueuePolicy(budget_minutes=480, audit_share=0.1,
+            review_reliability=1.0).select(rows)
 # active: expected loss avoided per reviewer minute, highest first
 # audit: random slice, minutes reserved, kept separate from
 #        active labels -- auditing only flagged cases teaches

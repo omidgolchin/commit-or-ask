@@ -33,7 +33,7 @@ print(disagreement_report(cal, gold=cal_gold)["bins"])
 
 # Shrink fused probabilities toward uniform by disagreement,
 # then fit/evaluate/triage exactly as with any other scores.
-gate = Gate(score_type="probabilities", cost_ratio=20)
+gate = Gate(score_type="probabilities", cost_ratio=20, answer_reliability=1.0)
 gate.fit(cal.penalised(), cal_gold, ask_budget=0.10)
 result = evaluate(gate, test.penalised(), test_gold,
                   threshold_names=["ask_budget=0.1"])

@@ -37,6 +37,9 @@ from ._core import (  # noqa: F401
     _bootstrap_mean_cis,
     _is_missing,
     _percentile_ci,
+    _price_label,
+    _resolve_per_case_costs,
+    _resolve_prices,
     _unit_aggregates,
     _validate_cost_ratio,
     _validate_n_boot,
@@ -542,6 +545,17 @@ class Gate:
     wrong candidate costs cost_ratio. Committing correctly costs 0.
     So cost_ratio=20 says: one wrong commit is as bad as twenty asks.
 
+    No silent prices (breaking change): cost_ratio and
+    answer_reliability have no defaults -- a reliability of 1.0
+    (asking always resolves the case) is a price-like assumption,
+    not a fact. Pass both explicitly, or pass
+    illustrative_prices=True to use the labelled illustrative
+    cost_ratio=20 / answer_reliability=1.0; assumed values are
+    recorded on self.prices_assumed / self.illustrative_prices
+    and labelled in fit_info, evaluate() results and Decision
+    provenance/detail, which also echo the answer_reliability
+    in force either way.
+
     Answer-reliability model (used consistently by fit, evaluate,
     compare_signals, ShadowGate and the sequential module): with
     probability answer_reliability an ask resolves the case; with
@@ -577,9 +591,13 @@ class Gate:
     _INVALIDATING = ("signal", "cost_ratio", "score_type",
                      "answer_reliability", "top_k")
 
-    def __init__(self, signal="margin", cost_ratio=20.0,
-                 score_type="logits", answer_reliability=1.0,
-                 top_k=None):
+    def __init__(self, signal="margin", cost_ratio=None,
+                 score_type="logits", answer_reliability=None,
+                 top_k=None, illustrative_prices=False):
+        prices, assumed = _resolve_prices(
+            {"cost_ratio": (cost_ratio, 20.0),
+             "answer_reliability": (answer_reliability, 1.0)},
+            illustrative_prices=illustrative_prices, door="Gate")
         self.thresholds = {}   # cost_ratio -> threshold, set by fit()
         self.threshold = None  # threshold for the primary cost_ratio
         # Budget/target thresholds fitted alongside the priced ones,
@@ -589,12 +607,20 @@ class Gate:
         self.warnings = []        # score sanity warnings from fit()
         self.fit_info = {}        # gold counts from the last fit()
         self.signal = signal
-        self.cost_ratio = cost_ratio
+        self.cost_ratio = prices["cost_ratio"]
         self.score_type = score_type
         # Probability that asking actually resolves the case; see the
         # class docstring for the exact loss model.
-        self.answer_reliability = answer_reliability
+        self.answer_reliability = prices["answer_reliability"]
         self.top_k = top_k
+        self.prices_assumed = assumed
+        self.illustrative_prices = bool(assumed)
+        # The caller's illustrative opt-in itself, kept apart from
+        # illustrative_prices (= something was actually assumed):
+        # it also licenses labelled per-case cost fills in
+        # fit()/evaluate()/decide() (see _resolve_per_case_costs).
+        self._illustrative_opt_in = bool(illustrative_prices)
+        self._per_case_prices_assumed = {}
 
     def __setattr__(self, name, value):
         if name in self._INVALIDATING:
@@ -613,6 +639,15 @@ class Gate:
             super().__setattr__(name, value)
             if old is not sentinel and old != value and self.thresholds:
                 self._clear_fitted()
+            assumed = self.__dict__.get("prices_assumed")
+            if assumed and name in assumed:
+                # Explicit assignment declares that price; it is
+                # no longer an assumed illustrative one.
+                assumed = dict(assumed)
+                del assumed[name]
+                super().__setattr__("prices_assumed", assumed)
+                super().__setattr__("illustrative_prices",
+                                    bool(assumed))
         else:
             super().__setattr__(name, value)
 
@@ -622,12 +657,31 @@ class Gate:
         self.named_thresholds = {}
         self.threshold_info = {}
         self.fit_info = {}
+        self._per_case_prices_assumed = {}
+
+    def _assumed(self, extra=None):
+        """All assumed prices in force: constructor fills, plus
+        per-case fills from the last fit(), plus `extra` fills
+        from the current call. One merged record, so no output
+        labels only part of what was assumed."""
+        assumed = dict(getattr(self, "prices_assumed", {}) or {})
+        assumed.update(
+            getattr(self, "_per_case_prices_assumed", {}) or {})
+        if extra:
+            assumed.update(extra)
+        return assumed
+
+    def _illustrative_allowed(self, illustrative_prices=False):
+        return bool(illustrative_prices
+                    or getattr(self, "_illustrative_opt_in", False)
+                    or getattr(self, "illustrative_prices", False))
 
     # -- calibration ----------------------------------------------------
 
     def fit(self, cases, gold, cost_ratios=None, ask_budget=None,
             selective_risk_ceiling=None, wrong_commit_ceiling=None,
-            top_k=None, error_costs=None, ask_costs=None):
+            top_k=None, error_costs=None, ask_costs=None,
+            illustrative_prices=False):
         """Pick thresholds on calibration cases. Three doors in:
 
         price:  cost_ratios grid (primary cost_ratio always included);
@@ -676,15 +730,23 @@ class Gate:
         top pick's wrongness is recorded. Out-of-range or label-string
         gold is an error.
 
-        error_costs/ask_costs: per-case prices aligned with cases
-        (None entries fall back to cost_ratio / 1). The priced
-        door then minimises mean loss in the caller's units via
-        the shared spine sweep -- a confident case whose error
-        costs 100 moves the threshold more than a borderline
-        case whose error costs 2. Extra cost_ratios rescale
-        error_costs by ratio/primary. threshold_info loss fields
-        are in caller units and flagged per_case_costs=True;
-        budget/ceiling doors are unchanged (rate/risk targets).
+        error_costs/ask_costs: per-case prices aligned with cases.
+        Supply both sides complete on known-gold cases, or
+        neither: filling a missing side/entry with cost_ratio / 1
+        would silently mix the caller's units with ask units, so
+        a partial supply raises unless illustrative_prices=True
+        (here, or on the Gate constructor), which fills
+        error=cost_ratio / ask=1 and records the filled side in
+        prices_assumed in fit_info / threshold_info (and on later
+        decide()/evaluate() labels, since the threshold was
+        fitted under the fill). The priced door then minimises
+        mean loss in the caller's units via the shared spine
+        sweep -- a confident case whose error costs 100 moves
+        the threshold more than a borderline case whose error
+        costs 2. Extra cost_ratios rescale error_costs by
+        ratio/primary. threshold_info loss fields are in caller
+        units and flagged per_case_costs=True; budget/ceiling
+        doors are unchanged (rate/risk targets).
 
         Refit replaces all thresholds: thresholds from a previous
         fit (including named ones not refitted this time) are
@@ -727,6 +789,18 @@ class Gate:
             warnings.warn(note["message"], UserWarning, stacklevel=2)
         all_rows = [self._row(scores, g) for scores, g in zip(cases, gold)]
         rows = _known_rows(all_rows, "calibration cases")
+        # Per-case costs: both sides complete on known-gold
+        # cases, or a labelled illustrative fill -- never a
+        # silent mix of caller units with ask units.
+        resolved_errors, resolved_asks, per_case_assumed = \
+            _resolve_per_case_costs(
+                error_costs, ask_costs,
+                [c is not None for _, c in all_rows],
+                self.cost_ratio,
+                illustrative_prices=self._illustrative_allowed(
+                    illustrative_prices),
+                door="Gate.fit")
+        self._per_case_prices_assumed = per_case_assumed
         self.fit_info = {
             "n": len(cases),
             "n_known": len(rows),
@@ -740,6 +814,7 @@ class Gate:
             "answer_reliability": self.answer_reliability,
             "top_k": self.top_k,
             "per_case_costs": per_case_costs,
+            **_price_label(self._assumed()),
         }
         error_rate = sum(1 for _, c in rows if not c) / len(rows)
         disc_auroc = _auroc_rows(rows)
@@ -759,12 +834,8 @@ class Gate:
             known_idx = [i for i, (_, c) in enumerate(all_rows)
                          if c is not None]
             known_costs = (
-                [(error_costs[i] if error_costs is not None
-                  and error_costs[i] is not None
-                  else self.cost_ratio) for i in known_idx],
-                [(ask_costs[i] if ask_costs is not None
-                  and ask_costs[i] is not None else 1.0)
-                 for i in known_idx])
+                [resolved_errors[i] for i in known_idx],
+                [resolved_asks[i] for i in known_idx])
             self._fit_known_costs = known_costs
         for ratio in sorted(ratios):
             sweep_row = None
@@ -815,6 +886,8 @@ class Gate:
                 "achieved_wrong_commit_rate":
                     info["wrong_commit_rate"],
                 "priced_at_cost_ratio": ratio,
+                "answer_reliability": self.answer_reliability,
+                **_price_label(self._assumed()),
             })
             _add_degeneracy(info, "cost ratio %g" % ratio,
                             "calibration")
@@ -892,6 +965,8 @@ class Gate:
             "achieved_selective_risk": info["selective_risk"],
             "achieved_wrong_commit_rate": info["wrong_commit_rate"],
             "priced_at_cost_ratio": self.cost_ratio,
+            "answer_reliability": self.answer_reliability,
+            **_price_label(self._assumed()),
         })
         if kind == "ask_budget":
             # Positive when ties (or a coarse confidence grid) kept
@@ -917,7 +992,8 @@ class Gate:
 
     def decide(self, scores, labels=None, cost_ratio=None,
                threshold_name=None, case_id=None,
-               error_cost=None, ask_cost=None):
+               error_cost=None, ask_cost=None,
+               illustrative_prices=False):
         """Commit or ask for one case; returns a Decision.
 
         By default uses the priced threshold for cost_ratio (the
@@ -927,6 +1003,14 @@ class Gate:
         Passing both cost_ratio and threshold_name is an error: a
         named threshold already has its value, and cost_ratio would
         only price it in evaluation, not change the decision.
+
+        error_cost/ask_cost: this case's prices, both or neither.
+        Supplying only one would mix the caller's units with ask
+        units for the other, so it raises unless
+        illustrative_prices=True (here, or on the constructor),
+        which fills error=cost_ratio / ask=1 labelled in
+        prices_assumed. The Decision echoes answer_reliability
+        in provenance and detail either way.
         """
         if threshold_name is not None and cost_ratio is not None:
             raise ValueError(
@@ -960,25 +1044,59 @@ class Gate:
             values, self.signal, self.score_type)
         action = "commit" if conf >= threshold else "ask"
         label = labels[choice] if labels is not None else None
+        per_case = error_cost is not None or ask_cost is not None
+        assumed = self._assumed()
+        if per_case:
+            # Both sides or a labelled fill: one declared price
+            # plus a silent 1 / cost_ratio would mix numeraires.
+            specs = {}
+            if error_cost is None:
+                specs["error_cost"] = (None, float(self.cost_ratio))
+            if ask_cost is None:
+                specs["ask_cost"] = (None, 1.0)
+            _, filled = _resolve_prices(
+                specs,
+                illustrative_prices=self._illustrative_allowed(
+                    illustrative_prices),
+                door="Gate.decide per-case costs; filling only "
+                     "one side would mix numeraires")
+            assumed.update(filled)
+            error_cost = (_validate_price(error_cost, "error_cost")
+                          if error_cost is not None
+                          else filled["error_cost"])
+            ask_cost = (_validate_price(ask_cost, "ask_cost")
+                        if ask_cost is not None
+                        else filled["ask_cost"])
         ratio = (error_cost / ask_cost
-                 if error_cost is not None and ask_cost
+                 if per_case and ask_cost
                  else self.cost_ratio)
+        label_prices = _price_label(assumed)
+        provenance = {"door": "gate", "signal": self.signal,
+                      "score_type": self.score_type,
+                      "cost_ratio": ratio,
+                      "answer_reliability":
+                          self.answer_reliability,
+                      "threshold_name": threshold_name,
+                      "per_case_costs": per_case,
+                      **label_prices}
+        detail = {**label_prices,
+                  "answer_reliability": self.answer_reliability}
+        if per_case:
+            provenance["error_cost"] = error_cost
+            provenance["ask_cost"] = ask_cost
+            detail["error_cost"] = error_cost
+            detail["ask_cost"] = ask_cost
         return Decision(
             action, choice, conf, threshold, label,
             reason=("confidence %g >= threshold %g"
                     % (conf, threshold) if action == "commit"
                     else "confidence %g < threshold %g"
                     % (conf, threshold)),
-            price=(ask_cost if action == "ask"
-                   and ask_cost is not None else
+            price=(ask_cost if action == "ask" and per_case else
                    1.0 if action == "ask" else None),
             guarantee="point_estimate", signal=self.signal,
-            provenance={"door": "gate", "signal": self.signal,
-                        "score_type": self.score_type,
-                        "cost_ratio": ratio,
-                        "threshold_name": threshold_name,
-                        "per_case_costs": error_cost is not None
-                        or ask_cost is not None},
+            provenance=provenance,
+            detail=detail,
             case_id=case_id)
 
     def decide_many(self, cases, labels=None, cost_ratio=None,
@@ -1073,10 +1191,12 @@ class Gate:
             "question": self.clarify(scores, labels)["question"],
             "flag_basis": "below the fitted gate threshold "
                           "(flag only; no action taken)",
+            "answer_reliability": self.answer_reliability,
+            **_price_label(self._assumed()),
         }
 
 
-def _ask_loss(cost_ratio, answer_reliability=1.0):
+def _ask_loss(cost_ratio, answer_reliability):
     # Expected ask cost under the library's reliability model (see
     # Gate docstring): 1 for the question, plus with probability
     # 1 - p the wrong-commit cost anyway. Charged on every ask,
@@ -1109,7 +1229,7 @@ def _known_rows(rows, what="cases"):
     return known
 
 
-def _mean_loss(rows, threshold, cost_ratio, answer_reliability=1.0):
+def _mean_loss(rows, threshold, cost_ratio, answer_reliability):
     ask = _ask_loss(cost_ratio, answer_reliability)
     total = 0.0
     for conf, correct in rows:
@@ -1140,7 +1260,7 @@ def _sorted_groups(rows):
     return [(conf, count, wrong) for conf, count, wrong in groups]
 
 
-def _best_threshold_rows(rows, cost_ratio, answer_reliability=1.0,
+def _best_threshold_rows(rows, cost_ratio, answer_reliability,
                          groups=None):
     """Loss-minimising threshold via the one spine sweep.
 
@@ -1282,7 +1402,8 @@ def evaluate(gate, cases, gold, cost_ratios=None,
              groups=None, n_boot=1000, seed=0, answer_reliability=None,
              threshold_names=None,
              reliability_sensitivity=(1.0, 0.9, 0.8),
-             error_costs=None, ask_costs=None):
+             error_costs=None, ask_costs=None,
+             illustrative_prices=False):
     """Evaluate a fitted gate on held-out test cases.
 
     Primary estimand, per cost ratio:
@@ -1303,7 +1424,10 @@ def evaluate(gate, cases, gold, cost_ratios=None,
     sampling noise, not calibration noise.
 
     answer_reliability overrides the gate's for the loss model (the
-    threshold itself was fitted under the gate's value). Pass
+    threshold itself was fitted under the gate's value); an
+    explicit override is caller-declared, so it removes
+    answer_reliability from prices_assumed in the result and
+    every row (other assumed prices stay labelled). Pass
     cost_ratios=None (default) evaluates the ratios the gate was
     fitted for. Pass threshold_names to also evaluate budget/target thresholds fitted
     in fit(); those rows appear under "by_threshold", priced at the
@@ -1332,6 +1456,16 @@ def evaluate(gate, cases, gold, cost_ratios=None,
     dominated by the reliability assumption -- at reliability
     0.8 a saving can flip sign -- so the sensitivity rows ship
     by default; pass () or None to disable, or your own values.
+    The reliability in force is echoed at top level and on
+    every row.
+
+    error_costs/ask_costs: per-case prices, both sides complete
+    on known-gold cases or neither -- a partial supply raises
+    rather than mixing caller units with ask units, unless
+    illustrative_prices=True (here, or on the Gate constructor)
+    fills error=cost_ratio / ask=1, recorded in prices_assumed
+    at top level and on every row (merged with any constructor
+    / fit-time assumed prices).
     """
     cases = list(cases)
     gold = list(gold)
@@ -1339,16 +1473,12 @@ def evaluate(gate, cases, gold, cost_ratios=None,
     per_case_costs = error_costs is not None or ask_costs is not None
     if error_costs is not None:
         error_costs = list(error_costs)
+        if len(error_costs) != len(cases):
+            raise ValueError("error_costs must align with cases")
     if ask_costs is not None:
         ask_costs = list(ask_costs)
-    for name, costs in (("error_costs", error_costs),
-                        ("ask_costs", ask_costs)):
-        if costs is not None:
-            if len(costs) != len(cases):
-                raise ValueError("%s must align with cases" % name)
-            for value in costs:
-                if value is not None:
-                    _validate_price(value, name)
+        if len(ask_costs) != len(cases):
+            raise ValueError("ask_costs must align with cases")
     if groups is not None:
         groups = list(groups)
         if len(groups) != len(cases):
@@ -1375,19 +1505,37 @@ def evaluate(gate, cases, gold, cost_ratios=None,
     if groups is not None:
         groups = [g for g, (_, correct) in zip(groups, all_rows)
                   if correct is not None]
+    # Per-case costs: both sides complete on known-gold cases,
+    # or a labelled illustrative fill -- never silent mixing of
+    # caller units with ask units. The merged assumed record
+    # (constructor + fit-time + this call) labels every row.
+    illustrative_allowed = (
+        gate._illustrative_allowed(illustrative_prices)
+        if hasattr(gate, "_illustrative_allowed")
+        else bool(illustrative_prices
+                  or getattr(gate, "illustrative_prices", False)))
+    resolved_errors, resolved_asks, per_case_assumed = \
+        _resolve_per_case_costs(
+            error_costs, ask_costs,
+            [c is not None for _, c in all_rows],
+            gate.cost_ratio,
+            illustrative_prices=illustrative_allowed,
+            door="evaluate")
+    assumed = (gate._assumed(per_case_assumed)
+               if hasattr(gate, "_assumed")
+               else {**dict(getattr(gate, "prices_assumed", {})
+                            or {}), **per_case_assumed})
+    if answer_reliability is not None:
+        # Explicit override: the reliability pricing this
+        # evaluation is caller-declared, not assumed.
+        assumed.pop("answer_reliability", None)
     known_costs = None
     if per_case_costs:
         known_idx = [i for i, (_, c) in enumerate(all_rows)
                      if c is not None]
         known_costs = (
-            [(error_costs[i]
-              if error_costs is not None
-              and error_costs[i] is not None
-              else gate.cost_ratio) for i in known_idx],
-            [(ask_costs[i]
-              if ask_costs is not None
-              and ask_costs[i] is not None else 1.0)
-             for i in known_idx])
+            [resolved_errors[i] for i in known_idx],
+            [resolved_asks[i] for i in known_idx])
     error_rate = sum(1 for _, correct in rows if not correct) / len(rows)
     n_groups = len(set(groups)) if groups is not None else None
     # One group cannot be resampled whole (degenerate interval), so
@@ -1472,6 +1620,8 @@ def evaluate(gate, cases, gold, cost_ratios=None,
     for (summary, _threshold, _ratio), ci in zip(bootstrap_jobs,
                                                  cis):
         summary["delta_L_ci"] = ci
+        summary["answer_reliability"] = reliability
+        summary.update(_price_label(assumed))
 
     sensitivity = []
     if reliability_sensitivity:
@@ -1516,6 +1666,7 @@ def evaluate(gate, cases, gold, cost_ratios=None,
                     "wrong_commits_per_100":
                         row["wrong_commits_per_100"],
                     "per_case_costs": per_case_costs,
+                    **_price_label(assumed),
                 })
 
     return {
@@ -1542,10 +1693,12 @@ def evaluate(gate, cases, gold, cost_ratios=None,
         "by_cost_ratio": results,
         "by_threshold": by_threshold,
         "reliability_sensitivity": sensitivity,
+        "per_case_costs": per_case_costs,
+        **_price_label(assumed),
     }
 
 def _summarise(rows, threshold, cost_ratio, error_rate,
-               answer_reliability=1.0):
+               answer_reliability):
     n = len(rows)
     ask_loss = _ask_loss(cost_ratio, answer_reliability)
     asked = 0
@@ -1622,7 +1775,7 @@ def _case_deltas(rows, threshold, cost_ratio, answer_reliability,
 
 
 def _bootstrap_delta(rows, threshold, cost_ratio, groups, n_boot, seed,
-                     answer_reliability=1.0):
+                     answer_reliability):
     n_boot = _validate_n_boot(n_boot)
     if n_boot == 0:
         return None
@@ -1633,7 +1786,7 @@ def _bootstrap_delta(rows, threshold, cost_ratio, groups, n_boot, seed,
 
 
 def _bootstrap_deltas(rows, jobs, groups, n_boot, seed,
-                      answer_reliability=1.0, known_costs=None,
+                      answer_reliability, known_costs=None,
                       primary_ratio=None):
     """delta_L CIs for several (summary, threshold, ratio) jobs.
 
@@ -2822,6 +2975,10 @@ def group_report(gate, cases, gold, groups, cost_ratio=None,
         summary["n_unknown_excluded"] = totals[group] - len(group_rows)
         summary["error_rate_always_commit"] = error_rate
         summary["priced_at_cost_ratio"] = ratio
+        summary["answer_reliability"] = reliability
+        summary.update(_price_label(
+            gate._assumed() if hasattr(gate, "_assumed")
+            else getattr(gate, "prices_assumed", {})))
         report[group] = summary
     return report
 
@@ -2880,6 +3037,7 @@ def shift_check(gate, calibration_cases, calibration_gold,
                              reliability)
         summary["n"] = len(rows)
         summary["n_total"] = len(cases)
+        summary["answer_reliability"] = reliability
         summary["auroc"] = _auroc_rows(rows)
         summary["delta_L_ci"] = _bootstrap_delta(
             rows, threshold, ratio, None, n_boot, seed, reliability)
@@ -2934,7 +3092,11 @@ def shift_check(gate, calibration_cases, calibration_gold,
         "calibration": cal,
         "new": new,
         "cost_ratio": ratio,
+        "answer_reliability": reliability,
         "threshold": threshold,
+        **_price_label(
+            gate._assumed() if hasattr(gate, "_assumed")
+            else getattr(gate, "prices_assumed", {})),
     }
 
 
@@ -2963,8 +3125,9 @@ class EscalationGate:
     price is lower dominates the other tier at every confidence
     and the fitted gate collapses to two actions (commit + the
     cheaper tier). That is a property of constant tier losses,
-    not a fitting bug: with the defaults (ask 1 reliable,
-    escalate 5 reliable) escalate is dominated and its rate is
+    not a fitting bug: with illustrative prices (ask 1 reliable,
+    escalate 5 reliable, via illustrative_prices=True) escalate is
+    dominated and its rate is
     0; making escalate cheaper/more reliable enough flips the
     domination onto ask. fit() warns about the dominated tier,
     `dominated_tier` names it ("ask"/"escalate"), and evaluate()
@@ -3003,6 +3166,19 @@ class EscalationGate:
     score_type or top_k after fit() invalidates the fitted
     thresholds; refit replaces them and a failed refit leaves
     the gate unfitted.
+
+    No silent prices (breaking change): cost_ratio, ask_price,
+    escalate_price, answer_reliability and escalate_reliability
+    have no defaults -- a reliability of 1.0 (the tier always
+    resolves the case) is a price-like assumption, not a fact.
+    Pass them explicitly, or pass illustrative_prices=True to
+    use the labelled illustrative cost_ratio=20, ask_price=1,
+    escalate_price=5, answer_reliability=1.0,
+    escalate_reliability=1.0; assumed values are recorded on
+    self.prices_assumed / self.illustrative_prices and labelled
+    in fit_info, evaluate() results and Decision
+    provenance/detail, which also echo both reliabilities in
+    force either way.
     """
 
     _INVALIDATING = ("signal", "cost_ratio", "ask_price",
@@ -3010,27 +3186,39 @@ class EscalationGate:
                      "answer_reliability", "escalate_reliability",
                      "top_k", "ask_capacity", "escalate_capacity")
 
-    def __init__(self, signal="margin", cost_ratio=20.0, ask_price=1.0,
-                 escalate_price=5.0, score_type="logits",
-                 answer_reliability=1.0, escalate_reliability=1.0,
+    def __init__(self, signal="margin", cost_ratio=None, ask_price=None,
+                 escalate_price=None, score_type="logits",
+                 answer_reliability=None, escalate_reliability=None,
                  top_k=None, ask_capacity=None,
-                 escalate_capacity=None):
+                 escalate_capacity=None, illustrative_prices=False):
+        prices, assumed = _resolve_prices(
+            {"cost_ratio": (cost_ratio, 20.0),
+             "ask_price": (ask_price, 1.0),
+             "escalate_price": (escalate_price, 5.0),
+             "answer_reliability": (answer_reliability, 1.0),
+             "escalate_reliability": (escalate_reliability, 1.0)},
+            illustrative_prices=illustrative_prices,
+            door="EscalationGate")
         self.ask_threshold = None       # below: ask or escalate
         self.escalate_threshold = None  # below: escalate
         self.warnings = []
         self.fit_rates = {}  # calibration action rates, set by fit()
         # tier -> capacity bound (within one case) on calibration
         self.capacity_binding = {}
+        self.fit_info = {}
         self.signal = signal
-        self.cost_ratio = cost_ratio
-        self.ask_price = ask_price
-        self.escalate_price = escalate_price
+        self.cost_ratio = prices["cost_ratio"]
+        self.ask_price = prices["ask_price"]
+        self.escalate_price = prices["escalate_price"]
         self.score_type = score_type
-        self.answer_reliability = answer_reliability
-        self.escalate_reliability = escalate_reliability
+        self.answer_reliability = prices["answer_reliability"]
+        self.escalate_reliability = prices["escalate_reliability"]
         self.top_k = top_k
         self.ask_capacity = ask_capacity
         self.escalate_capacity = escalate_capacity
+        self.prices_assumed = assumed
+        self.illustrative_prices = bool(assumed)
+        self._illustrative_opt_in = bool(illustrative_prices)
 
     def __setattr__(self, name, value):
         if name in self._INVALIDATING:
@@ -3059,6 +3247,16 @@ class EscalationGate:
                 self.escalate_threshold = None
                 self.fit_rates = {}
                 self.capacity_binding = {}
+                self.fit_info = {}
+            assumed = self.__dict__.get("prices_assumed")
+            if assumed and name in assumed:
+                # Explicit assignment declares that price; it is
+                # no longer an assumed illustrative one.
+                assumed = dict(assumed)
+                del assumed[name]
+                super().__setattr__("prices_assumed", assumed)
+                super().__setattr__("illustrative_prices",
+                                    bool(assumed))
         else:
             super().__setattr__(name, value)
 
@@ -3205,6 +3403,7 @@ class EscalationGate:
         self.warnings = []
         self.fit_rates = {}
         self.capacity_binding = {}
+        self.fit_info = {}
         if top_k is not None:
             self.top_k = top_k
         cases, gold = list(cases), list(gold)
@@ -3292,6 +3491,16 @@ class EscalationGate:
                     "message": message}
         if note is not None:
             _append_warning(self.warnings, note)
+        self.fit_info = {
+            "n": n,
+            "cost_ratio": self.cost_ratio,
+            "ask_price": self.ask_price,
+            "escalate_price": self.escalate_price,
+            "answer_reliability": self.answer_reliability,
+            "escalate_reliability": self.escalate_reliability,
+            "fit_rates": dict(self.fit_rates),
+            **_price_label(getattr(self, "prices_assumed", {})),
+        }
         return self
 
     def decide(self, scores, labels=None):
@@ -3312,7 +3521,30 @@ class EscalationGate:
         else:
             action, threshold = "commit", self.ask_threshold
         label = labels[choice] if labels is not None else None
-        return Decision(action, choice, conf, threshold, label)
+        price_label = _price_label(
+            getattr(self, "prices_assumed", {}))
+        return Decision(
+            action, choice, conf, threshold, label,
+            price=(self.ask_price if action == "ask" else
+                   self.escalate_price if action == "escalate"
+                   else None),
+            guarantee="point_estimate", signal=self.signal,
+            provenance={"door": "escalation",
+                        "signal": self.signal,
+                        "score_type": self.score_type,
+                        "cost_ratio": self.cost_ratio,
+                        "ask_price": self.ask_price,
+                        "escalate_price": self.escalate_price,
+                        "answer_reliability":
+                            self.answer_reliability,
+                        "escalate_reliability":
+                            self.escalate_reliability,
+                        **price_label},
+            detail={**price_label,
+                    "answer_reliability":
+                        self.answer_reliability,
+                    "escalate_reliability":
+                        self.escalate_reliability})
 
     def evaluate(self, cases, gold):
         """Loss and action rates on held-out cases, per 100 too."""
@@ -3380,6 +3612,8 @@ class EscalationGate:
                 self.effective_escalate_price,
             "ask_capacity": self.ask_capacity,
             "escalate_capacity": self.escalate_capacity,
+            "answer_reliability": self.answer_reliability,
+            "escalate_reliability": self.escalate_reliability,
             # Capacities bind on calibration; shifted data can
             # exceed them. Report the excess, do not hide it.
             "capacity_exceeded": {
@@ -3389,4 +3623,5 @@ class EscalationGate:
                 (("ask", self.ask_capacity),
                  ("escalate", self.escalate_capacity))},
             "degeneracy": degeneracy,
+            **_price_label(getattr(self, "prices_assumed", {})),
         }

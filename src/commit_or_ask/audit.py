@@ -53,7 +53,7 @@ import math
 import os
 import random
 
-from ._core import _bootstrap_mean_ci
+from ._core import _bootstrap_mean_ci, _price_label, _resolve_prices
 from .gate import (
     DISCRIMINATION_MIN_AUROC,
     _as_finite_float,
@@ -307,8 +307,127 @@ def _validate_prices(cost_ratio, error_cost, ask_cost):
     return cost_ratio
 
 
+def _assumed_text(assumed):
+    return ", ".join(
+        "%s=%g" % (name, value)
+        if isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        else "%s=%r" % (name, value)
+        for name, value in (assumed or {}).items())
+
+
+def _resolve_audit_prices(cost_ratio, error_cost, ask_cost,
+                          illustrative_prices, door, rows=None,
+                          answer_reliability=None):
+    """No silent prices for the audit doors.
+
+    Returns (cost_ratio_or_None, assumed, answer_reliability,
+    error_fill, ask_fill): the fills price a row whose own
+    error_cost/ask_cost is missing and no scalar covers it.
+
+    answer_reliability has no silent default: declare it, or
+    pass illustrative_prices=True for the old 1.0, recorded in
+    assumed. Prices: both sides declared (error_cost +
+    ask_cost scalars, per-row values covering every row, or a
+    scalar covering one side plus per-row values covering the
+    other) needs no cost_ratio. With no per-row/scalar price
+    declared at all, cost_ratio is the declared price (error
+    costs cost_ratio, ask costs 1), or illustrative 20.
+    Partial mixing -- some per-row/scalar price declared but a
+    side (or some rows of a side) missing -- never fills the
+    missing side silently, not even from an explicit
+    cost_ratio: mixing real per-row units with a normalised
+    ask=1 / error=cost_ratio invents a unit conversion. It
+    raises unless illustrative_prices=True, in which case the
+    missing side fills with the old defaults (ask_cost=1;
+    error_cost=cost_ratio when declared, else 20), recorded
+    in assumed under the filled side's name.
+    """
+    for name, value in (("error_cost", error_cost),
+                        ("ask_cost", ask_cost)):
+        if value is not None:
+            checked = _as_finite_float(value, name)
+            if checked < 0:
+                raise ValueError("%s must be >= 0" % name)
+    if cost_ratio is not None:
+        cost_ratio = _validate_prices(cost_ratio, None, None)
+    if answer_reliability is not None:
+        answer_reliability = _validate_reliability(
+            answer_reliability)
+    rows = list(rows) if rows is not None else None
+
+    def row_values(key):
+        if rows is None:
+            return []
+        return [row.get(key) if isinstance(row, dict) else None
+                for row in rows]
+
+    def covered(scalar, key):
+        if scalar is not None:
+            return True
+        if rows is None:
+            return False
+        return all(value is not None
+                   for value in row_values(key))
+
+    err_covered = covered(error_cost, "error_cost")
+    ask_covered = covered(ask_cost, "ask_cost")
+    any_declared = (
+        error_cost is not None or ask_cost is not None
+        or any(value is not None
+               for value in row_values("error_cost"))
+        or any(value is not None
+               for value in row_values("ask_cost")))
+    specs = {}
+    if answer_reliability is None:
+        specs["answer_reliability"] = (None, 1.0)
+    if err_covered and ask_covered:
+        if cost_ratio is None and error_cost is not None \
+                and ask_cost is not None:
+            err, ask = float(error_cost), float(ask_cost)
+            cost_ratio = (err / ask if ask > 0
+                          else float("inf") if err > 0 else None)
+        values, assumed = _resolve_prices(
+            specs, illustrative_prices=illustrative_prices,
+            door=door)
+        reliability = (values["answer_reliability"]
+                       if answer_reliability is None
+                       else answer_reliability)
+        return cost_ratio, assumed, reliability, None, None
+    if not any_declared:
+        # The pure cost_ratio door: ratio declared (or
+        # illustrative 20), ask normalised to 1 by definition.
+        specs["cost_ratio"] = (cost_ratio, 20.0)
+        values, assumed = _resolve_prices(
+            specs, illustrative_prices=illustrative_prices,
+            door=door)
+        reliability = (values["answer_reliability"]
+                       if answer_reliability is None
+                       else answer_reliability)
+        ratio = values["cost_ratio"]
+        return ratio, assumed, reliability, float(ratio), 1.0
+    # Partial per-row/scalar mixing: fill only the missing
+    # side(s), only as labelled illustrative prices.
+    error_fill = ask_fill = None
+    if not err_covered:
+        error_fill = (float(cost_ratio)
+                      if cost_ratio is not None else 20.0)
+        specs["error_cost"] = (None, error_fill)
+    if not ask_covered:
+        ask_fill = 1.0
+        specs["ask_cost"] = (None, ask_fill)
+    values, assumed = _resolve_prices(
+        specs, illustrative_prices=illustrative_prices,
+        door=door)
+    reliability = (values["answer_reliability"]
+                   if answer_reliability is None
+                   else answer_reliability)
+    return cost_ratio, assumed, reliability, error_fill, ask_fill
+
+
 def _priced_rows(rows, cost_ratio, error_cost, ask_cost,
-                 answer_reliability):
+                 answer_reliability, error_fill=None,
+                 ask_fill=None):
     """Attach effective per-row prices; known rows only."""
     out = []
     for row in rows:
@@ -317,10 +436,10 @@ def _priced_rows(rows, cost_ratio, error_cost, ask_cost,
         err = row["error_cost"]
         if err is None:
             err = error_cost if error_cost is not None \
-                else float(cost_ratio)
+                else error_fill
         ask = row["ask_cost"]
         if ask is None:
-            ask = ask_cost if ask_cost is not None else 1.0
+            ask = ask_cost if ask_cost is not None else ask_fill
         out.append(dict(row, error_cost=float(err),
                         ask_cost=float(ask),
                         ask_loss=float(ask) + (1.0
@@ -514,9 +633,10 @@ def _error_rate_estimator(calibration_rows, bins=10):
 
 
 def expected_loss_queue(rows, calibration_rows=None, limit=50,
-                        cost_ratio=20.0, error_cost=None,
-                        ask_cost=None, answer_reliability=1.0,
-                        threshold=None):
+                        cost_ratio=None, error_cost=None,
+                        ask_cost=None, answer_reliability=None,
+                        threshold=None,
+                        illustrative_prices=False):
     """Order review candidates by expected loss avoided.
 
     rows: audit rows (from from_scalar_log) or triage/review rows
@@ -540,9 +660,27 @@ def expected_loss_queue(rows, calibration_rows=None, limit=50,
     non-positive expected saving are kept but ranked last and
     flagged pays=False -- reviewing them costs more than it is
     expected to save at these prices.
+
+    Breaking (no silent prices): cost_ratio and
+    answer_reliability default to None. Declare cost_ratio
+    (with no per-row/scalar prices), or error_cost + ask_cost,
+    or per-row error_cost/ask_cost on every row, and declare
+    answer_reliability; otherwise pass
+    illustrative_prices=True for the old cost_ratio=20 /
+    answer_reliability=1.0, labelled
+    illustrative_prices/prices_assumed on every returned row
+    and in its caveat. Partial per-row/scalar mixing (one
+    side declared, the other missing on some or all rows)
+    fills the missing side only as a labelled illustrative
+    price (ask_cost=1; error_cost=cost_ratio or 20), never
+    silently from an explicit cost_ratio.
     """
-    answer_reliability = _validate_reliability(answer_reliability)
-    cost_ratio = _validate_prices(cost_ratio, error_cost, ask_cost)
+    rows = list(rows)
+    (cost_ratio, assumed, answer_reliability, error_fill,
+     ask_fill) = _resolve_audit_prices(
+        cost_ratio, error_cost, ask_cost, illustrative_prices,
+        "expected_loss_queue", rows=rows,
+        answer_reliability=answer_reliability)
     if threshold is not None and threshold not in (
             float("inf"), float("-inf")):
         threshold = _as_finite_float(threshold, "threshold")
@@ -570,10 +708,10 @@ def expected_loss_queue(rows, calibration_rows=None, limit=50,
         err = row.get("error_cost")
         if err is None:
             err = error_cost if error_cost is not None \
-                else float(cost_ratio)
+                else error_fill
         ask = row.get("ask_cost")
         if ask is None:
-            ask = ask_cost if ask_cost is not None else 1.0
+            ask = ask_cost if ask_cost is not None else ask_fill
         for _name, _value in (("error_cost", err),
                               ("ask_cost", ask)):
             _value = _as_finite_float(
@@ -592,6 +730,7 @@ def expected_loss_queue(rows, calibration_rows=None, limit=50,
             "ask_cost": float(ask),
             "ask_loss": float(ask)
             + (1.0 - answer_reliability) * float(err),
+            "answer_reliability": answer_reliability,
             "context": row.get("context"),
             "label": row.get("label"),
             "question": row.get("question"),
@@ -624,8 +763,13 @@ def expected_loss_queue(rows, calibration_rows=None, limit=50,
             expected_loss_avoided=avoided,
             pays=avoided > 0,
             ordering="expected_loss",
+            **_price_label(assumed),
             caveat=("expected loss avoided at stated prices; "
-                    "p_error_est basis: " + basis)))
+                    "p_error_est basis: " + basis
+                    + ("; illustrative prices assumed (%s), "
+                       "not caller-declared"
+                       % _assumed_text(assumed)
+                       if assumed else ""))))
     # One queue underneath: spine priced_queue with this
     # door's ask_loss model carried per row, so ordering is
     # exact under audit's unresolved-wrong pricing. Ties keep
@@ -637,9 +781,12 @@ def expected_loss_queue(rows, calibration_rows=None, limit=50,
         [{"id": pos,
           "expected_loss": row["p_error_est"]
           * row["error_cost"],
+          "ask_cost": row["ask_cost"],
           "ask_loss": row["ask_loss"]}
          for pos, row in enumerate(queue)],
-        capacity_cases=limit, audit_share=0.0)
+        capacity_cases=limit, audit_share=0.0,
+        review_reliability=answer_reliability,
+        default_minutes=1.0)
     queue = [by_pos[i] for i in queued["selected_ids"]]
     for rank, row in enumerate(queue, start=1):
         row["rank"] = rank
@@ -775,11 +922,12 @@ def track_overturns(sample, outcomes, alpha=None):
 
 
 def audit_scalar_log(source, incumbent_threshold=None,
-                     cost_ratio=20.0, error_cost=None,
-                     ask_cost=None, answer_reliability=1.0,
+                     cost_ratio=None, error_cost=None,
+                     ask_cost=None, answer_reliability=None,
                      budget=None, split=0.5, seed=0, n_boot=1000,
                      queue_limit=50, assurance_n=50,
-                     score_scale=None, min_auroc=None, min_each=30):
+                     score_scale=None, min_auroc=None, min_each=30,
+                     illustrative_prices=False):
     """Audit an incumbent constant against a priced threshold.
 
     source: scalar log (see from_scalar_log) or its result dict.
@@ -793,6 +941,17 @@ def audit_scalar_log(source, incumbent_threshold=None,
     ask_cost scalars; else cost_ratio (one wrong commit costs
     cost_ratio asks, ask = 1). answer_reliability < 1 charges
     asks the residual error cost, as elsewhere in the library.
+    Breaking (no silent prices): cost_ratio and
+    answer_reliability default to None -- declare cost_ratio
+    (with no per-row/scalar prices), or error_cost + ask_cost,
+    or per-row prices on every row, and declare
+    answer_reliability; otherwise pass
+    illustrative_prices=True for the old cost_ratio=20 /
+    answer_reliability=1.0, labelled
+    illustrative_prices/prices_assumed in the result, its
+    prices dict, queue rows, recommendation and markdown.
+    Partial per-row/scalar mixing fills the missing side only
+    as a labelled illustrative price, never silently.
     budget: also fit a quantile threshold asking at most this
     share of calibration rows (ties can undershoot the share),
     priced on test.
@@ -811,8 +970,9 @@ def audit_scalar_log(source, incumbent_threshold=None,
     recommendation -- which is a refusal when discrimination
     abstains, however good the descriptive threshold looks.
     """
-    answer_reliability = _validate_reliability(answer_reliability)
-    cost_ratio = _validate_prices(cost_ratio, error_cost, ask_cost)
+    if answer_reliability is not None:
+        answer_reliability = _validate_reliability(
+            answer_reliability)
     if not isinstance(n_boot, int) or isinstance(n_boot, bool) \
             or n_boot < 0:
         raise ValueError("n_boot must be a non-negative int")
@@ -834,6 +994,18 @@ def audit_scalar_log(source, incumbent_threshold=None,
     else:
         parsed = from_scalar_log(source, score_scale=score_scale)
     rows = parsed["rows"]
+    n_known = sum(1 for row in rows if row["correct"] is not None)
+    if n_known < 10:
+        raise ValueError(
+            "only %d rows with known correctness; an audit needs "
+            "labelled outcomes -- label a review queue plus a "
+            "random assurance slice of the committed band first"
+            % n_known)
+    (cost_ratio, assumed, answer_reliability, error_fill,
+     ask_fill) = _resolve_audit_prices(
+        cost_ratio, error_cost, ask_cost, illustrative_prices,
+        "audit_scalar_log", rows=rows,
+        answer_reliability=answer_reliability)
     scale = parsed["score_scale"]
     incumbent = None
     if incumbent_threshold is not None:
@@ -847,7 +1019,8 @@ def audit_scalar_log(source, incumbent_threshold=None,
                 "an always-ask/always-commit constant"
                 % (incumbent_threshold, scale))
     known = _priced_rows(rows, cost_ratio, error_cost, ask_cost,
-                         answer_reliability)
+                         answer_reliability,
+                         error_fill=error_fill, ask_fill=ask_fill)
     if len(known) < 10:
         raise ValueError(
             "only %d rows with known correctness; an audit needs "
@@ -952,11 +1125,11 @@ def audit_scalar_log(source, incumbent_threshold=None,
                      row["error_cost"] if row["error_cost"]
                      is not None else
                      (error_cost if error_cost is not None
-                      else cost_ratio)),
+                      else error_fill)),
                  ask_cost=float(
                      row["ask_cost"] if row["ask_cost"] is not None
                      else (ask_cost if ask_cost is not None
-                           else 1.0)))
+                           else ask_fill)))
             for row in unknown_rows]
         queue_basis = ("unknown-correctness rows: the queue to "
                        "work and label")
@@ -972,10 +1145,24 @@ def audit_scalar_log(source, incumbent_threshold=None,
                         "labelled; sample shown descriptively)")
     queue = expected_loss_queue(
         queue_candidates, calibration_rows=calibration,
-        limit=queue_limit, cost_ratio=cost_ratio,
+        limit=queue_limit,
+        cost_ratio=(None if assumed else
+                    cost_ratio if cost_ratio is not None
+                    and math.isfinite(cost_ratio) else None),
         error_cost=error_cost, ask_cost=ask_cost,
         answer_reliability=answer_reliability,
-        threshold=priced_threshold)
+        threshold=priced_threshold,
+        illustrative_prices=bool(assumed))
+    if assumed:
+        for queue_row in queue:
+            queue_row.update(_price_label(assumed))
+            if "illustrative prices assumed" not in \
+                    queue_row.get("caveat", ""):
+                queue_row["caveat"] = (
+                    queue_row.get("caveat", "")
+                    + "; illustrative prices assumed (%s), "
+                      "not caller-declared"
+                    % _assumed_text(assumed))
     sample = assurance_sample(sample_candidates, priced_threshold,
                               n=assurance_n, seed=seed)
 
@@ -1032,7 +1219,15 @@ def audit_scalar_log(source, incumbent_threshold=None,
                 % (incumbent, _threshold_text(priced_threshold),
                    -saving, ci_text))
 
+    if assumed:
+        recommendation += (
+            " Prices are illustrative (assumed %s), not "
+            "caller-declared; re-price with your own costs "
+            "before acting on this verdict."
+            % _assumed_text(assumed))
+
     return {
+        **_price_label(assumed),
         "n": parsed["n"],
         "n_known": len(known),
         "n_unknown": parsed["n_unknown"],
@@ -1042,7 +1237,9 @@ def audit_scalar_log(source, incumbent_threshold=None,
         "split": split_desc,
         "score_scale": scale,
         "prices": {
-            "cost_ratio": float(cost_ratio),
+            **_price_label(assumed),
+            "cost_ratio": (float(cost_ratio)
+                           if cost_ratio is not None else None),
             "error_cost": error_cost,
             "ask_cost": ask_cost,
             "answer_reliability": answer_reliability,
@@ -1066,8 +1263,43 @@ def audit_scalar_log(source, incumbent_threshold=None,
 
 
 def markdown_audit_report(result, title="Threshold audit"):
-    """Render audit_scalar_log() as a markdown one-pager."""
+    """Render audit_scalar_log() as a markdown one-pager.
+
+    The header always states the prices in force -- cost_ratio
+    and answer_reliability, each marked explicit
+    (caller-declared) or illustrative (assumed) -- so a reader
+    never has to guess whether a priced verdict used their
+    prices or the illustrative fills.
+    """
     disc = result["discrimination"]
+    prices = result.get("prices") or {}
+    assumed = (result.get("prices_assumed")
+               or prices.get("prices_assumed") or {})
+
+    def _status(name):
+        return "illustrative" if name in assumed else "explicit"
+
+    cost_ratio = prices.get("cost_ratio")
+    if cost_ratio is not None:
+        cost_text = "cost_ratio=%g (%s)" % (
+            cost_ratio, _status("cost_ratio"))
+    else:
+        # Per-row/scalar error/ask prices: no single ratio was
+        # declared; say so, and whether either side was filled
+        # illustratively.
+        filled = [name for name in ("error_cost", "ask_cost")
+                  if name in assumed]
+        cost_text = (
+            "cost_ratio not declared (per-row/scalar "
+            "error_cost/ask_cost prices%s)"
+            % (("; illustrative fill: %s" % ", ".join(filled))
+               if filled else ", explicit"))
+    reliability = prices.get("answer_reliability")
+    reliability_text = (
+        "answer_reliability=%g (%s)"
+        % (reliability, _status("answer_reliability"))
+        if reliability is not None
+        else "answer_reliability not stated")
     lines = ["# %s" % title, "",
              "Rows: %d (%d known correctness, %d unknown "
              "excluded). Calibration %d / test %d. Split: %s. "
@@ -1077,8 +1309,16 @@ def markdown_audit_report(result, title="Threshold audit"):
                 result["n_test"], result["split"],
                 result["score_scale"]),
              "",
-             "## Recommendation", "", result["recommendation"],
+             "Prices: %s; %s." % (cost_text, reliability_text),
              "",
+             "## Recommendation", "", result["recommendation"],
+             ""]
+    if result.get("prices_assumed"):
+        lines += ["**Illustrative prices:** assumed %s -- "
+                  "every priced verdict in this report uses "
+                  "assumed, not caller-declared, prices."
+                  % _assumed_text(result["prices_assumed"]), ""]
+    lines += [
              "## Does the score separate right from wrong?", "",
              "Verdict: **%s**. AUROC %s (0.5 is chance, "
              "prerequisite %.2f). Error rate %.1f%%; in the most "
@@ -1208,14 +1448,20 @@ def threshold_decision_record(result, owner=None, date=None,
                                * result["score_scale"])
                if result["priced_threshold"] != float("inf")
                else "always-ask"),
-            "- Prices: cost ratio %g, error cost %s, ask cost "
-            "%s, answer reliability %.2f, per-row costs %s"
-            % (result["prices"]["cost_ratio"],
+            "- Prices: cost ratio %s, error cost %s, ask cost "
+            "%s, answer reliability %.2f, per-row costs %s%s"
+            % (("%g" % result["prices"]["cost_ratio"])
+               if result["prices"].get("cost_ratio") is not None
+               else "not declared (per-row/scalar prices)",
                result["prices"]["error_cost"],
                result["prices"]["ask_cost"],
                result["prices"]["answer_reliability"],
                "yes" if result["prices"]["per_row_costs"]
-               else "no"),
+               else "no",
+               ("; ILLUSTRATIVE prices assumed (%s), not "
+                "caller-declared"
+                % _assumed_text(result["prices_assumed"]))
+               if result.get("prices_assumed") else ""),
             "- Evidence: %d known rows, calibration %d / test "
             "%d, %s" % (result["n_known"],
                         result["n_calibration"], result["n_test"],
@@ -1255,9 +1501,13 @@ def threshold_decision_record(result, owner=None, date=None,
         "- Signal: %s (score type %s)" % (gate.signal,
                                           gate.score_type),
         "- Prices: cost ratio %g (one wrong commit = %g asks), "
-        "answer reliability %.2f"
+        "answer reliability %.2f%s"
         % (gate.cost_ratio, gate.cost_ratio,
-           gate.answer_reliability),
+           gate.answer_reliability,
+           ("; ILLUSTRATIVE prices assumed (%s), not "
+            "caller-declared"
+            % _assumed_text(gate._assumed() if hasattr(gate, "_assumed") else gate.prices_assumed))
+           if (gate._assumed() if hasattr(gate, "_assumed") else getattr(gate, "prices_assumed", None)) else ""),
         "- Thresholds: " + ", ".join(
             "%s=%s" % (name, ("%.4g" % value)
                        if math.isfinite(value) else "always ask")

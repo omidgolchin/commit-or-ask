@@ -50,7 +50,8 @@ fixed in advance for signals on [0, 1].
 import math
 import random
 
-from ._core import _apply_platt_ab, _logit_clipped
+from ._core import _apply_platt_ab, _logit_clipped, _price_label
+from ._core import _resolve_prices
 from ._core import _sigmoid as _core_sigmoid
 from .gate import (
     KNOWN_WRONG, _as_list, _auroc_rows, _best_threshold_rows,
@@ -841,8 +842,9 @@ def _crossings(xs, ys, log_x=False):
 def sensitivity_curves(calibration_cases, calibration_gold,
                        test_cases, test_gold, signal="margin",
                        score_type="logits",
-                       cost_ratios=(1, 2, 5, 10, 20, 50, 100, 200),
-                       reliabilities=(1.0, 0.95, 0.9, 0.8, 0.6, 0.4)):
+                       cost_ratios=None,
+                       reliabilities=(1.0, 0.95, 0.9, 0.8, 0.6, 0.4),
+                       illustrative_prices=False):
     """Where does the gate stop paying? Refit curves over price
     and expert accuracy.
 
@@ -859,7 +861,19 @@ def sensitivity_curves(calibration_cases, calibration_gold,
     This is the refit view (best threshold at each price).
     For one frozen deployed threshold the crossing is exact
     and analytic: break_even_prices.
+
+    Breaking (no silent prices): cost_ratios defaults to
+    None; declare the price grid, or pass
+    illustrative_prices=True for the old grid
+    (1, 2, 5, 10, 20, 50, 100, 200), labelled
+    illustrative_prices/prices_assumed in the result.
     """
+    values, assumed = _resolve_prices(
+        {"cost_ratios": (cost_ratios,
+                         (1, 2, 5, 10, 20, 50, 100, 200))},
+        illustrative_prices=illustrative_prices,
+        door="sensitivity_curves")
+    cost_ratios = values["cost_ratios"]
     cal_rows = _rows(calibration_cases, calibration_gold,
                      signal, score_type)
     test_rows = _rows(test_cases, test_gold, signal, score_type)
@@ -910,6 +924,7 @@ def sensitivity_curves(calibration_cases, calibration_gold,
             "pays_nowhere_on_grid": all(y > 0 for y in ys),
         }
     return {
+        **_price_label(assumed),
         "signal": signal,
         "score_type": score_type,
         "n_calibration": len(cal_rows),
@@ -926,7 +941,8 @@ def sensitivity_curves(calibration_cases, calibration_gold,
 
 
 def break_even_prices(gate, cases, gold, cost_ratio=None,
-                      threshold_name=None):
+                      threshold_name=None,
+                      illustrative_prices=False):
     """Exact break-even price/reliability for a frozen threshold.
 
     With ask rate a, wrong-commit rate w and base error rate
@@ -939,6 +955,15 @@ def break_even_prices(gate, cases, gold, cost_ratio=None,
     p above break_even_reliability at the gate's price.
     Rates are measured on `cases` -- pass held-out cases for
     an honest number; on calibration cases this is in-sample.
+
+    No silent prices: with no explicit cost_ratio the price
+    is the gate's and inherits its illustrative_prices/
+    prices_assumed label in the result and reading; an
+    explicit cost_ratio is caller-declared and clears only
+    the cost_ratio label -- an assumed answer_reliability
+    (or any other assumed price) still in force stays
+    labelled. illustrative_prices=True with no cost_ratio
+    marks the inherited gate price assumed.
     """
     if threshold_name is not None and cost_ratio is not None:
         raise ValueError(
@@ -960,6 +985,13 @@ def break_even_prices(gate, cases, gold, cost_ratio=None,
                 "ratios: %s" % (ratio,
                                 sorted(gate.thresholds) or "none"))
         threshold = gate.thresholds[ratio]
+    assumed = dict(gate._assumed()) \
+        if hasattr(gate, "_assumed") else dict(
+            getattr(gate, "prices_assumed", None) or {})
+    if cost_ratio is not None:
+        assumed.pop("cost_ratio", None)
+    elif illustrative_prices:
+        assumed.setdefault("cost_ratio", ratio)
     rows = _rows(cases, gold, gate.signal, gate.score_type)
     rates = _rates(rows, threshold)
     a, w = rates["ask_rate"], rates["wrong_commit_rate"]
@@ -993,7 +1025,19 @@ def break_even_prices(gate, cases, gold, cost_ratio=None,
         else:
             pays_p = ("pays for answer_reliability above %.4g "
                       "at cost ratio %g" % (break_p, ratio))
+    if assumed:
+        label = (" [illustrative prices assumed (%s), not "
+                 "caller-declared]"
+                 % ", ".join(
+                     "%s=%g" % (name, value)
+                     if isinstance(value, (int, float))
+                     and not isinstance(value, bool)
+                     else "%s=%r" % (name, value)
+                     for name, value in assumed.items()))
+        pays_r += label
+        pays_p += label
     return {
+        **_price_label(assumed),
         "threshold": threshold,
         "cost_ratio": ratio,
         "answer_reliability": p,

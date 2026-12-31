@@ -66,7 +66,7 @@ def test_ask_capacity_makes_three_actions_real():
     cal, cal_gold = make_cases(4000, seed=2)
     test, test_gold = make_cases(4000, seed=3)
     gate = EscalationGate(cost_ratio=20, ask_price=1.0,
-                          escalate_price=5.0, ask_capacity=0.10)
+                          escalate_price=5.0, ask_capacity=0.10, answer_reliability=1.0, escalate_reliability=1.0)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         gate.fit(cal, cal_gold)
@@ -84,10 +84,10 @@ def test_ask_capacity_makes_three_actions_real():
     # Beats every capacity-respecting two-action alternative.
     ask_only = fit_quiet(EscalationGate(
         cost_ratio=20, ask_price=1.0, escalate_price=5.0,
-        ask_capacity=0.10, escalate_capacity=0.0), cal, cal_gold)
+        ask_capacity=0.10, escalate_capacity=0.0, answer_reliability=1.0, escalate_reliability=1.0), cal, cal_gold)
     esc_only = fit_quiet(EscalationGate(
         cost_ratio=20, ask_price=1.0, escalate_price=5.0,
-        ask_capacity=0.0), cal, cal_gold)
+        ask_capacity=0.0, answer_reliability=1.0, escalate_reliability=1.0), cal, cal_gold)
     assert result["gate_loss"] < ask_only.evaluate(
         test, test_gold)["gate_loss"]
     assert result["gate_loss"] < esc_only.evaluate(
@@ -100,7 +100,7 @@ def test_escalate_capacity_symmetric_rescue():
     # expensive ask tier takes the overflow.
     gate = fit_quiet(EscalationGate(
         cost_ratio=20, ask_price=5.0, escalate_price=1.0,
-        escalate_capacity=0.10), cal, cal_gold)
+        escalate_capacity=0.10, answer_reliability=1.0, escalate_reliability=1.0), cal, cal_gold)
     assert gate.dominated_tier is None
     assert gate.capacity_binding == {"escalate": True}
     assert gate.fit_rates["escalate"] <= 0.10 + 1e-12
@@ -111,7 +111,7 @@ def test_capacity_on_expensive_tier_rescues_nothing():
     cal, cal_gold = make_cases(2000, seed=5)
     gate = EscalationGate(cost_ratio=20, ask_price=1.0,
                           escalate_price=5.0,
-                          escalate_capacity=0.10)
+                          escalate_capacity=0.10, answer_reliability=1.0, escalate_reliability=1.0)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         gate.fit(cal, cal_gold)
@@ -122,7 +122,7 @@ def test_capacity_on_expensive_tier_rescues_nothing():
 
 def test_nonbinding_capacity_warns():
     cal, cal_gold = make_cases(2000, seed=6)
-    gate = EscalationGate(cost_ratio=20, ask_capacity=0.99)
+    gate = EscalationGate(cost_ratio=20, ask_capacity=0.99, ask_price=1.0, escalate_price=5.0, answer_reliability=1.0, escalate_reliability=1.0)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         gate.fit(cal, cal_gold)
@@ -136,11 +136,11 @@ def test_nonbinding_capacity_warns():
 
 def test_capacity_validation_and_invalidation():
     with pytest.raises(ValueError):
-        EscalationGate(ask_capacity=1.5)
+        EscalationGate(ask_capacity=1.5, cost_ratio=20.0, ask_price=1.0, escalate_price=5.0, answer_reliability=1.0, escalate_reliability=1.0)
     with pytest.raises(ValueError):
-        EscalationGate(escalate_capacity=-0.1)
+        EscalationGate(escalate_capacity=-0.1, cost_ratio=20.0, ask_price=1.0, escalate_price=5.0, answer_reliability=1.0, escalate_reliability=1.0)
     cal, cal_gold = make_cases(500, seed=7)
-    gate = fit_quiet(EscalationGate(ask_capacity=0.1), cal, cal_gold)
+    gate = fit_quiet(EscalationGate(ask_capacity=0.1, cost_ratio=20.0, ask_price=1.0, escalate_price=5.0, answer_reliability=1.0, escalate_reliability=1.0), cal, cal_gold)
     assert gate.ask_threshold is not None
     gate.ask_capacity = 0.2
     assert gate.ask_threshold is None  # refit required
@@ -236,7 +236,7 @@ def test_aggregated_bootstrap_matches_index_bootstrap():
 def test_evaluate_large_n_interval_path():
     cal, cal_gold = make_cases(12000, seed=8, k=4)
     test, test_gold = make_cases(12000, seed=9, k=4)
-    gate = fit_quiet(Gate(cost_ratio=20), cal, cal_gold)
+    gate = fit_quiet(Gate(cost_ratio=20, answer_reliability=1.0), cal, cal_gold)
     result = evaluate(gate, test, test_gold, n_boot=200)
     row = result["by_cost_ratio"][20.0]
     lo, hi = row["delta_L_ci"]
@@ -248,7 +248,7 @@ def test_compare_large_n_delong_path():
     cal, cal_gold = make_cases(12000, seed=10, k=4)
     test, test_gold = make_cases(12000, seed=11, k=4)
     result = compare_signals(cal, cal_gold, test, test_gold,
-                             n_boot=200)
+                             n_boot=200, cost_ratio=20.0, answer_reliability=1.0)
     for signal in result["signals"].values():
         assert signal["auroc_ci_method"] == "delong"
         lo, hi = signal["auroc_ci"]
@@ -293,7 +293,7 @@ def test_triage_limit_matches_full_ranking_prefix():
 
 def test_review_queue_audit_rows_and_ranks():
     cases, _gold = make_cases(300, seed=13, k=4)
-    rows = review_queue(cases, limit=10, audit=5, seed=0)
+    rows = review_queue(cases, limit=10, audit=5, seed=0, ask_cost=1.0, cost_ratio=20.0)
     assert len(rows) == 15
     assert [r["slice"] for r in rows[:10]] == ["uncertain"] * 10
     assert [r["slice"] for r in rows[10:]] == ["audit"] * 5

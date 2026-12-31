@@ -28,7 +28,7 @@ def test_two_thresholds_and_floor():
 
 def test_ungradable_mandatory_ask():
     probs, gold = make()
-    gate = ScreeningGate(quality_threshold=0.5).fit(probs, gold)
+    gate = ScreeningGate(quality_threshold=0.5, fn_cost=100.0, fp_cost=5.0, ask_cost=1.0).fit(probs, gold)
     d = gate.decide(0.99, quality=0.1)
     assert d["action"] == "ask"
     assert "ungradable" in d["reason"]
@@ -38,7 +38,7 @@ def test_infeasible_reported_not_relaxed():
     probs = [0.5] * 100
     gold = [1] * 50 + [0] * 50
     gate = ScreeningGate(sensitivity_floor=1.0, ask_capacity=0.0,
-                         quality_threshold=0.5)
+                         quality_threshold=0.5, fn_cost=100.0, fp_cost=5.0, ask_cost=1.0)
     with pytest.warns(UserWarning):
         gate.fit(probs, gold, quality=[0.0] * 100)
     assert gate.fit_report["feasible"] is False
@@ -46,8 +46,8 @@ def test_infeasible_reported_not_relaxed():
 
 def test_asymmetry_moves_thresholds():
     probs, gold = make()
-    dear_fn = ScreeningGate(fn_cost=1000, fp_cost=1).fit(probs, gold)
-    dear_fp = ScreeningGate(fn_cost=1, fp_cost=1000).fit(probs, gold)
+    dear_fn = ScreeningGate(fn_cost=1000, fp_cost=1, ask_cost=1.0).fit(probs, gold)
+    dear_fp = ScreeningGate(fn_cost=1, fp_cost=1000, ask_cost=1.0).fit(probs, gold)
     assert dear_fn.low <= dear_fp.low
 
 
@@ -98,7 +98,7 @@ def test_uncertifiable_floor_declared_not_relaxed():
     # quietly point-fitted threshold.
     probs = [0.1] * 90 + [0.9] * 10
     gold = [0] * 90 + [1] * 10
-    gate = ScreeningGate(sensitivity_floor=0.95)
+    gate = ScreeningGate(sensitivity_floor=0.95, fn_cost=100.0, fp_cost=5.0, ask_cost=1.0)
     with pytest.warns(UserWarning, match="cannot be certified"):
         gate.fit(probs, gold)
     assert gate.fit_report["feasible"] is False
@@ -108,7 +108,7 @@ def test_uncertifiable_floor_declared_not_relaxed():
 
 def test_evaluate_reports_lower_bound():
     probs, gold = make()
-    gate = ScreeningGate(sensitivity_floor=0.95).fit(probs, gold)
+    gate = ScreeningGate(sensitivity_floor=0.95, fn_cost=100.0, fp_cost=5.0, ask_cost=1.0).fit(probs, gold)
     out = gate.evaluate(probs, gold)
     assert out["sensitivity_lower_bound"] <= out["sensitivity"]
     assert out["meets_floor_lower_bound"] is True
@@ -125,4 +125,4 @@ def test_platt_fixes_saturated_probabilities():
 
 def test_invalid_probs_rejected():
     with pytest.raises(ValueError, match="probabilities"):
-        ScreeningGate().fit([1.5, 0.2], [1, 0])
+        ScreeningGate(fn_cost=100.0, fp_cost=5.0, ask_cost=1.0).fit([1.5, 0.2], [1, 0])

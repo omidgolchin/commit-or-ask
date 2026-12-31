@@ -49,7 +49,7 @@ def test_teams_inspection_ci_uses_shared_core():
              "defect": i % 3 != 0} for i in range(300)]
     out = evaluate_inspection(rows, scrap_cost=10, escape_cost=100,
                               review_minutes=5,
-                              inspector_minute_cost=1,
+                              inspector_minute_cost=1, review_reliability=1.0,
                               n_boot=200, seed=0)
     lo, hi = out["priced_minus_incumbent_ci"]
     assert lo <= out["priced_minus_incumbent"] <= hi
@@ -58,28 +58,34 @@ def test_teams_inspection_ci_uses_shared_core():
 
 
 def test_screening_perfect_free_defaults_warn():
-    cand = ScreenCandidate(mean=10.0, sd=2.0)
-    with pytest.warns(UserWarning, match="perfect test"):
-        omitted = value_of_test(cand, tau=10.0)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        explicit = value_of_test(cand, tau=10.0, test_sd=0.0,
-                                 test_cost_payoff=0.0)
+    # 0.9.0: omitted prices raise; illustrative mode labels them.
+    with pytest.raises(ValueError, match="no silent prices"):
+        ScreenCandidate(mean=10.0, sd=2.0)
+    cand = ScreenCandidate(mean=10.0, sd=2.0, cost=1.0)
+    with pytest.raises(ValueError, match="no silent prices"):
+        value_of_test(cand, tau=10.0)
+    omitted = value_of_test(cand, tau=10.0, illustrative_prices=True)
+    explicit = value_of_test(cand, tau=10.0, test_sd=0.0,
+                             test_cost_payoff=0.0)
     assert omitted["evsi"] == explicit["evsi"] == omitted["evpi"]
-    with pytest.warns(UserWarning, match="perfect expert"):
+    assert omitted["illustrative_prices"] is True
+    assert omitted["prices_assumed"]
+    assert explicit["illustrative_prices"] is False
+    with pytest.raises(ValueError, match="no silent prices"):
         compare_ask_vs_test(cand, tau=10.0, test_sd=1.0,
                             test_cost_payoff=0.0,
                             expert_cost_payoff=0.0)
 
 
 def test_scorefree_free_resampling_warns():
-    with pytest.warns(UserWarning, match="free resampling"):
-        sampler = BlackBoxSampler(lambda x: "a", n_samples=2)
+    with pytest.raises(ValueError, match="no silent prices"):
+        BlackBoxSampler(lambda x: "a", n_samples=2)
+    sampler = BlackBoxSampler(lambda x: "a", n_samples=2,
+                              illustrative_prices=True)
     assert sampler.call_cost_in_asks == 0.0
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        BlackBoxSampler(lambda x: "a", n_samples=2,
-                        call_cost_in_asks=0.0)
+    assert sampler.prices_assumed == {"call_cost_in_asks": 0.0}
+    BlackBoxSampler(lambda x: "a", n_samples=2,
+                    call_cost_in_asks=0.0)
 
 
 def _reg_cases(widths, losses):
@@ -91,7 +97,7 @@ def test_regression_abstain_cannot_silently_auto_commit():
     rng = random.Random(0)
     widths = [rng.uniform(0.1, 2.0) for _ in range(300)]
     anti = [3.0 - w + rng.uniform(0, 0.1) for w in widths]
-    gate = RegressionGate(ask_cost=1.0)
+    gate = RegressionGate(ask_cost=1.0, over_cost=1.0, under_cost=1.0)
     with pytest.warns(UserWarning, match="does not rank"):
         gate.fit(_reg_cases(widths, anti))
     assert gate.abstained
@@ -109,7 +115,7 @@ def test_regression_abstain_cannot_silently_auto_commit():
     assert out["delta_vs_commit"] == 0.0
     # Earned gate: plain commit/ask, auto_commit True.
     pro = [w + rng.uniform(0, 0.1) for w in widths]
-    gate2 = RegressionGate(ask_cost=1.0).fit(
+    gate2 = RegressionGate(ask_cost=1.0, over_cost=1.0, under_cost=1.0).fit(
         _reg_cases(widths, pro), ask_budget=0.10)
     d2 = gate2.decide(_reg_cases([0.01], [0.0])[0])
     assert d2.action in ("commit", "ask")

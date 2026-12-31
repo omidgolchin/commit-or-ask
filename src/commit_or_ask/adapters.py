@@ -22,6 +22,7 @@ import os
 import random
 import warnings
 
+from ._core import _price_label, _resolve_prices
 from .gate import (
     KNOWN_WRONG,
     _decode_log_bytes,
@@ -758,7 +759,8 @@ def rank_label_next(gate, cases, labels=None, limit=None):
 
 def cost_worksheet(wrong_commit_minutes, ask_minutes, gate=None,
                    cases=None, gold=None, ratios=None,
-                   answer_reliability=None):
+                   answer_reliability=None,
+                   illustrative_prices=False):
     """Translate minutes into a cost ratio, with sensitivity.
 
     "A wrong pick costs about 4 minutes of rework; a question
@@ -772,6 +774,14 @@ def cost_worksheet(wrong_commit_minutes, ask_minutes, gate=None,
     per 100 on the calibration data at each price, so the
     consequence of mispricing by 2x is visible before committing.
     The passed gate is not mutated.
+
+    Breaking (no silent prices): with cases+gold the priced
+    table needs an answer_reliability -- declared here, or
+    carried by the passed gate, or illustrative_prices=True
+    for the old 1.0. The output echoes answer_reliability,
+    illustrative_prices and prices_assumed (also on each
+    sensitivity row); without cases+gold nothing is priced
+    and no reliability is required.
     """
     wrong_commit_minutes = _as_finite_float(wrong_commit_minutes,
                                             "wrong_commit_minutes")
@@ -782,7 +792,19 @@ def cost_worksheet(wrong_commit_minutes, ask_minutes, gate=None,
         raise ValueError("cases and gold must be given together "
                          "for the sensitivity table")
     ratio = wrong_commit_minutes / ask_minutes
+    if answer_reliability is not None:
+        answer_reliability = _validate_reliability(
+            answer_reliability)
+    assumed = {}
+    reliability = answer_reliability
+    if reliability is None and gate is not None:
+        reliability = gate.answer_reliability
+        if "answer_reliability" in (
+                getattr(gate, "prices_assumed", None) or {}):
+            assumed = {"answer_reliability": reliability}
     out = {
+        **_price_label(assumed),
+        "answer_reliability": reliability,
         "wrong_commit_minutes": float(wrong_commit_minutes),
         "ask_minutes": float(ask_minutes),
         "cost_ratio": ratio,
@@ -796,17 +818,29 @@ def cost_worksheet(wrong_commit_minutes, ask_minutes, gate=None,
                           for r in grid))
         if not grid:
             raise ValueError("ratios must be non-empty")
-        base = gate or Gate()
-        reliability = (base.answer_reliability
-                       if answer_reliability is None
-                       else _validate_reliability(answer_reliability))
-        fitted = Gate(signal=base.signal, cost_ratio=ratio,
-                      score_type=base.score_type,
-                      answer_reliability=reliability)
+        if reliability is None:
+            values, assumed = _resolve_prices(
+                {"answer_reliability": (None, 1.0)},
+                illustrative_prices=illustrative_prices,
+                door="cost_worksheet")
+            reliability = values["answer_reliability"]
+            out.update(_price_label(assumed))
+            out["answer_reliability"] = reliability
+        fitted = Gate(
+            signal=gate.signal if gate is not None else "margin",
+            cost_ratio=ratio,
+            score_type=(gate.score_type if gate is not None
+                        else "logits"),
+            answer_reliability=(
+                None if "answer_reliability" in assumed
+                else reliability),
+            illustrative_prices=bool(assumed))
         fitted.fit(cases, gold, cost_ratios=grid)
         result = evaluate(fitted, cases, gold, cost_ratios=grid,
                           n_boot=0)
         out["sensitivity"] = [{
+            **_price_label(assumed),
+            "answer_reliability": reliability,
             "cost_ratio": r,
             "threshold": result["by_cost_ratio"][r]["threshold"],
             "asks_per_100": result["by_cost_ratio"][r]["asks_per_100"],

@@ -48,7 +48,19 @@ Ask loss model: perfect resolution, flat ask_cost (stakeholder answer resolves; 
 import math
 import random
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from ._core import _price_label, _resolve_prices
+
+# Echoed as ``ask_loss_model`` in every priced output: asking
+# is modelled as resolving the case perfectly at a flat
+# ask_cost, with no reliability parameter. A noisy stakeholder
+# / expert answer is not priced here -- inflate ask_cost, or
+# use a door with a declared reliability (action/teams).
+ASK_LOSS_MODEL = (
+    "perfect resolution, flat ask_cost: asking resolves the "
+    "case at the declared flat ask price, with no "
+    "reliability parameter")
 
 REQUIREMENTS_CAVEAT = (
     "Requirements door prices caller scores and declared costs; "
@@ -57,6 +69,46 @@ REQUIREMENTS_CAVEAT = (
     "clause for expert traceability, never compliance. "
     "Safety/legal types and floors are caller-declared."
 )
+
+def _no_silent_prices(specs, illustrative_prices, door):
+    """Resolve price params with no silent defaults.
+
+    specs: {name: (value_or_None, illustrative_value)}. A missing
+    (None) value raises unless illustrative_prices=True, in
+    which case the illustrative value is used and reported in
+    the returned assumed dict {name: illustrative_value} so
+    every output can label it as assumed, not the caller's.
+    Returns (values dict, assumed dict).
+    """
+    values, assumed = _resolve_prices(specs, illustrative_prices,
+                                      door)
+    if not isinstance(values, dict):
+        values = dict(zip(specs, values))
+    if isinstance(assumed, dict):
+        assumed = dict(assumed)
+    elif assumed is True:
+        assumed = {k: spec[1] for k, spec in specs.items()
+                   if spec[0] is None}
+    elif assumed:
+        assumed = {k: specs[k][1] for k in assumed}
+    else:
+        assumed = {}
+    return values, assumed
+
+
+def _assumed_label(assumed):
+    """Human label for assumed illustrative prices, or None."""
+    if not assumed:
+        return None
+    # _core._price_label(assumed) is the dict form spread into
+    # result dicts ({"illustrative_prices": bool,
+    # "prices_assumed": {...}}); this is its human-string form
+    # for reasons / CLI headers.
+    prices = _price_label(assumed)["prices_assumed"]
+    return ("illustrative prices assumed (not your prices): "
+            + ", ".join("%s=%g" % kv
+                        for kv in prices.items()))
+
 
 # INCOSE-style vague terms: quality words with no measurable bound.
 VAGUE_TERMS = (
@@ -268,13 +320,32 @@ class RequirementGate:
     because a confident type on defective text is still not a
     verifiable requirement. Set vagueness_override=None to
     disable; validation decides the shipped default.
+
+    Prices have no silent defaults (breaking change):
+    wrong_cost / ask_cost / safety_multiplier default to None
+    and omitting any of them raises, unless
+    illustrative_prices=True, which fills the old defaults
+    (wrong_cost=10, ask_cost=1, safety_multiplier=2) as
+    explicitly illustrative prices -- recorded in
+    ``prices_assumed`` and labelled in fit_report / decide /
+    evaluate outputs. A wrong type priced at ten stakeholder
+    asks, doubled for safety types, is a placeholder, not a
+    measured rework cost.
     """
 
-    def __init__(self, wrong_cost=10.0, ask_cost=1.0,
-                 safety_types=None, safety_multiplier=2.0,
-                 vagueness_override=2):
-        self.wrong_cost = _finite(wrong_cost, "wrong_cost")
-        self.ask_cost = _finite(ask_cost, "ask_cost")
+    def __init__(self, wrong_cost=None, ask_cost=None,
+                 safety_types=None, safety_multiplier=None,
+                 vagueness_override=2, illustrative_prices=False):
+        prices, self.prices_assumed = _no_silent_prices(
+            {"wrong_cost": (wrong_cost, 10.0),
+             "ask_cost": (ask_cost, 1.0),
+             "safety_multiplier": (safety_multiplier, 2.0)},
+            illustrative_prices, "requirements RequirementGate")
+        self.illustrative_prices = bool(self.prices_assumed)
+        self.wrong_cost = _finite(prices["wrong_cost"],
+                                  "wrong_cost")
+        self.ask_cost = _finite(prices["ask_cost"], "ask_cost")
+        safety_multiplier = prices["safety_multiplier"]
         if self.wrong_cost <= 0 or self.ask_cost < 0:
             raise ValueError("wrong_cost > 0 and ask_cost >= 0 "
                              "required")
@@ -292,6 +363,7 @@ class RequirementGate:
             raise ValueError("vagueness_override must be >= 1 "
                              "or None")
         self.vagueness_override = vagueness_override
+        self.ask_loss_model = ASK_LOSS_MODEL
         self.threshold = None
         self.fit_report = None
 
@@ -440,6 +512,10 @@ class RequirementGate:
             "threshold": self.threshold, "calibration_loss": loss,
             "calibration_ask_rate": asks / len(cases),
             "calibration_wrong_commits": wrong, "n": len(cases),
+            "prices_assumed": dict(self.prices_assumed),
+            "illustrative_prices": bool(self.prices_assumed),
+            "price_label": _assumed_label(self.prices_assumed),
+            "ask_loss_model": ASK_LOSS_MODEL,
             "caveat": REQUIREMENTS_CAVEAT}
         return self
 
@@ -463,6 +539,10 @@ class RequirementGate:
                 case.scores, case.text, case.stakeholder)
             if action == "ask" else [],
             "stakeholder": case.stakeholder,
+            "prices_assumed": dict(self.prices_assumed),
+            "illustrative_prices": bool(self.prices_assumed),
+            "price_label": _assumed_label(self.prices_assumed),
+            "ask_loss_model": ASK_LOSS_MODEL,
             "caveat": REQUIREMENTS_CAVEAT}
 
     def evaluate(self, cases):
@@ -500,6 +580,11 @@ class RequirementGate:
                 "always_commit_wrong_rate":
                     always_wrong / len(cases),
                 "asks_by_reason": by_reason, "n": len(cases),
+                "prices_assumed": dict(self.prices_assumed),
+                "illustrative_prices": bool(self.prices_assumed),
+                "price_label": _assumed_label(
+                    self.prices_assumed),
+                "ask_loss_model": ASK_LOSS_MODEL,
                 "caveat": REQUIREMENTS_CAVEAT}
 
 
@@ -512,7 +597,10 @@ def standards_mapping(scores, floor=0.5, margin_threshold=0.1,
     Best below floor -> no_map (forcing a clause would invent
     compliance). Margin below margin_threshold -> ask_expert;
     a safety clause in the top two widens the ask margin by
-    safety_margin_factor. Otherwise commit_map.
+    safety_margin_factor. Otherwise commit_map. The floor,
+    margin_threshold and safety_margin_factor actually used
+    (and the required margin they produced) are echoed in
+    the output, so a defaulted threshold is never invisible.
     """
     if not scores:
         raise ValueError("scores must name at least one clause")
@@ -526,6 +614,8 @@ def standards_mapping(scores, floor=0.5, margin_threshold=0.1,
     floor = _finite(floor, "floor")
     margin_threshold = _finite(margin_threshold,
                                "margin_threshold")
+    safety_margin_factor = _finite(safety_margin_factor,
+                                   "safety_margin_factor")
     if not 0.0 <= floor <= 1.0 or margin_threshold < 0:
         raise ValueError("floor in [0, 1], margin_threshold >= 0")
     ranked = sorted(items, key=lambda kv: (-kv[1], str(kv[0])))
@@ -534,9 +624,9 @@ def standards_mapping(scores, floor=0.5, margin_threshold=0.1,
         else (None, 0.0)
     margin = best_score - runner_score
     safety = frozenset(safety_clauses)
+    safety_in_top_two = best in safety or runner in safety
     required = margin_threshold * (
-        safety_margin_factor
-        if best in safety or runner in safety else 1.0)
+        safety_margin_factor if safety_in_top_two else 1.0)
     if best_score < floor:
         action, reason = "no_map", (
             "best clause %.3f below floor %.3f; no applicable "
@@ -552,7 +642,18 @@ def standards_mapping(scores, floor=0.5, margin_threshold=0.1,
     return {"action": action,
             "clause": best if action == "commit_map" else None,
             "best_clause": best, "runner_up": runner,
-            "best_score": best_score, "margin": margin,
+            "best_score": best_score,
+            "runner_up_score": runner_score,
+            "margin": margin,
+            # Thresholds actually used, echoed whether the
+            # caller declared them or took the defaults.
+            "floor": floor,
+            "margin_threshold": margin_threshold,
+            "safety_margin_factor": safety_margin_factor,
+            "required_margin": required,
+            "safety_clauses": sorted(safety, key=str),
+            "safety_in_top_two": safety_in_top_two,
+            "ask_loss_model": ASK_LOSS_MODEL,
             "reason": reason, "caveat": REQUIREMENTS_CAVEAT}
 
 
@@ -563,15 +664,35 @@ class TradespaceCandidate:
     and cost already converted into utility units. Infeasible
     candidates pay -cost in the regret model (rejected at
     integration, cost sunk); declare a different shape elsewhere if that
-    is wrong for your programme."""
+    is wrong for your programme.
+
+    cost has no silent free default (breaking change):
+    cost=None raises unless illustrative_prices=True on the
+    candidate, which fills the old default cost=0.0 as an
+    explicitly illustrative price, recorded in
+    ``prices_assumed`` ({"cost": 0.0}) and labelled per
+    candidate in select_tradespace output. sd / feasible_prob
+    keep their 0.0 / 1.0 defaults (a certain, always-feasible
+    candidate) but are echoed per candidate in
+    select_tradespace output, so the assumption is visible
+    whether declared or defaulted."""
 
     mean: float
     sd: float = 0.0
     feasible_prob: float = 1.0
-    cost: float = 0.0
+    cost: float = None
     label: object = None
+    illustrative_prices: bool = field(default=False,
+                                      compare=False)
+    prices_assumed: dict = field(default_factory=dict,
+                                 init=False, compare=False)
 
     def __post_init__(self):
+        prices, assumed = _no_silent_prices(
+            {"cost": (self.cost, 0.0)}, self.illustrative_prices,
+            "requirements TradespaceCandidate")
+        self.cost = prices["cost"]
+        self.prices_assumed = assumed
         for name in ("mean", "sd", "feasible_prob", "cost"):
             _finite(getattr(self, name), name)
         if self.sd < 0:
@@ -580,8 +701,8 @@ class TradespaceCandidate:
             raise ValueError("feasible_prob must be in [0, 1]")
 
 
-def select_tradespace(candidates, ask_cost=1.0, n_sim=4000,
-                      seed=0):
+def select_tradespace(candidates, ask_cost=None, n_sim=4000,
+                      seed=0, illustrative_prices=False):
     """Commit the leading design, or ask/test/stakeholder-check.
 
     Leader = highest expected utility feasible_prob*mean-cost.
@@ -589,27 +710,77 @@ def select_tradespace(candidates, ask_cost=1.0, n_sim=4000,
     infeasible) gives P(leader is truly best) and expected
     regret E[max utility - leader utility]. Commit iff
     expected regret <= ask_cost (same utility units): asking
-    is priced as resolving the choice, so regret above the
+    ask is priced as resolving the choice, so regret above the
     ask price means the information is worth buying.
     Independence is declared: correlated candidates (shared
     platform, shared supplier risk) overstate regret.
+
+    ask_cost has no silent default (breaking change): it
+    defaults to None and omitting it raises, unless
+    illustrative_prices=True fills the old default ask_cost=1
+    (one utility unit) as an explicitly illustrative price,
+    labelled ``prices_assumed`` in the output. Candidate
+    costs likewise: a candidate with cost=None raises (at
+    construction, unless its own illustrative_prices field
+    filled 0.0; here too for duck-typed candidates, unless
+    this call's illustrative_prices fills 0.0), labelled
+    ``candidate_cost`` in ``prices_assumed`` and per
+    candidate. Every candidate's mean / sd / feasible_prob /
+    cost actually used is echoed in ``candidates`` (and the
+    sd / feasible_prob lists), declared or defaulted.
     """
     candidates = list(candidates)
     if len(candidates) < 2:
         raise ValueError("tradespace selection needs >= 2 "
                          "candidates")
-    ask_cost = _finite(ask_cost, "ask_cost")
+    prices, assumed = _no_silent_prices(
+        {"ask_cost": (ask_cost, 1.0)}, illustrative_prices,
+        "requirements select_tradespace")
+    ask_cost = _finite(prices["ask_cost"], "ask_cost")
     if ask_cost < 0 or n_sim < 100:
         raise ValueError("ask_cost >= 0 and n_sim >= 100")
-    expected = [c.feasible_prob * c.mean - c.cost
-                for c in candidates]
+    # Resolve candidate costs: TradespaceCandidate already
+    # raised/filled at construction; duck-typed or mutated
+    # candidates with cost=None get the same rule here.
+    costs = []
+    candidate_rows = []
+    for i, c in enumerate(candidates):
+        cand_assumed = dict(
+            getattr(c, "prices_assumed", None) or {})
+        if c.cost is None:
+            fill = bool(illustrative_prices or getattr(
+                c, "illustrative_prices", False))
+            cand_prices, filled = _no_silent_prices(
+                {"cost": (None, 0.0)}, fill,
+                "requirements select_tradespace candidate")
+            cost = float(cand_prices["cost"])
+            cand_assumed.update(filled)
+        else:
+            cost = _finite(c.cost, "cost")
+        costs.append(cost)
+        if cand_assumed:
+            assumed.setdefault("candidate_cost", 0.0)
+        candidate_rows.append({
+            "index": i, "label": getattr(c, "label", None),
+            "mean": _finite(c.mean, "mean"),
+            "sd": _finite(c.sd, "sd"),
+            "feasible_prob": _finite(c.feasible_prob,
+                                     "feasible_prob"),
+            "cost": cost,
+            "prices_assumed": cand_assumed,
+            "illustrative_prices": bool(cand_assumed),
+            "price_label": _assumed_label(cand_assumed)})
+    expected = [c.feasible_prob * c.mean - cost
+                for c, cost in zip(candidates, costs)]
+    for row, exp in zip(candidate_rows, expected):
+        row["expected_utility"] = exp
     leader = max(range(len(candidates)),
                  key=lambda i: expected[i])
     rng = random.Random(seed)
     rand = rng.random
     gauss = rng.gauss
-    columns = [(c.mean, c.sd, c.feasible_prob, c.cost)
-               for c in candidates]
+    columns = [(c.mean, c.sd, c.feasible_prob, cost)
+               for c, cost in zip(candidates, costs)]
     wins = regret = 0.0
     for _ in range(n_sim):
         best_util = None
@@ -634,6 +805,11 @@ def select_tradespace(candidates, ask_cost=1.0, n_sim=4000,
             "leader_label": candidates[leader].label,
             "ranking": ranking,
             "expected_utilities": expected,
+            "candidates": candidate_rows,
+            "candidate_sd": [r["sd"] for r in candidate_rows],
+            "candidate_feasible_prob": [
+                r["feasible_prob"] for r in candidate_rows],
+            "candidate_costs": costs,
             "prob_leader_best": wins / n_sim,
             "expected_regret": expected_regret,
             "ask_cost": ask_cost,
@@ -641,4 +817,8 @@ def select_tradespace(candidates, ask_cost=1.0, n_sim=4000,
                        % (expected_regret,
                           "<=" if action == "commit" else ">",
                           ask_cost)),
+            "prices_assumed": assumed,
+            "illustrative_prices": bool(assumed),
+            "price_label": _assumed_label(assumed),
+            "ask_loss_model": ASK_LOSS_MODEL,
             "caveat": REQUIREMENTS_CAVEAT}

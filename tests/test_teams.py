@@ -27,14 +27,14 @@ def test_ask_rate_report_with_and_without_gold():
 def test_inspection_band_priced_asymmetry():
     band = inspection_band(scrap_cost=10, escape_cost=100,
                            review_minutes=2,
-                           inspector_minute_cost=1)
+                           inspector_minute_cost=1, review_reliability=1.0)
     assert band["band_exists"]
     assert band["pass_below"] == pytest.approx(0.02)
     assert band["reject_above"] == pytest.approx(0.8)
     # Symmetric F1-style cut would be 0.5; priced two-way is far lower.
     assert band["two_way_cut"] < 0.1
     expensive = inspection_band(10, 100, review_minutes=60,
-                                inspector_minute_cost=10)
+                                inspector_minute_cost=10, review_reliability=1.0)
     assert not expensive["band_exists"]
 
 
@@ -47,14 +47,14 @@ def test_inspection_decisions_categories_and_capacity():
         rows, scrap_cost=10, escape_cost=100, review_minutes=2,
         inspector_minute_cost=1,
         category_costs={"cosmetic": {"escape_cost": 1,
-                                     "scrap_cost": 1}})
+                                     "scrap_cost": 1}}, review_reliability=1.0)
     actions = {d["id"]: d["action"] for d in result["decisions"]}
     assert actions == {"a": "pass", "b": "review",
                        "c": "reject", "d": "pass"}
     capped = inspection_decisions(
         [{"id": i, "p_defect": 0.3} for i in range(5)],
         scrap_cost=10, escape_cost=100, review_minutes=2,
-        inspector_minute_cost=1, capacity_minutes=4)
+        inspector_minute_cost=1, capacity_minutes=4, review_reliability=1.0)
     assert capped["counts"]["review"] == 2
     assert capped["n_capacity_downgraded"] == 3
     assert capped["review_minutes_total"] <= 4
@@ -67,7 +67,7 @@ def test_evaluate_inspection_beats_symmetric_incumbent():
         rows.append({"p_defect": p, "defect": (i * 37 % 100) < p * 100})
     result = evaluate_inspection(
         rows, scrap_cost=10, escape_cost=100, review_minutes=2,
-        inspector_minute_cost=1, incumbent=(0.5, 0.5), n_boot=200)
+        inspector_minute_cost=1, incumbent=(0.5, 0.5), n_boot=200, review_reliability=1.0)
     assert result["priced_minus_incumbent"] < 0
     assert result["loss_per_part"]["priced"] < \
         result["loss_per_part"]["always_pass"]
@@ -83,7 +83,7 @@ def test_materials_pred_sigma_and_decisions():
     assert enriched[2]["p_pass"] == pytest.approx(0.5)
     result = materials_decisions(rows, tau=5.0,
                                  false_commit_cost=100,
-                                 missed_cost=100, test_cost=5)
+                                 missed_cost=100, test_cost=5, test_reliability=1.0)
     actions = {d["id"]: d["action"] for d in result["decisions"]}
     assert actions == {"strong": "commit", "weak": "reject",
                        "borderline": "test"}
@@ -111,7 +111,7 @@ def test_queue_policy_budget_audit_separation():
     rows = [{"id": i, "expected_loss": float(i),
              "review_minutes": 1.0} for i in range(100)]
     result = QueuePolicy(budget_minutes=20, audit_share=0.25,
-                         seed=1).select(rows)
+                         seed=1, review_reliability=1.0).select(rows)
     assert result["minutes_used"] <= 20
     assert result["audit_minutes"] == 5
     active_ids = {a["id"] for a in result["active"]}
@@ -129,7 +129,7 @@ def test_intervention_budget_cap_and_unpaid_refusal():
             {"id": "unpaid", "p_failure": 0.001,
              "intervention_minutes": 10}]
     result = intervention_budget(rows, minute_budget=5,
-                                 minute_cost=1, failure_cost=100)
+                                 minute_cost=1, failure_cost=100, uplift=1.0)
     assert "unpaid" not in result["selected_ids"]
     assert result["minutes_used"] <= 5
     assert result["expected_failures_avoided"] > 0
@@ -177,7 +177,7 @@ def test_threshold_translation_implied_price():
 def test_checker_regressions():
     # No band: crossings collapse to two-way cut, not inverted.
     band = inspection_band(10, 100, review_minutes=60,
-                           inspector_minute_cost=10)
+                           inspector_minute_cost=10, review_reliability=1.0)
     assert not band["band_exists"]
     assert band["pass_below"] == band["reject_above"] == \
         pytest.approx(band["two_way_cut"])
@@ -189,11 +189,11 @@ def test_checker_regressions():
     assert report["gold_coverage"] == pytest.approx(0.1)
     # Duplicate queue ids refused; minutes required.
     with pytest.raises(ValueError):
-        QueuePolicy(10).select(
+        QueuePolicy(10, review_reliability=1.0).select(
             [{"id": 1, "expected_loss": 1, "review_minutes": 1},
              {"id": 1, "expected_loss": 2, "review_minutes": 1}])
     with pytest.raises(ValueError):
-        QueuePolicy(10).select([{"id": 1, "expected_loss": 1}])
+        QueuePolicy(10, review_reliability=1.0).select([{"id": 1, "expected_loss": 1}])
     # Threshold ranges validated.
     with pytest.raises(ValueError):
         translate_threshold(5, "coverage_target")
@@ -201,5 +201,5 @@ def test_checker_regressions():
     low = materials_decisions(
         [{"pred": 0.0, "sigma": 0.5}], tau=1.0,
         false_commit_cost=100, missed_cost=100, test_cost=5,
-        direction="below")
+        direction="below", test_reliability=1.0)
     assert low["decisions"][0]["action"] == "commit"

@@ -65,7 +65,18 @@ import bisect
 import math
 import warnings
 
-from ._core import _apply_platt_ab, _logit_clipped, _sigmoid
+from ._core import (_apply_platt_ab, _logit_clipped, _price_label,
+                    _resolve_prices, _sigmoid)
+
+# Echoed as ``ask_loss_model`` in fit_report / decide /
+# evaluate outputs: asking is modelled as resolving the case
+# perfectly at a flat ask_cost, with no reliability
+# parameter. A noisy grader is not priced here -- inflate
+# ask_cost, or use a door with a declared reliability.
+ASK_LOSS_MODEL = (
+    "perfect resolution, flat ask_cost: asking resolves the "
+    "case at the declared flat ask price, with no "
+    "reliability parameter")
 
 REFERRAL_CAVEAT = (
     "Threshold pricing on logged scores only; not a medical "
@@ -74,6 +85,47 @@ REFERRAL_CAVEAT = (
 )
 
 FLOOR_MODES = ("lower_bound", "point")
+
+
+def _no_silent_prices(specs, illustrative_prices, door):
+    """Resolve price params with no silent defaults.
+
+    specs: {name: (value_or_None, illustrative_value)}. A missing
+    (None) value raises unless illustrative_prices=True, in
+    which case the illustrative value is used and reported in
+    the returned assumed dict {name: illustrative_value} so
+    every output can label it as assumed, not the caller's.
+    Returns (values dict, assumed dict).
+    """
+    values, assumed = _resolve_prices(specs, illustrative_prices,
+                                      door)
+    if not isinstance(values, dict):
+        values = dict(zip(specs, values))
+    if isinstance(assumed, dict):
+        assumed = dict(assumed)
+    elif assumed is True:
+        assumed = {k: spec[1] for k, spec in specs.items()
+                   if spec[0] is None}
+    elif assumed:
+        assumed = {k: specs[k][1] for k in assumed}
+    else:
+        assumed = {}
+    return values, assumed
+
+
+def _assumed_label(assumed):
+    """Human label for assumed illustrative prices, or None."""
+    if not assumed:
+        return None
+    # _core._price_label(assumed) is the dict form spread into
+    # result dicts ({"illustrative_prices": bool,
+    # "prices_assumed": {...}}); this is its human-string form
+    # for reasons / CLI headers.
+    prices = _price_label(assumed)["prices_assumed"]
+    return ("illustrative prices assumed (not your prices): "
+            + ", ".join("%s=%g" % kv
+                        for kv in prices.items()))
+
 
 
 # -- exact binomial lower bound (Clopper-Pearson, one-sided) ----
@@ -291,6 +343,16 @@ def apply_platt(probs, platt):
 class ScreeningGate:
     """Two-threshold referral gate; see module docstring.
 
+    Prices have no silent defaults (breaking change):
+    fn_cost / fp_cost / ask_cost default to None and omitting
+    any of them raises, unless illustrative_prices=True, which
+    fills the old defaults (fn_cost=100, fp_cost=5, ask_cost=1)
+    as explicitly illustrative prices -- recorded in
+    ``prices_assumed`` and labelled in fit_report / decide /
+    evaluate outputs. They are not your costs; a missed
+    positive priced at 100 asks is a placeholder, not a
+    clinical or operational claim.
+
     sensitivity_confidence / floor_mode: the floor constraint is
     the exact one-sided lower bound at this confidence by
     default; floor_mode="point" fits the point estimate (the
@@ -298,15 +360,25 @@ class ScreeningGate:
     choice).
     """
 
-    def __init__(self, fn_cost=100.0, fp_cost=5.0, ask_cost=1.0,
+    def __init__(self, fn_cost=None, fp_cost=None, ask_cost=None,
                  sensitivity_floor=None, ask_capacity=None,
                  quality_threshold=None,
                  sensitivity_confidence=0.95,
-                 floor_mode="lower_bound"):
+                 floor_mode="lower_bound",
+                 illustrative_prices=False):
+        prices, self.prices_assumed = _no_silent_prices(
+            {"fn_cost": (fn_cost, 100.0),
+             "fp_cost": (fp_cost, 5.0),
+             "ask_cost": (ask_cost, 1.0)},
+            illustrative_prices, "referral ScreeningGate")
+        fn_cost = prices["fn_cost"]
+        fp_cost = prices["fp_cost"]
+        ask_cost = prices["ask_cost"]
+        self.illustrative_prices = bool(self.prices_assumed)
         for name, v in (("fn_cost", fn_cost), ("fp_cost", fp_cost),
                         ("ask_cost", ask_cost)):
-            if v < 0:
-                raise ValueError("%s must be >= 0" % name)
+            if not math.isfinite(float(v)) or float(v) < 0:
+                raise ValueError("%s must be finite and >= 0" % name)
         if sensitivity_floor is not None and \
                 not 0.0 <= sensitivity_floor <= 1.0:
             raise ValueError("sensitivity_floor must be in [0, 1]")
@@ -325,6 +397,7 @@ class ScreeningGate:
         self.quality_threshold = quality_threshold
         self.sensitivity_confidence = float(sensitivity_confidence)
         self.floor_mode = floor_mode
+        self.ask_loss_model = ASK_LOSS_MODEL
         self.low = self.high = None
         self.fit_report = None
 
@@ -496,6 +569,14 @@ class ScreeningGate:
             self.fit_report = {"feasible": False, "reason": reason,
                                **r, **self._floor_fields(r),
                                "insurance_price": None,
+                               "prices_assumed":
+                                   dict(self.prices_assumed),
+                               "illustrative_prices": bool(
+                                   self.prices_assumed),
+                               "price_label": _assumed_label(
+                                   self.prices_assumed),
+                               "ask_loss_model":
+                                   ASK_LOSS_MODEL,
                                "caveat": REFERRAL_CAVEAT}
             warnings.warn(reason)
             return self
@@ -506,6 +587,13 @@ class ScreeningGate:
                            "max_fn_allowed": max_fn,
                            "insurance_price": self._insurance_price(
                                probs, gold, quality, r),
+                           "prices_assumed":
+                               dict(self.prices_assumed),
+                           "illustrative_prices": bool(
+                               self.prices_assumed),
+                           "price_label": _assumed_label(
+                               self.prices_assumed),
+                           "ask_loss_model": ASK_LOSS_MODEL,
                            "caveat": REFERRAL_CAVEAT}
         return self
 
@@ -552,18 +640,27 @@ class ScreeningGate:
                 or not 0.0 <= float(prob) <= 1.0:
             raise ValueError(
                 "prob must be finite and in [0, 1], got %r" % (prob,))
+        assumed = {"prices_assumed": dict(self.prices_assumed),
+                   "illustrative_prices": bool(
+                       self.prices_assumed),
+                   "price_label": _assumed_label(
+                       self.prices_assumed),
+                   "ask_loss_model": ASK_LOSS_MODEL}
         if quality is not None and self.quality_threshold is not None \
                 and quality < self.quality_threshold:
             return {"action": "ask", "reason": "ungradable: quality "
-                    "below declared threshold", "prob": prob}
+                    "below declared threshold", "prob": prob,
+                    **assumed}
         if prob < self.low:
             return {"action": "commit_negative", "prob": prob,
-                    "reason": "below low threshold %.4g" % self.low}
+                    "reason": "below low threshold %.4g" % self.low,
+                    **assumed}
         if prob > self.high:
             return {"action": "commit_positive", "prob": prob,
-                    "reason": "above high threshold %.4g" % self.high}
+                    "reason": "above high threshold %.4g" % self.high,
+                    **assumed}
         return {"action": "ask", "prob": prob,
-                "reason": "between thresholds"}
+                "reason": "between thresholds", **assumed}
 
     def evaluate(self, probs, gold, quality=None):
         if self.low is None:
@@ -579,5 +676,9 @@ class ScreeningGate:
             None if self.sensitivity_floor is None
             else r["sensitivity"] >= self.sensitivity_floor)
         r.update(self._floor_fields(r))
+        r["prices_assumed"] = dict(self.prices_assumed)
+        r["illustrative_prices"] = bool(self.prices_assumed)
+        r["price_label"] = _assumed_label(self.prices_assumed)
+        r["ask_loss_model"] = ASK_LOSS_MODEL
         r["caveat"] = REFERRAL_CAVEAT
         return r

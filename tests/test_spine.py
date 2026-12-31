@@ -68,7 +68,7 @@ def test_one_decision_type_everywhere():
     # Positional construction is the old contract.
     old = Decision("commit", 0, 0.9, 0.5, "x")
     assert old.action == "commit" and old.label == "x"
-    gate = Gate().fit([[2, 0], [0, 2]] * 10, [0, 1] * 10)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit([[2, 0], [0, 2]] * 10, [0, 1] * 10)
     decision = gate.decide([2, 0], labels=["x", "y"],
                            case_id="c9")
     assert isinstance(decision, SpineDecision)
@@ -91,12 +91,12 @@ def test_door_decisions_wrap_to_spine():
     action = ActionGate().decide(ActionCase(
         scores=[0.6, 0.4], labels=["A", "B"],
         wrong_costs=[0, 50], ask_cost=1.0, stop_cost=3.0,
-        case_id="a1"))
+        case_id="a1", operator_reliability=1.0, escalate_reliability=1.0, delay_cost_per_s=0.0, ask_latency_s=0.0, escalate_latency_s=0.0))
     assert action.as_decision().action in (
         "commit", "ask", "stop", "escalate")
     assert action.decision.provenance["door"] == "action"
 
-    cascade = CascadeGate().fit(
+    cascade = CascadeGate(cost_ratio=20.0, defer_cost=1.0, cheap_cost=0.0, latency_price=0.0, cheap_latency=0.0, expensive_latency=0.0).fit(
         [{"cheap_scores": c, "expensive_scores": c, "gold": g}
          for c, g in zip(cases, gold)])
     wrapped = cascade.decide(
@@ -106,7 +106,7 @@ def test_door_decisions_wrap_to_spine():
     if wrapped.action == "escalate":
         assert wrapped.provenance["native_action"] == "defer"
 
-    regression = RegressionGate().fit(
+    regression = RegressionGate(ask_cost=1.0, over_cost=1.0, under_cost=1.0).fit(
         [{"prediction": 10.0, "lower": 9.0, "upper": 11.0,
           "actual": 10.0}] * 20)
     wrapped = regression.decide(
@@ -116,7 +116,7 @@ def test_door_decisions_wrap_to_spine():
     assert wrapped.provenance["door"] == "regression"
 
     from commit_or_ask import from_ranked_sets
-    set_gate = SetGate(k=1).fit(
+    set_gate = SetGate(k=1, cost_ratio=20.0, answer_reliability=1.0).fit(
         from_ranked_sets(cases, gold_sets=[[g] for g in gold],
                          k=1))
     wrapped = set_gate.decide(
@@ -129,19 +129,19 @@ def test_threshold_sweep_per_case_costs():
     conf = [0.9, 0.8, 0.6, 0.55]
     correct = [True, True, False, False]
     sweep = threshold_sweep(conf, correct, error_costs=20,
-                            ask_costs=1)
+                            ask_costs=1, answer_reliability=1.0)
     assert sweep[0]["ask_rate"] == 0.0
     assert sweep[-1]["threshold"] == float("inf")
-    best = best_threshold(conf, correct, error_costs=20)
+    best = best_threshold(conf, correct, error_costs=20, ask_costs=1.0, answer_reliability=1.0)
     assert best["loss"] == min(r["loss"] for r in sweep)
     # Per-case: the expensive wrong case moves the cut.
     priced = best_threshold(
         conf, correct, error_costs=[1, 1, 100, 1],
-        ask_costs=[1, 1, 1, 1])
+        ask_costs=[1, 1, 1, 1], answer_reliability=1.0)
     assert priced["threshold"] > 0.6
     # Unknown gold excluded, never priced.
     assert best_threshold(conf + [0.1], correct + [None],
-                          error_costs=20)["loss"] == best["loss"]
+                          error_costs=20, ask_costs=1.0, answer_reliability=1.0)["loss"] == best["loss"]
 
 
 def test_earned_bar_named_params():
@@ -158,9 +158,9 @@ def test_earned_bar_named_params():
 
 def test_one_queue_capacity_and_audit():
     rows = [{"id": i, "p_error": 0.5, "error_cost": 100 - i,
-             "review_minutes": 1} for i in range(20)]
+             "review_minutes": 1, "ask_cost": 1} for i in range(20)]
     result = priced_queue(rows, capacity_minutes=10,
-                          audit_share=0.2, seed=0)
+                          audit_share=0.2, seed=0, review_reliability=1.0)
     assert result["minutes_used"] <= 10
     assert result["n_audit"] == 2
     active = [r for r in result["queue"] if r["kind"] == "active"]
@@ -168,12 +168,12 @@ def test_one_queue_capacity_and_audit():
         active[-1]["expected_loss_avoided"]
     # Cases capacity binds too; audit separated.
     by_cases = priced_queue(rows, capacity_cases=5,
-                            audit_share=0.2, seed=0)
+                            audit_share=0.2, seed=0, review_reliability=1.0)
     assert by_cases["cases_selected"] == 5
     assert by_cases["n_audit"] == 1
     with pytest.raises(ValueError):
-        priced_queue([{"id": 1}, {"id": 1, "expected_loss": 1}],
-                     capacity_cases=1)
+        priced_queue([{"id": 1, "expected_loss": 1, "review_minutes": 1, "ask_cost": 0}, {"id": 1, "expected_loss": 1, "review_minutes": 1, "ask_cost": 0}],
+                     capacity_cases=1, review_reliability=1.0)
 
 
 def test_calibration_race_do_no_harm():
@@ -188,17 +188,17 @@ def test_per_case_costs_core_gate():
     cases = [[2, 0], [0, 2], [1, 0.9], [0.9, 1]] * 20
     gold = [0, 1, 1, 0] * 20
     error_costs = [100, 100, 2, 2] * 20
-    gate = Gate().fit(cases, gold, error_costs=error_costs)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold, error_costs=error_costs, ask_costs=[1.0]*len(cases))
     assert gate.fit_info["per_case_costs"] is True
     info = gate.threshold_info["cost_ratio=20"]
     assert info["per_case_costs"] and info["delta_L"] < 0
     result = evaluate(gate, cases, gold,
-                      error_costs=error_costs, n_boot=50)
+                      error_costs=error_costs, ask_costs=[1.0]*len(cases), n_boot=50)
     row = result["by_cost_ratio"][20.0]
     assert row["per_case_costs"] and row["delta_L"] < 0
     assert row["delta_L_ci"] is not None
     # Uniform fit unchanged when no per-case costs passed.
-    plain = Gate().fit(cases, gold)
+    plain = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold)
     assert plain.fit_info["per_case_costs"] is False
 
 
@@ -208,7 +208,7 @@ def test_fit_cases_decide_case_and_persistence():
                   gold="x" if i % 2 == 0 else "y",
                   error_cost=50, ask_cost=1)
              for i in range(40)]
-    gate = Gate().fit_cases(cases, ask_budget=0.1)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit_cases(cases, ask_budget=0.1)
     decision = gate.decide_case(cases[0])
     assert decision.case_id == "0" and decision.action == "commit"
     text = gate.to_json()
@@ -226,16 +226,16 @@ def test_fit_cases_decide_case_and_persistence():
 def test_checker_defect_regressions():
     # No capacity: audit share reserves nothing, order priced.
     rows = [{"id": i, "expected_loss": 100 - i,
-             "review_minutes": 1} for i in range(5)]
-    result = priced_queue(rows)
+             "review_minutes": 1, "ask_cost": 1} for i in range(5)]
+    result = priced_queue(rows, review_reliability=1.0)
     assert result["n_audit"] == 0
     assert result["selected_ids"] == [0, 1, 2, 3, 4]
     # Pooled leftover audit capacity.
     pooled = priced_queue(
-        [{"id": "a", "expected_loss": 60, "review_minutes": 6},
-         {"id": "b", "expected_loss": 9, "review_minutes": 3},
-         {"id": "c", "expected_loss": 8, "review_minutes": 3}],
-        capacity_minutes=10, audit_share=0.2, seed=0)
+        [{"id": "a", "expected_loss": 60, "review_minutes": 6, "ask_cost": 1},
+         {"id": "b", "expected_loss": 9, "review_minutes": 3, "ask_cost": 1},
+         {"id": "c", "expected_loss": 8, "review_minutes": 3, "ask_cost": 1}],
+        capacity_minutes=10, audit_share=0.2, seed=0, review_reliability=1.0)
     assert pooled["minutes_used"] == 9
     # Earned bar: NaN abstains.
     assert earned_verdict(float("nan"))["verdict"] == "abstain"
@@ -251,11 +251,11 @@ def test_checker_defect_regressions():
     # Evaluate validates per-case costs, accepts generators.
     cases = [[2, 0], [0, 2]] * 10
     gold = [0, 1] * 10
-    gate = Gate().fit(cases, gold)
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases, gold)
     with pytest.raises(ValueError):
         evaluate(gate, cases, gold,
-                 error_costs=[-1] * len(cases), n_boot=0)
+                 error_costs=[-1] * len(cases), ask_costs=[1] * len(cases), n_boot=0)
     result = evaluate(gate, cases, gold,
                       error_costs=iter([50] * len(cases)),
-                      n_boot=0)
+                      ask_costs=[1] * len(cases), n_boot=0)
     assert result["by_cost_ratio"][20.0]["per_case_costs"]

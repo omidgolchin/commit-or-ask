@@ -174,7 +174,7 @@ def test_from_ranked_sets_committed_sets_plan_order():
         [[0.0, 3.0, 1.0]], committed_sets=[["c", "a"]],
         gold_sets=[["c", "a"]], labels=["a", "b", "c"])
     assert cases[0].committed == (2, 0)   # order preserved
-    gate = SetGate(loss="exact_ordered", cost_ratio=5)
+    gate = SetGate(loss="exact_ordered", cost_ratio=5, answer_reliability=1.0)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gate.fit(cases * 4)
@@ -222,7 +222,7 @@ def test_setcase_label_members_and_unknown_gold():
 def test_gate_fit_decide_budget_and_price():
     cal = make_cases(600, seed=1)
     gate = SetGate(signal="set_margin", loss="missing",
-                   cost_ratio=20)
+                   cost_ratio=20, answer_reliability=1.0)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gate.fit(cal, cost_ratios=[5], ask_budget=0.10)
@@ -255,7 +255,7 @@ def test_gate_plain_scores_with_k_and_gold_sets():
                        for j in range(5)])
         gold.append(g)
     gate = SetGate(signal="set_margin", k=2, cost_ratio=5,
-                   loss="exact")
+                   loss="exact", answer_reliability=1.0)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gate.fit(scores, gold_sets=gold, ask_budget=0.2)
@@ -270,15 +270,15 @@ def test_gate_plain_scores_with_k_and_gold_sets():
 
 
 def test_gate_unfitted_and_bad_threshold_errors():
-    gate = SetGate(k=1)
+    gate = SetGate(k=1, cost_ratio=20.0, answer_reliability=1.0)
     with pytest.raises(RuntimeError):
         gate.decide([1.0, 0.0])
     with pytest.raises(ValueError):
-        SetGate(signal="entropy")
+        SetGate(signal="entropy", cost_ratio=20.0, answer_reliability=1.0)
     with pytest.raises(ValueError):
-        SetGate(loss="f1")
+        SetGate(loss="f1", cost_ratio=20.0, answer_reliability=1.0)
     with pytest.raises(ValueError):
-        SetGate(cost_ratio=0)
+        SetGate(cost_ratio=0, answer_reliability=1.0)
     cal = make_cases(100, seed=2)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -296,7 +296,7 @@ def test_gate_unfitted_and_bad_threshold_errors():
 
 def test_gate_setting_change_invalidates_fit():
     cal = make_cases(100, seed=4)
-    gate = SetGate(cost_ratio=5)
+    gate = SetGate(cost_ratio=5, answer_reliability=1.0)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gate.fit(cal)
@@ -313,7 +313,7 @@ def test_gate_unknown_and_known_wrong_gold():
          [1.0, 0.9, 0.0]],
         gold_sets=[[0], None, KNOWN_WRONG, [1]], k=1)
     gate = SetGate(signal="weakest", cost_ratio=5,
-                   loss="any_false")
+                   loss="any_false", answer_reliability=1.0)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gate.fit(cases)
@@ -322,7 +322,7 @@ def test_gate_unknown_and_known_wrong_gold():
     assert gate.fit_info["n_unknown_excluded"] == 1
     assert gate.fit_info["n_known_wrong"] == 1
     with pytest.raises(ValueError):
-        SetGate().fit(from_ranked_sets(
+        SetGate(cost_ratio=20.0, answer_reliability=1.0).fit(from_ranked_sets(
             [[1.0, 0.0]], gold_sets=[None], k=1))
 
 
@@ -331,7 +331,7 @@ def test_gate_degenerate_price_door_warns():
     cases = from_ranked_sets(
         [[0.0, 1.0, 2.0]] * 50, gold_sets=[[0, 1]] * 50, k=2)
     gate = SetGate(signal="coverage", cost_ratio=20,
-                   loss="missing")
+                   loss="missing", answer_reliability=1.0)
     with pytest.warns(UserWarning, match="asks on every"):
         gate.fit(cases, ask_budget=0.1)
     assert gate.threshold == float("inf")
@@ -347,7 +347,7 @@ def test_evaluate_setvalued_numbers_and_controls():
     cal = make_cases(800, seed=5)
     test = make_cases(800, seed=6)
     gate = SetGate(signal="set_margin", loss="missing",
-                   cost_ratio=20)
+                   cost_ratio=20, answer_reliability=1.0)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gate.fit(cal, cost_ratios=[5], ask_budget=0.10)
@@ -394,7 +394,7 @@ def test_evaluate_loss_mode_changes_wrong_rate():
     rates = {}
     for loss in ("missing", "any_false", "exact"):
         gate = SetGate(signal="coverage", loss=loss,
-                       cost_ratio=5)
+                       cost_ratio=5, answer_reliability=1.0)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             gate.fit(cases[:200], ask_budget=0.1)
@@ -408,7 +408,7 @@ def test_evaluate_loss_mode_changes_wrong_rate():
 def test_evaluate_groups_bootstrap_and_errors():
     cal = make_cases(200, seed=8)
     test = make_cases(200, seed=9)
-    gate = SetGate(signal="coverage", cost_ratio=5)
+    gate = SetGate(signal="coverage", cost_ratio=5, answer_reliability=1.0)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gate.fit(cal, ask_budget=0.1)
@@ -419,7 +419,7 @@ def test_evaluate_groups_bootstrap_and_errors():
     assert result["bootstrap"]["unit"] == "group"
     assert result["bootstrap"]["n_groups"] == 10
     with pytest.raises(RuntimeError):
-        evaluate_setvalued(SetGate(), test, n_boot=0)
+        evaluate_setvalued(SetGate(cost_ratio=20.0, answer_reliability=1.0), test, n_boot=0)
     with pytest.raises(RuntimeError):
         evaluate_setvalued(gate, test, cost_ratios=[99], n_boot=0)
     with pytest.raises(ValueError):
@@ -430,7 +430,7 @@ def test_evaluate_all_signals_run():
     cal = make_cases(400, seed=10)
     test = make_cases(400, seed=11)
     for signal in SET_SIGNALS:
-        gate = SetGate(signal=signal, cost_ratio=20)
+        gate = SetGate(signal=signal, cost_ratio=20, answer_reliability=1.0)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             gate.fit(cal, ask_budget=0.1)
@@ -477,7 +477,7 @@ def test_default_signal_is_coverage():
     # Measured 2026-12-22: coverage won the budget door on all
     # three real primary arms; set_margin inverted on saturated
     # probability scales. Default follows the measurement.
-    assert SetGate().signal == "coverage"
+    assert SetGate(cost_ratio=20.0, answer_reliability=1.0).signal == "coverage"
 
 
 def test_fit_warns_when_signal_inverted_on_calibration():
@@ -494,7 +494,7 @@ def test_fit_warns_when_signal_inverted_on_calibration():
             gold.append([3])
     cases = from_ranked_sets(scores, gold_sets=gold, k=2)
     gate = SetGate(signal="weakest", loss="missing",
-                   cost_ratio=5)
+                   cost_ratio=5, answer_reliability=1.0)
     with pytest.warns(UserWarning, match="backwards"):
         gate.fit(cases, ask_budget=0.1)
     assert gate.fit_info["calibration_auroc"] < 0.5
@@ -502,7 +502,7 @@ def test_fit_warns_when_signal_inverted_on_calibration():
                for w in gate.warnings)
     # Coverage reads the same cases the right way round.
     gate = SetGate(signal="coverage", loss="missing",
-                   cost_ratio=5)
+                   cost_ratio=5, answer_reliability=1.0)
     with warnings.catch_warnings():
         # Degenerate price door may warn; the inverted-signal
         # warning must not fire for coverage.

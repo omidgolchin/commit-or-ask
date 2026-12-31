@@ -25,7 +25,7 @@ demonstration, not a measurement of your system.
 
 | Your situation | Start with | Guide |
 |---|---|---|
-| A constant already decides commit/review (0.75, 0.8…) | `commit-or-ask audit log.csv --incumbent 0.75` | [audit](docs/audit.md) |
+| A constant already decides commit/review (0.75, 0.8…) | `commit-or-ask audit log.csv --incumbent 0.75 --cost-ratio 20 --answer-reliability 1` | [audit](docs/audit.md) |
 | Logged candidate scores, some gold | CLI report, then `Gate` | [usage](docs/usage.md) |
 | Logged scores, no gold yet | `triage` / `review_queue` / `quick_report` | [usage](docs/usage.md#start-partial-no-gold--no-behaviour-change) |
 | Live system, cannot change behaviour yet | `wrap_predict`, flag-only, `ShadowGate` | [usage](docs/usage.md#deployment-path) |
@@ -75,7 +75,7 @@ cite: [docs/citation.md](docs/citation.md).
 pip install commit-or-ask
 ```
 
-That installs the current release (0.8.0) from PyPI. To run the latest
+That installs the current release (0.9.0) from PyPI. To run the latest
 development code instead — behaviour can change between installs — use
 `pip install git+https://github.com/omidgolchin/commit-or-ask`, or pin the
 exact commit you tested for a reproducible install:
@@ -106,10 +106,12 @@ pick is known wrong but the correct one was not recorded; `group` optional; the 
 contract, column order is not) — or JSONL, then:
 
 ```bash
-commit-or-ask evaluate logged.csv --budget 0.10
-commit-or-ask evaluate logged.csv --cost-ratio 20
-commit-or-ask evaluate logged.csv --risk-ceiling 0.01
-commit-or-ask report logged.csv --budget 0.10 --out report.md
+commit-or-ask evaluate logged.csv --budget 0.10 --cost-ratio 20 --answer-reliability 1
+commit-or-ask evaluate logged.csv --cost-ratio 20 --answer-reliability 1
+commit-or-ask evaluate logged.csv --risk-ceiling 0.01 --cost-ratio 20 --answer-reliability 1
+commit-or-ask report logged.csv --budget 0.10 --cost-ratio 20 --answer-reliability 1 --out report.md
+# or, labelled placeholders instead of your prices:
+commit-or-ask evaluate logged.csv --budget 0.10 --illustrative-prices
 ```
 
 Cases are split calibration/test by group when groups are present (no leakage), otherwise by seeded shuffle.
@@ -118,10 +120,20 @@ bucket) holds whole subpopulations out, so grouped runs warn loudly and name the
 threshold is fitted on the calibration half only; the markdown report — ΔL with interval, asks and wrong
 commits per 100, risk–coverage curve, per-group table, sample-size note, honest limits — is measured on the
 test half. Try it on the bundled synthetic log from a clone (the file is not in the installed package):
-`commit-or-ask evaluate examples/logged_scores.csv --budget 0.10`. Encodings: UTF-8 (BOM tolerated),
+`commit-or-ask evaluate examples/logged_scores.csv --budget 0.10 --illustrative-prices`. Encodings: UTF-8 (BOM tolerated),
 UTF-16/32 from its BOM, and Windows-1252 with a warning; extensions are case-insensitive.
 
-Door combination: `--cost-ratio` always sets the price (default 20), its row always appears alongside the
+**No silent prices (0.9.0, breaking).** Every priced door requires its costs
+explicitly — `Gate(cost_ratio=20, answer_reliability=1.0)`, `ScreeningGate(fn_cost=..., fp_cost=...,
+ask_cost=...)`, CLI `--cost-ratio` + `--answer-reliability` — or
+`illustrative_prices=True` / `--illustrative-prices`, which fills the old
+defaults (cost ratio 20, referral 100/5/1, requirements 10/1, screening
+perfect/free test, …) and labels them `illustrative_prices` /
+`prices_assumed` in every verdict and report. Omitting prices without the
+flag raises. The synthetic `demo` is the one exception: it defaults to
+illustrative prices and says so at the top of its output.
+
+Door combination: `--cost-ratio` sets the price, its row always appears alongside the
 reference grid 5/20/100, and budget/target rows are priced at that ratio (their thresholds come from the
 budget/ceiling, not from minimising loss at that price). `--budget`, `--risk-ceiling` and
 `--wrong-commit-ceiling` each add a named threshold and may be combined.
@@ -151,7 +163,7 @@ def make_cases(n):
 cal_cases, cal_gold = make_cases(2000)
 test_cases, test_gold = make_cases(2000)
 
-gate = Gate(signal="margin", cost_ratio=20)
+gate = Gate(signal="margin", cost_ratio=20, answer_reliability=1.0)
 gate.fit(cal_cases, cal_gold, cost_ratios=[5, 20, 100],
          ask_budget=0.10, selective_risk_ceiling=0.01)
 
@@ -262,7 +274,7 @@ Synthetic numbers showing the measurement, not a promise about any real system.
   `fit()` warns, `threshold_info` flags it, the report calls it out; the budget door is usually the
   deployable version.
 - **Asking resolves the case only as often as you tell it.**
-  `answer_reliability` defaults to 1.0; leave it there with noisy answers and ΔL overstates the saving
+  declare `answer_reliability=1.0` only for perfect answers; leave it there with noisy answers and ΔL overstates the saving
   (sensitivity rows above).
 - One signal, one threshold (two for `EscalationGate`). Cross-layer
   disagreement, perturbation spread, and learned gates can do better; this is the priced baseline they
@@ -303,7 +315,7 @@ def make_episodes(n, steps=3):
 
 cal_episodes = make_episodes(400)
 test_episodes = make_episodes(400)
-gate = SequentialGate(cost_ratio=20).fit(cal_episodes, ask_budget=0.15)
+gate = SequentialGate(cost_ratio=20, answer_reliability=1.0).fit(cal_episodes, ask_budget=0.15)
 print(gate.decide_step([2.0, 0.1, -0.5], remaining=2))
 result = evaluate_sequential(gate, test_episodes)
 print(sorted(result)[:3])
@@ -330,7 +342,7 @@ nothing (a relative workload dial — an easy batch still has a least-confident 
 on every row); `review_queue(...)` exports annotator-ready cases with the top-two question (add `audit=N`
 for a random slice, or calibration from labelled-uncertain-only cases is unrepresentative);
 `uncertainty_curve(cases)` gives the cut for each flag share before anyone commits to a budget;
-`quick_report("logged.csv")` does the full split-fit-evaluate discipline with enough gold and reports triage
+`quick_report("logged.csv", cost_ratio=20, answer_reliability=1.0)` does the full split-fit-evaluate discipline with enough gold and reports triage
 without — it never invents a ΔL; `wrap_predict` logs scores from an existing predict call and returns
 exactly what it returned. CLI mirrors: `commit-or-ask triage/curve`, and `evaluate` on too little gold
 degrades to the triage report. Guide: [docs/usage.md](docs/usage.md); example: `examples/partial_use.py`.
@@ -372,7 +384,8 @@ case = ActionCase(
     scores=[0.6, 0.4], labels=["grasp A", "grasp B"],
     tier="irreversible",
     wrong_costs=[0, 50], ask_cost=1, stop_cost=3,
-    ask_latency_s=20, deadline_s=60, delay_cost_per_s=0.01)
+    ask_latency_s=20, deadline_s=60, delay_cost_per_s=0.01,
+    operator_reliability=1.0)
 decision = gate.decide(case)
 print(decision.action, decision.reason)
 ```
@@ -404,7 +417,7 @@ calibration = [
                     text="The cab shall be comfortable",
                     gold="usability"),
 ] * 20
-gate = RequirementGate(wrong_cost=10.0, ask_cost=1.0).fit(calibration)
+gate = RequirementGate(wrong_cost=10.0, ask_cost=1.0, safety_multiplier=2.0).fit(calibration)
 d = gate.decide(RequirementCase(
     scores={"safety": 0.45, "usability": 0.40, "performance": 0.15},
     text="The cab shall be comfortable and easy to use",
@@ -432,7 +445,8 @@ for i in range(600):
 
 fit = fit_group_thresholds(cases[:300], gold[:300], groups[:300],
                            ceiling=0.05, min_group=30)
-out = evaluate_group_gate(fit, cases[300:], gold[300:], groups[300:])
+out = evaluate_group_gate(fit, cases[300:], gold[300:], groups[300:],
+                          cost_ratio=20)
 print(sorted(out)[:3])
 ```
 
@@ -472,7 +486,7 @@ prominence until they earn more than suspicion. Examples: `examples/multisource.
 
 ## Around the gate
 
-- **Audit the incumbent constant** — `commit-or-ask audit log.csv --incumbent 0.75` on the scalar log
+- **Audit the incumbent constant** — `commit-or-ask audit log.csv --incumbent 0.75 --cost-ratio 20 --answer-reliability 1` on the scalar log
   systems already produce (`id,score,correct[,route,error_cost,ask_cost]`, 0–1 or 0–100 verbalised
   confidence): discrimination verdict with refusal when the score cannot earn a gate, priced threshold
   vs your constant held-out with bootstrap interval, expected-loss-ordered review queue, random
@@ -622,7 +636,7 @@ idea, not the idea itself. Per-method citation guidance: [docs/citation.md](docs
 
 Paste-ready BibTeX and a per-method citation table (cite the method you used, not only this package):
 [docs/citation.md](docs/citation.md). See also `CITATION.cff`, or cite: Omid Golchin, *commit-or-ask*,
-version 0.8.0, 2026. https://github.com/omidgolchin/commit-or-ask
+version 0.9.0, 2026. https://github.com/omidgolchin/commit-or-ask
 
 ## Tests
 

@@ -55,7 +55,7 @@ def test_estimated_weights_hand_checked():
     # Weights: remaining=1: 0.2 * 1.75 = 0.35; remaining=0: 0.4.
     patterns = ([(True, True)] * 6 + [(True, False)] * 2
                 + [(False, False)] * 2)
-    gate = SequentialGate().fit(two_step_episodes(patterns),
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(two_step_episodes(patterns),
                                 ask_budget=0.2)
     assert gate.estimated_error_rates == pytest.approx(
         {1: 0.2, 0: 0.4})
@@ -80,7 +80,7 @@ def test_estimated_damage_floored_at_zero():
     # damage would be negative, so it is floored to 0 (but known).
     patterns = ([(True, False)] * 4 + [(True, True)] * 4
                 + [(False, True)] * 2)
-    gate = SequentialGate().fit(two_step_episodes(patterns),
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(two_step_episodes(patterns),
                                 ask_budget=0.2)
     # err first 0.2, second 0.4; P(next wrong | wrong) = 0,
     # P(next wrong | correct) = 0.5 -> damage floored to 0.
@@ -120,7 +120,7 @@ def ask_rates_by_position(gate, episodes, policy):
 
 def test_estimated_shifts_asks_to_high_error_position():
     cal = make_shift_episodes()
-    gate = SequentialGate().fit(cal, ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(cal, ask_budget=0.15)
     # Error rates recovered; second position weighted far heavier.
     assert gate.estimated_error_rates[1] == pytest.approx(0.05)
     assert gate.estimated_error_rates[0] == pytest.approx(0.50)
@@ -148,7 +148,7 @@ def test_estimated_shifts_asks_to_high_error_position():
 def test_estimated_in_evaluate_sequential():
     cal = make_shift_episodes(seed=4)
     test = make_shift_episodes(seed=5)
-    gate = SequentialGate(cost_ratio=20).fit(cal, ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20, answer_reliability=1.0).fit(cal, ask_budget=0.15)
     result = evaluate_sequential(gate, test, n_boot=200)
     assert "estimated" in result["policies"]
     assert "estimated" in result["delta_vs_never_ask"]
@@ -177,7 +177,7 @@ def test_missing_gold_excluded_from_estimation():
                                  golds=[None, 0]))
     episodes.append(make_episode([[0.0, 0.6], [0.7, 0.0]],
                                  golds=[0, None]))
-    gate = SequentialGate().fit(episodes, ask_budget=0.2)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.2)
     # First step known in 7 episodes, wrong in 3 (2 + the last one).
     assert gate.estimated_step_counts[1] == 7
     assert gate.estimated_error_rates[1] == pytest.approx(3 / 7)
@@ -197,7 +197,7 @@ def test_one_step_episodes_collapse_to_independent():
         correct = (i % 4) != 0
         episodes.append(make_episode(
             [step_scores(correct, rng.uniform(0.05, 2.0))], golds=[0]))
-    gate = SequentialGate().fit(episodes, ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.15)
     assert set(gate.estimated_weights) == {0}
     assert gate.estimated_damage == {0: 0.0}
     assert gate.estimated_damage_known == {0: False}
@@ -217,7 +217,7 @@ def test_zero_error_bucket_gets_floored_weight():
     gaps = [(rng.uniform(0.05, 2.0), rng.uniform(0.05, 2.0))
             for _ in patterns]
     episodes = two_step_episodes(patterns, gaps=gaps)
-    gate = SequentialGate().fit(episodes, ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.15)
     assert gate.estimated_error_rates[1] == 0.0
     assert gate.estimated_damage[1] == 0.0
     assert gate.estimated_damage_known[1] is False
@@ -235,7 +235,7 @@ def test_zero_error_bucket_gets_floored_weight():
 
 def test_all_correct_calibration_still_fits():
     episodes = two_step_episodes([(True, True)] * 50)
-    gate = SequentialGate().fit(episodes, ask_budget=0.1)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.1)
     assert gate.estimated_weights == pytest.approx(
         {1: 0.5 / 50, 0: 0.5 / 50})
     result = evaluate_sequential(gate, episodes, n_boot=50)
@@ -244,7 +244,7 @@ def test_all_correct_calibration_still_fits():
 
 
 def test_unseen_remaining_uses_nearest_bucket():
-    gate = SequentialGate().fit(make_shift_episodes(), ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(make_shift_episodes(), ask_budget=0.15)
     # Fitted on 2-step episodes (remaining 0 and 1); a longer
     # episode's early step falls back to the nearest bucket.
     assert gate.threshold("estimated", 5,
@@ -256,7 +256,7 @@ def test_unseen_remaining_uses_nearest_bucket():
 
 
 def test_estimated_before_fit_and_unknown_policy():
-    gate = SequentialGate()
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0)
     with pytest.raises(RuntimeError):
         gate.threshold("estimated", 0)
     gate.fit(make_shift_episodes(n=40), ask_budget=0.15)
@@ -271,7 +271,7 @@ def test_estimated_error_is_err_only_ablation():
     # (1 + damage) factor and nothing else changes.
     patterns = ([(True, True)] * 6 + [(True, False)] * 2
                 + [(False, False)] * 2)
-    gate = SequentialGate().fit(two_step_episodes(patterns),
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(two_step_episodes(patterns),
                                 ask_budget=0.2)
     assert gate.estimated_error_weights == pytest.approx(
         {1: 0.2, 0: 0.4})
@@ -327,7 +327,7 @@ CUMULATIVE_PATTERNS = ([(False, False, True)] * 2
 
 
 def test_adjusted_cumulative_hand_checked():
-    gate = SequentialGate().fit(
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(
         three_step_episodes(CUMULATIVE_PATTERNS), ask_budget=0.2)
     assert gate.damage_estimator == "adjusted_cumulative"
     assert gate.fit_info["damage_estimator"] == \
@@ -347,7 +347,7 @@ def test_cumulative_damage_can_exceed_one_and_caps_at_remaining():
     # after a correct one: lag diffs 1 + 1 = 2 = steps remaining.
     patterns = [(False, False, False)] * 5 \
         + [(True, True, True)] * 5
-    gate = SequentialGate().fit(three_step_episodes(patterns),
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(three_step_episodes(patterns),
                                 ask_budget=0.2)
     assert gate.estimated_damage[2] == pytest.approx(2.0)
     assert gate.estimated_weights[2] == pytest.approx(0.5 * 3.0)
@@ -361,9 +361,9 @@ def test_cumulative_lags_are_not_floored_individually():
                 + [(True, False, True)] * 3
                 + [(True, True, True)] * 3)
     episodes = three_step_episodes(patterns)
-    gate = SequentialGate().fit(episodes, ask_budget=0.2)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.2)
     assert gate.estimated_damage[2] == pytest.approx(0.5)
-    legacy = SequentialGate(damage_estimator="next_step").fit(
+    legacy = SequentialGate(damage_estimator="next_step", cost_ratio=20.0, answer_reliability=1.0).fit(
         episodes, ask_budget=0.2)
     assert legacy.estimated_damage[2] == 0.0
     assert legacy.estimated_damage_known[2] is True
@@ -372,7 +372,7 @@ def test_cumulative_lags_are_not_floored_individually():
 def test_legacy_next_step_reproduces_old_estimator():
     # Same fixture as the cumulative hand-check: legacy damage is
     # the lag-1 difference alone, floored at 0.
-    gate = SequentialGate(damage_estimator="next_step").fit(
+    gate = SequentialGate(damage_estimator="next_step", cost_ratio=20.0, answer_reliability=1.0).fit(
         three_step_episodes(CUMULATIVE_PATTERNS), ask_budget=0.2)
     assert gate.fit_info["damage_estimator"] == "next_step"
     assert gate.estimated_damage == pytest.approx(
@@ -384,7 +384,7 @@ def test_legacy_next_step_reproduces_old_estimator():
     # And on the original two-step hand-check.
     patterns = ([(True, True)] * 6 + [(True, False)] * 2
                 + [(False, False)] * 2)
-    gate = SequentialGate(damage_estimator="next_step").fit(
+    gate = SequentialGate(damage_estimator="next_step", cost_ratio=20.0, answer_reliability=1.0).fit(
         two_step_episodes(patterns), ask_budget=0.2)
     assert gate.estimated_damage == pytest.approx({1: 0.75, 0: 0.0})
     assert gate.estimated_weights == pytest.approx({1: 0.35, 0: 0.4})
@@ -424,12 +424,12 @@ def simpson_episodes():
 
 def test_difficulty_adjustment_removes_proxy_confounding():
     episodes = simpson_episodes()
-    gate = SequentialGate().fit(episodes, ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.15)
     # Adjusted lag-1 difference is 0 in every quintile.
     assert gate.estimated_damage[1] == pytest.approx(0.0)
     assert gate.estimated_damage_known[1] is True
     # Legacy (unadjusted) sees the confounded 0.20.
-    legacy = SequentialGate(damage_estimator="next_step").fit(
+    legacy = SequentialGate(damage_estimator="next_step", cost_ratio=20.0, answer_reliability=1.0).fit(
         episodes, ask_budget=0.15)
     assert legacy.estimated_damage[1] == pytest.approx(0.20)
 
@@ -458,9 +458,9 @@ def test_proxy_is_mean_earlier_confidence_not_own():
                  step_scores(third, 0.31 + 0.017 * i)],
                 golds=[0, 0, 0]))
             i += 1
-    gate = SequentialGate().fit(episodes, ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.15)
     assert gate.estimated_damage[1] == pytest.approx(0.0)
-    legacy = SequentialGate(damage_estimator="next_step").fit(
+    legacy = SequentialGate(damage_estimator="next_step", cost_ratio=20.0, answer_reliability=1.0).fit(
         episodes, ask_budget=0.15)
     assert legacy.estimated_damage[1] == pytest.approx(0.20)
 
@@ -481,7 +481,7 @@ def test_adjustment_fallback_when_strata_cover_too_few_pairs():
             [step_scores(first_correct, 0.05 + 0.03 * i),
              step_scores(second_correct, 0.21 + 0.019 * i)],
             golds=[0, 0]))
-    gate = SequentialGate().fit(episodes, ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.15)
     assert gate.estimated_damage[1] == pytest.approx(0.5)
     assert gate.estimated_damage_known[1] is True
 
@@ -502,7 +502,7 @@ def test_small_bucket_falls_back_to_unadjusted_lag_differences():
             [step_scores(first_correct, 0.05 + 0.03 * i),
              step_scores(second_correct, 0.21 + 0.019 * i)],
             golds=[0, 0]))
-    gate = SequentialGate().fit(episodes, ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.15)
     assert gate.estimated_damage[1] == pytest.approx(0.8)
 
 
@@ -517,7 +517,7 @@ def test_damage_known_rules_for_unusable_lags():
              [0.4, 0.0],
              step_scores(first_correct, 0.3 + 0.04 * i)],
             golds=[0, None, 0]))
-    gate = SequentialGate().fit(episodes, ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.15)
     assert gate.estimated_damage[2] == 0.0
     assert gate.estimated_damage_known[2] is False
 
@@ -535,7 +535,7 @@ def test_damage_known_rules_for_unusable_lags():
              step_scores(not second_wrong, 0.3 + 0.04 * i),
              [0.4, 0.0]],
             golds=[0, 0, None]))
-    gate = SequentialGate().fit(episodes, ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.15)
     assert gate.estimated_damage[2] == pytest.approx(0.6)
     assert gate.estimated_damage_known[2] is True
     assert gate.estimated_damage[1] == 0.0
@@ -544,8 +544,8 @@ def test_damage_known_rules_for_unusable_lags():
 
 def test_estimated_error_ablation_unchanged_by_damage_estimator():
     episodes = three_step_episodes(CUMULATIVE_PATTERNS)
-    default = SequentialGate().fit(episodes, ask_budget=0.2)
-    legacy = SequentialGate(damage_estimator="next_step").fit(
+    default = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.2)
+    legacy = SequentialGate(damage_estimator="next_step", cost_ratio=20.0, answer_reliability=1.0).fit(
         episodes, ask_budget=0.2)
     # Err-only weights/thresholds do not depend on the estimator;
     # the estimated weights do.
@@ -559,10 +559,10 @@ def test_estimated_error_ablation_unchanged_by_damage_estimator():
 def test_invalid_damage_estimator_rejected():
     for bad in ("adj_cum", "cumulative", "", None, 3):
         with pytest.raises(ValueError, match="damage_estimator"):
-            SequentialGate(damage_estimator=bad)
+            SequentialGate(damage_estimator=bad, cost_ratio=20.0, answer_reliability=1.0)
     # Assignment is validated too, and a rejected assignment
     # leaves the fitted gate intact.
-    gate = SequentialGate().fit(
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(
         three_step_episodes(CUMULATIVE_PATTERNS), ask_budget=0.2)
     with pytest.raises(ValueError, match="damage_estimator"):
         gate.damage_estimator = "adj_cum_se"
@@ -573,7 +573,7 @@ def test_invalid_damage_estimator_rejected():
 
 def test_changing_damage_estimator_invalidates_fit():
     episodes = three_step_episodes(CUMULATIVE_PATTERNS)
-    gate = SequentialGate().fit(episodes, ask_budget=0.2)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(episodes, ask_budget=0.2)
     # Reassigning the same value keeps the fit.
     gate.damage_estimator = "adjusted_cumulative"
     assert gate.ask_budget == pytest.approx(0.2)

@@ -5,6 +5,7 @@ the caller, evaluate here) and returns markdown. markdown_report()
 renders an evaluate() result dict you already have.
 """
 
+from ._core import _price_label
 from .gate import (
     _format_number,
     evaluate,
@@ -99,7 +100,8 @@ def _curve_rows(curve, coverages=(0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.0)):
 
 def markdown_report(result, curve=None, groups=None, shift=None,
                     title="Commit-or-ask report",
-                    sample_size_note=True, context=None):
+                    sample_size_note=True, context=None,
+                    illustrative_prices=False):
     """Render an evaluate() result as a markdown one-pager.
 
     curve: risk_coverage() output, optional. groups: group_report()
@@ -114,7 +116,11 @@ def markdown_report(result, curve=None, groups=None, shift=None,
     The bootstrap unit (cases vs whole groups, and how many
     groups) is stated, as are degenerate always-ask/always-
     commit doors and the answer-reliability sensitivity rows
-    evaluate() computed.
+    evaluate() computed. No silent prices: when the result
+    (or any by_cost_ratio summary) carries prices_assumed, or
+    illustrative_prices=True is passed, the report header
+    labels every priced verdict illustrative, not
+    caller-declared.
     """
     lines = ["# %s" % _escape_md(title), ""]
     context_lines = _context_lines(context)
@@ -132,6 +138,24 @@ def markdown_report(result, curve=None, groups=None, shift=None,
            result.get("n_known_wrong", 0),
            100.0 * result["error_rate_always_commit"],
            _fmt(result.get("auroc")), result["answer_reliability"]))
+    assumed = dict(result.get("prices_assumed") or {})
+    for summary in (result.get("by_cost_ratio") or {}).values():
+        for name, value in (summary.get("prices_assumed")
+                            or {}).items():
+            assumed.setdefault(name, value)
+    if assumed or illustrative_prices:
+        lines.append(
+            "**Illustrative prices:** %s -- priced verdicts "
+            "below use assumed, not caller-declared, prices."
+            % (("assumed " + ", ".join(
+                "%s=%g" % item
+                if isinstance(item[1], (int, float))
+                and not isinstance(item[1], bool)
+                else "%s=%r" % item
+                for item in assumed.items()))
+               if assumed else
+               "prices were assumed illustrative (values not "
+               "recorded in the result)"))
     bootstrap = result.get("bootstrap") or {}
     if bootstrap:
         if not bootstrap.get("n_boot"):
@@ -346,7 +370,8 @@ def build_report(gate, test_cases, test_gold, cost_ratios=None,
                  groups=None, threshold_names=None, shift=None,
                  title="Commit-or-ask report", n_boot=1000, seed=0,
                  context=None,
-                 reliability_sensitivity=(1.0, 0.9, 0.8)):
+                 reliability_sensitivity=(1.0, 0.9, 0.8),
+                 illustrative_prices=False):
     """Evaluate a fitted gate and render the markdown one-pager.
 
     Includes the risk-coverage curve, per-group table when groups
@@ -358,7 +383,9 @@ def build_report(gate, test_cases, test_gold, cost_ratios=None,
     ratio, stated there) AND switches the delta_L bootstrap to
     whole-group resampling (unit and n_groups stated in the
     report header). context: string (one block) or list of
-    strings (lines); see markdown_report.
+    strings (lines); see markdown_report. No silent prices:
+    an illustrative gate price (gate.prices_assumed) or
+    illustrative_prices=True labels the report header.
     """
     result = evaluate(
         gate, test_cases, test_gold,
@@ -371,5 +398,12 @@ def build_report(gate, test_cases, test_gold, cost_ratios=None,
     if groups is not None and any(g is not None for g in groups):
         group_table = group_report(gate, test_cases, test_gold,
                                    groups)
-    return markdown_report(result, curve=curve, groups=group_table,
-                           shift=shift, title=title, context=context)
+    gate_assumed = getattr(gate, "prices_assumed", None)
+    if gate_assumed and not result.get("prices_assumed"):
+        result = dict(result, **_price_label(gate_assumed))
+    return markdown_report(
+        result, curve=curve, groups=group_table,
+        shift=shift, title=title, context=context,
+        illustrative_prices=bool(
+            illustrative_prices
+            or getattr(gate, "prices_assumed", None)))

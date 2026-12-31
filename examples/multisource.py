@@ -62,7 +62,7 @@ print("sources agree on %.1f%% of test cases; fused error "
 for name, cal_cases, test_cases in (
         ("margin only   ", cal.cases, test.cases),
         ("disagreement  ", cal.penalised(), test.penalised())):
-    gate = Gate(score_type="probabilities", cost_ratio=20)
+    gate = Gate(score_type="probabilities", cost_ratio=20, answer_reliability=1.0)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gate.fit(cal_cases, cal_gold, ask_budget=0.25)

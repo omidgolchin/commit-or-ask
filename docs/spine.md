@@ -19,7 +19,7 @@ cases = cases_from_rows([
     {"id": "t2", "score": 75, "correct": False,
      "route": "auto", "error_cost": 50},   # scalar audit log
 ])
-gate = Gate().fit_cases(calibration_cases)
+gate = Gate(cost_ratio=20, answer_reliability=1.0).fit_cases(calibration_cases)
 decision = gate.decide_case(cases[0])
 ```
 

@@ -17,7 +17,8 @@ from commit_or_ask import fit_group_thresholds, evaluate_group_gate
 fit = fit_group_thresholds(cal_cases, cal_gold, cal_groups,
                            ceiling=0.01, signal="top1",
                            score_type="probabilities")
-out = evaluate_group_gate(fit, test_cases, test_gold, test_groups)
+out = evaluate_group_gate(fit, test_cases, test_gold, test_groups,
+                          cost_ratio=20)
 # worst-group wrong rate, ask rate, loss: group vs single threshold
 ```
 

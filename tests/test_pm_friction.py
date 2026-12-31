@@ -77,11 +77,15 @@ def test_star_import_and_unknown_attribute():
         commit_or_ask.no_such_name
 
 
-def test_gate_cost_ratio_default_is_stated_and_unchanged():
-    # Semantics unchanged (breaking to move); the default price is
-    # stated in the package docstring instead.
-    assert commit_or_ask.Gate().cost_ratio == 20.0
-    assert "cost_ratio=20.0" in commit_or_ask.__doc__
+def test_gate_cost_ratio_no_silent_default():
+    # 0.9.0 breaking: no silent prices.
+    with pytest.raises(ValueError, match="no silent prices"):
+        commit_or_ask.Gate()
+    gate = commit_or_ask.Gate(illustrative_prices=True)
+    assert gate.cost_ratio == 20.0
+    assert gate.illustrative_prices is True
+    assert gate.prices_assumed == {"cost_ratio": 20.0, "answer_reliability": 1.0}
+    assert "No silent prices" in commit_or_ask.__doc__
 
 
 # -- CLI demo -------------------------------------------------------------
@@ -95,7 +99,7 @@ def test_cli_demo_runs_on_synthetic_data(capsys):
     assert "delta_L" in out
     assert "ask_budget=0.1" in out
     # The default price is stated, not silently assumed.
-    assert "default is 20" in out
+    assert "ILLUSTRATIVE PRICES ASSUMED" in out and "cost_ratio=20" in out
 
 
 def test_cli_demo_sample_alias_and_cost_ratio(capsys):
@@ -125,7 +129,7 @@ def test_grouped_warning_full_text_once(tmp_path, capsys):
                          % (i, j, score, gold, i % 4))
     path = tmp_path / "grouped.csv"
     path.write_text("\n".join(lines) + "\n")
-    assert cli_main(["evaluate", str(path), "--n-boot", "10"]) == 0
+    assert cli_main(["evaluate", str(path), "--cost-ratio", "20", "--answer-reliability", "1", "--n-boot", "10"]) == 0
     captured = capsys.readouterr()
     # Full warning (with group names) once, in the report header;
     # stderr gets a one-line pointer, not a second copy.
@@ -151,7 +155,7 @@ def test_gate_warnings_have_no_duplicates():
         scores[correct] += 0.2  # weak signal: degeneracy territory
         cases.append(scores)
         gold.append(correct)
-    gate = commit_or_ask.Gate(cost_ratio=1000.0)
+    gate = commit_or_ask.Gate(cost_ratio=1000.0, answer_reliability=1.0)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         gate.fit(cases, gold, cost_ratios=[1000.0, 1000.0])

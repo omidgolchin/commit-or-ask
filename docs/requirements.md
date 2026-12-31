@@ -18,7 +18,7 @@ from commit_or_ask.requirements import (
     RequirementCase, RequirementGate, standards_mapping,
     TradespaceCandidate, select_tradespace)
 
-gate = RequirementGate(wrong_cost=10.0, ask_cost=1.0).fit(calibration)
+gate = RequirementGate(wrong_cost=10.0, ask_cost=1.0, safety_multiplier=2.0).fit(calibration)
 d = gate.decide(RequirementCase(
     scores={"safety": 0.45, "usability": 0.40, "performance": 0.15},
     text="The cab shall be comfortable and easy to use",
@@ -31,8 +31,8 @@ standards_mapping({"ISO25119": 0.80, "ISO11783": 0.75},
 # ask_expert; a best clause below the floor returns no_map,
 # never a forced mapping.
 
-select_tradespace([TradespaceCandidate(10, 1, label="A"),
-                   TradespaceCandidate(9.9, 3, label="B")],
+select_tradespace([TradespaceCandidate(10, 1, label="A", cost=0),
+                   TradespaceCandidate(9.9, 3, label="B", cost=0)],
                   ask_cost=0.1)
 # ask: expected regret of committing A exceeds the ask price.
 ```

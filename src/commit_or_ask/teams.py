@@ -12,9 +12,21 @@ deferral training stay with their owners.
 Every function takes plain dict rows (the log shape teams already
 have) and returns plain dicts. Prices are always the caller's: no
 cost is invented here, because a default scrap/escape/minute price
-would be a claim about someone else's line.
+would be a claim about someone else's line. Every price parameter
+is required (no silent defaults, and no illustrative_prices form:
+there is no honest illustrative scrap or escape price), and each
+result echoes the prices it was computed at under ``prices`` so a
+report can be read without hunting the call site. The non-price
+assumptions -- review_reliability, uplift and the materials
+test_reliability -- have no silent perfect defaults either:
+each defaults to None and omitting it raises, unless
+illustrative_prices=True fills 1.0 as an explicitly
+illustrative assumption, labelled ``prices_assumed`` in every
+output that uses it. Declaring 1.0 explicitly is the caller's
+own perfect-review / always-saves / perfect-test claim, echoed
+back as declared, not assumed.
 
-Ask loss models: inspection = residual expected commit loss (review_reliability); QueuePolicy = covered fraction; intervention = uplift fraction (default 1.0, reported back); materials test = perfect test, declared. Unified table: docs/reliability.md.
+Ask loss models: inspection = residual expected commit loss (review_reliability); QueuePolicy = covered fraction; intervention = uplift fraction; materials test = test_cost plus (1 - test_reliability) x cheaper commit/reject loss. Unified table: docs/reliability.md.
 """
 
 import csv
@@ -23,7 +35,8 @@ import math
 import random
 from pathlib import Path
 
-from ._core import _bootstrap_mean_ci, _validate_n_boot
+from ._core import (_bootstrap_mean_ci, _price_label,
+                    _resolve_prices, _validate_n_boot)
 
 TEAMS_CAVEAT = (
     "Expected losses are only as good as the probabilities and "
@@ -51,6 +64,35 @@ def _finite(name, value, minimum=None, maximum=None):
 
 def _prob(name, value):
     return _finite(name, value, 0.0, 1.0)
+
+
+def _resolve_assumption(name, value, illustrative_prices, door):
+    """(value, prices_assumed) for a reliability/uplift input.
+
+    No silent perfect human/test/intervention: None raises
+    unless illustrative_prices=True fills 1.0, reported in
+    prices_assumed so every output labels it assumed, not the
+    caller's. An explicit value is validated in [0, 1] and
+    assumed is empty."""
+    values, assumed = _resolve_prices(
+        {name: (value, 1.0)}, illustrative_prices, door)
+    return _prob(name, values[name]), assumed
+
+
+def _assumed_label(assumed):
+    """Human label for assumed illustrative values, or None."""
+    if not assumed:
+        return None
+    prices = _price_label(assumed)["prices_assumed"]
+    return ("illustrative prices assumed (not your prices): "
+            + ", ".join("%s=%g" % kv
+                        for kv in prices.items()))
+
+
+def _label_fields(assumed):
+    return {"prices_assumed": dict(assumed),
+            "illustrative_prices": bool(assumed),
+            "price_label": _assumed_label(assumed)}
 
 
 def _rows(rows, name="rows"):
@@ -191,7 +233,8 @@ def _inspection_prices(row, scrap_cost, escape_cost, review_minutes,
 
 
 def inspection_band(scrap_cost, escape_cost, review_minutes,
-                    inspector_minute_cost, review_reliability=1.0):
+                    inspector_minute_cost, review_reliability=None,
+                    illustrative_prices=False):
     """The p_defect band where REVIEW is the cheapest action.
 
     Solves the three expected-loss lines. Returns the pass/review
@@ -199,14 +242,19 @@ def inspection_band(scrap_cost, escape_cost, review_minutes,
     review band exists at all at these prices: when inspector time
     is expensive relative to scrap and escape, the honest answer
     is a two-way pass/reject cut, and ``band_exists`` says so
-    instead of forcing a review tier.
+    instead of forcing a review tier. review_reliability
+    has no silent perfect default: declare it, or
+    illustrative_prices=True fills 1.0 labelled
+    ``prices_assumed`` in the output.
     """
     scrap = _finite("scrap_cost", scrap_cost, 0.0)
     escape = _finite("escape_cost", escape_cost, 0.0)
     review = (_finite("review_minutes", review_minutes, 0.0)
               * _finite("inspector_minute_cost",
                         inspector_minute_cost, 0.0))
-    rel = _prob("review_reliability", review_reliability)
+    rel, assumed = _resolve_assumption(
+        "review_reliability", review_reliability,
+        illustrative_prices, "teams inspection_band")
     # E_pass = p*escape ; E_reject = (1-p)*scrap
     # E_review = review + (1-rel)*(p*escape + (1-p)*scrap)
     # pass/review crossing: p*escape = review + (1-rel)*(...)
@@ -234,14 +282,23 @@ def inspection_band(scrap_cost, escape_cost, review_minutes,
         "two_way_cut": two_way,
         "review_cost": review,
         "review_reliability": rel,
+        "prices": {"scrap_cost": scrap, "escape_cost": escape,
+                   "review_minutes": _finite(
+                       "review_minutes", review_minutes, 0.0),
+                   "inspector_minute_cost": _finite(
+                       "inspector_minute_cost",
+                       inspector_minute_cost, 0.0),
+                   "review_reliability": rel},
+        **_label_fields(assumed),
         "caveat": TEAMS_CAVEAT,
     }
 
 
 def inspection_decisions(rows, scrap_cost, escape_cost,
                          review_minutes, inspector_minute_cost,
-                         category_costs=None, review_reliability=1.0,
-                         capacity_minutes=None):
+                         category_costs=None, review_reliability=None,
+                         capacity_minutes=None,
+                         illustrative_prices=False):
     """PASS / REVIEW / REJECT per part, priced scrap vs escape
     vs inspector minute, with optional per-category prices.
 
@@ -258,10 +315,15 @@ def inspection_decisions(rows, scrap_cost, escape_cost,
     exceed it, reviews are kept by expected saving per inspector
     minute and the rest fall back to their cheaper commit action,
     flagged ``capacity_downgraded``. The cap binds visibly, never
-    silently.
+    silently. review_reliability has no silent perfect
+    default: declare it, or illustrative_prices=True fills
+    1.0 labelled ``prices_assumed`` on the result and on
+    every decision.
     """
     rows = _rows(rows)
-    rel = _prob("review_reliability", review_reliability)
+    rel, assumed = _resolve_assumption(
+        "review_reliability", review_reliability,
+        illustrative_prices, "teams inspection_decisions")
     if capacity_minutes is not None:
         capacity_minutes = _finite("capacity_minutes",
                                    capacity_minutes, 0.0)
@@ -299,6 +361,13 @@ def inspection_decisions(rows, scrap_cost, escape_cost,
                 (losses[commit_action] - losses["review"]) / minutes
                 if action == "review" and minutes > 0 else None),
             "capacity_downgraded": False,
+            "review_reliability": rel,
+            "prices": {"scrap_cost": scrap,
+                       "escape_cost": escape,
+                       "review_minutes": minutes,
+                       "inspector_minute_cost": minute_cost,
+                       "review_reliability": rel},
+            **_label_fields(assumed),
             "_commit_action": commit_action,
             "_gold": _first(row, ("defect", "gold", "is_defect")),
         })
@@ -332,14 +401,27 @@ def inspection_decisions(rows, scrap_cost, escape_cost,
             1 for d in out if d["capacity_downgraded"]),
         "expected_loss_total": sum(d["expected_loss"] for d in out),
         "review_reliability": rel,
+        "prices": {"scrap_cost": _finite("scrap_cost", scrap_cost,
+                                         0.0),
+                   "escape_cost": _finite("escape_cost",
+                                          escape_cost, 0.0),
+                   "review_minutes": _finite(
+                       "review_minutes", review_minutes, 0.0),
+                   "inspector_minute_cost": _finite(
+                       "inspector_minute_cost",
+                       inspector_minute_cost, 0.0),
+                   "review_reliability": rel,
+                   "category_costs": category_costs},
+        **_label_fields(assumed),
         "caveat": TEAMS_CAVEAT,
     }
 
 
 def evaluate_inspection(rows, scrap_cost, escape_cost, review_minutes,
                         inspector_minute_cost, category_costs=None,
-                        review_reliability=1.0, capacity_minutes=None,
-                        incumbent=(0.5, 0.5), n_boot=1000, seed=0):
+                        review_reliability=None, capacity_minutes=None,
+                        incumbent=(0.5, 0.5), n_boot=1000, seed=0,
+                        illustrative_prices=False):
     """Realised loss of the priced band vs the incumbent band.
 
     Rows need ``p_defect`` and ``defect`` (bool). ``incumbent`` is
@@ -350,9 +432,14 @@ def evaluate_inspection(rows, scrap_cost, escape_cost, review_minutes,
     expectation, the commit error the inspector would have made;
     that expectation is labelled, not hidden in a coin flip.
     Paired bootstrap CI on priced-minus-incumbent loss.
+    review_reliability has no silent perfect default:
+    declare it, or illustrative_prices=True fills 1.0
+    labelled ``prices_assumed`` in the output.
     """
     rows = _rows(rows)
-    rel = _prob("review_reliability", review_reliability)
+    rel, assumed = _resolve_assumption(
+        "review_reliability", review_reliability,
+        illustrative_prices, "teams evaluate_inspection")
     lo, hi = incumbent
     lo = _prob("incumbent pass_below", lo)
     hi = _prob("incumbent reject_above", hi)
@@ -410,6 +497,9 @@ def evaluate_inspection(rows, scrap_cost, escape_cost, review_minutes,
         "review_minutes_total": priced["review_minutes_total"],
         "n_capacity_downgraded": priced["n_capacity_downgraded"],
         "incumbent": [lo, hi],
+        "review_reliability": rel,
+        "prices": priced["prices"],
+        **_label_fields(assumed),
         "caveat": TEAMS_CAVEAT,
     }
 
@@ -546,28 +636,40 @@ def sigma_validity_check(rows, tau, direction="above", n_bins=5,
 
 def materials_decisions(rows, tau, false_commit_cost, missed_cost,
                         test_cost, direction="above",
-                        test_budget=None):
+                        test_budget=None, test_reliability=None,
+                        illustrative_prices=False):
     """Commit / test / reject per candidate, priced.
 
     Commit loss is (1-p_pass)*false_commit_cost (synthesise or
     ship a dud), reject loss is p_pass*missed_cost (walk past a
-    winner), test loss is test_cost under the stated assumption
-    that the test reveals pass/fail (a validation assay; for a
-    noisy test use screening.value_of_test instead). This is the
-    stop/commit gate around a planner, not another acquisition
-    function. ``test_budget`` caps the number of tests, kept by
-    expected saving; the rest fall back to commit/reject flagged.
+    winner), test loss is test_cost + (1 - test_reliability)
+    x the cheaper commit/reject loss: the test resolves
+    pass/fail with probability test_reliability, and the
+    unresolved fraction falls back to the prior decision.
+    test_reliability has no silent perfect-test default:
+    declare it (1.0 declares a validation assay that reveals
+    pass/fail exactly; for a noisy measurement with a stated
+    sd use screening.value_of_test instead), or
+    illustrative_prices=True fills 1.0 labelled
+    ``prices_assumed`` in the output. This is the stop/commit
+    gate around a planner, not another acquisition function.
+    ``test_budget`` caps the number of tests, kept by expected
+    saving; the rest fall back to commit/reject flagged.
     """
     enriched = from_pred_sigma(rows, tau, direction=direction)
     false_commit = _finite("false_commit_cost", false_commit_cost, 0.0)
     missed = _finite("missed_cost", missed_cost, 0.0)
     test = _finite("test_cost", test_cost, 0.0)
+    rel, assumed = _resolve_assumption(
+        "test_reliability", test_reliability,
+        illustrative_prices, "teams materials_decisions")
     out = []
     for row in enriched:
         p = row["p_pass"]
         losses = {"commit": (1 - p) * false_commit,
-                  "reject": p * missed,
-                  "test": test}
+                  "reject": p * missed}
+        losses["test"] = (test + (1 - rel)
+                          * min(losses.values()))
         action = min(losses, key=lambda a: losses[a])
         commit_action = ("commit" if losses["commit"]
                          <= losses["reject"] else "reject")
@@ -576,7 +678,10 @@ def materials_decisions(rows, tau, false_commit_cost, missed_cost,
             "sigma": row["sigma"], "p_pass": p,
             "action": action, "expected_losses": losses,
             "expected_loss": losses[action],
-            "saving_vs_best_commit": losses[commit_action] - test,
+            "saving_vs_best_commit": (losses[commit_action]
+                                     - losses["test"]),
+            "test_reliability": rel,
+            **_label_fields(assumed),
             "budget_downgraded": False,
             "_commit_action": commit_action,
         })
@@ -599,8 +704,19 @@ def materials_decisions(rows, tau, false_commit_cost, missed_cost,
         "counts": {a: sum(1 for d in out if d["action"] == a)
                    for a in ("commit", "test", "reject")},
         "expected_loss_total": sum(d["expected_loss"] for d in out),
-        "test_assumption": "test reveals pass/fail exactly; "
-                           "noisy tests belong in screening",
+        "test_reliability": rel,
+        "prices": {"false_commit_cost": false_commit,
+                   "missed_cost": missed,
+                   "test_cost": test,
+                   "test_reliability": rel},
+        **_label_fields(assumed),
+        "test_assumption": (
+            "test resolves pass/fail at test_reliability=%g "
+            "(declared, or labelled illustrative in "
+            "prices_assumed); the unresolved fraction "
+            "falls back to the cheaper commit/reject "
+            "expected loss; a noisy measurement with a "
+            "stated sd belongs in screening" % rel),
         "caveat": TEAMS_CAVEAT,
     }
 
@@ -620,16 +736,26 @@ class QueuePolicy:
     slice kept separate from active labels -- auditing only what
     the model flagged teaches you about suspicion, not about the
     population. Deterministic given ``seed``.
+    review_reliability has no silent perfect default: declare
+    it, or illustrative_prices=True fills 1.0 labelled
+    ``prices_assumed`` in every select() output.
     """
 
     def __init__(self, budget_minutes, audit_share=0.1, seed=0,
-                 review_reliability=1.0):
+                 review_reliability=None,
+                 illustrative_prices=False):
         self.budget_minutes = _finite("budget_minutes",
                                       budget_minutes, 0.0)
         self.audit_share = _prob("audit_share", audit_share)
         self.seed = seed
-        self.review_reliability = _prob("review_reliability",
-                                        review_reliability)
+        # No silent perfect reviewer: declare
+        # review_reliability, or illustrative_prices=True
+        # fills 1.0 labelled prices_assumed in select().
+        (self.review_reliability,
+         self.prices_assumed) = _resolve_assumption(
+            "review_reliability", review_reliability,
+            illustrative_prices, "teams QueuePolicy")
+        self.illustrative_prices = bool(self.prices_assumed)
 
     def select(self, rows):
         """Select via the one spine queue (expected loss per
@@ -663,6 +789,9 @@ class QueuePolicy:
                 "id": row.get("id", i),
                 "expected_loss": expected,
                 "review_minutes": minutes,
+                # Gross coverage: reviewer time is the budget
+                # constraint here, not a per-ask price.
+                "ask_cost": 0.0,
                 "kind": row.get("kind", "active"),
             })
         result = _spine_queue(
@@ -699,6 +828,11 @@ class QueuePolicy:
                 self.review_reliability * sum(
                     a["expected_loss"] for a in active)),
             "review_reliability": self.review_reliability,
+            "prices": {"budget_minutes": self.budget_minutes,
+                       "audit_share": self.audit_share,
+                       "review_reliability":
+                           self.review_reliability},
+            **_label_fields(self.prices_assumed),
             "selection": "greedy by expected loss per minute; "
                          "not knapsack-optimal",
             "caveat": TEAMS_CAVEAT,
@@ -710,14 +844,19 @@ class QueuePolicy:
 # ------------------------------------------------------------------
 
 def intervention_budget(rows, minute_budget, minute_cost,
-                        failure_cost, uplift=1.0):
+                        failure_cost, uplift=None,
+                        illustrative_prices=False):
     """Which episodes earn scarce human intervention minutes?
 
     Each row: ``p_failure`` (calibrated), ``intervention_minutes``,
     optionally per-row ``failure_cost`` / ``uplift`` (fraction of
     failures intervention prevents; 1.0 = intervention always
-    saves the episode, an assumption reported back, not a
-    measurement). Safety stops are never priced here: a hard
+    saves the episode). uplift has no silent always-saves
+    default: declare it (per row or as the base ``uplift``),
+    or illustrative_prices=True fills 1.0 for rows with no
+    declared uplift, labelled ``prices_assumed`` in the
+    output and on each affected decision. Safety stops are
+    never priced here: a hard
     safety gate stays a hard gate, this budgets the discretionary
     interventions around it. Selection is greedy by net benefit
     per minute under the cap (labelled greedy, not knapsack-
@@ -728,7 +867,12 @@ def intervention_budget(rows, minute_budget, minute_cost,
     cap = _finite("minute_budget", minute_budget, 0.0)
     rate = _finite("minute_cost", minute_cost, 0.0)
     base_failure = _finite("failure_cost", failure_cost, 0.0)
-    base_uplift = _prob("uplift", uplift)
+    # Base uplift may stay None when every row declares its
+    # own; it is resolved per row below so a fully declared
+    # log is not forced to invent a base value.
+    base_uplift = (None if uplift is None
+                   else _prob("uplift", uplift))
+    assumed = {}
     prepared = []
     for i, row in enumerate(rows):
         p_raw = _first(row, ("p_failure", "p_fail", "p_error"))
@@ -744,7 +888,16 @@ def intervention_budget(rows, minute_budget, minute_cost,
         fail_cost = _finite("failure_cost",
                             row.get("failure_cost", base_failure),
                             0.0)
-        up = _prob("uplift", row.get("uplift", base_uplift))
+        if row.get("uplift") is not None:
+            up, row_assumed = _prob("uplift", row["uplift"]), {}
+        elif base_uplift is not None:
+            up, row_assumed = base_uplift, {}
+        else:
+            # Raises unless illustrative_prices fills 1.0.
+            up, row_assumed = _resolve_assumption(
+                "uplift", None, illustrative_prices,
+                "teams intervention_budget")
+            assumed.update(row_assumed)
         benefit = p * up * fail_cost - minutes * rate
         prepared.append({
             "id": row.get("id", i), "p_failure": p,
@@ -752,7 +905,8 @@ def intervention_budget(rows, minute_budget, minute_cost,
             "expected_benefit": benefit,
             "benefit_per_minute": benefit / minutes,
             "expected_failures_avoided": p * up,
-            "_uplift": up,
+            "uplift": up,
+            **_label_fields(row_assumed),
             "selected": False,
         })
     candidates = [p for p in prepared if p["expected_benefit"] > 0]
@@ -763,10 +917,13 @@ def intervention_budget(rows, minute_budget, minute_cost,
             item["selected"] = True
             used += item["intervention_minutes"]
     selected = [p for p in prepared if p["selected"]]
-    uplift_range = [min(p["_uplift"] for p in prepared),
-                    max(p["_uplift"] for p in prepared)]
-    for p in prepared:
-        del p["_uplift"]
+    uplift_range = [min(p["uplift"] for p in prepared),
+                    max(p["uplift"] for p in prepared)]
+    # Echoed base assumption: the declared base, the
+    # illustrative fill when one was used, or None when every
+    # row declared its own uplift (see uplift_range/decisions).
+    uplift_assumption = (base_uplift if base_uplift is not None
+                         else assumed.get("uplift"))
     return {
         "decisions": prepared,
         "selected_ids": [p["id"] for p in selected],
@@ -777,8 +934,13 @@ def intervention_budget(rows, minute_budget, minute_cost,
                                     for p in selected),
         "expected_failures_avoided": sum(
             p["expected_failures_avoided"] for p in selected),
-        "uplift_assumption": base_uplift,
+        "uplift_assumption": uplift_assumption,
         "uplift_range": uplift_range,
+        "prices": {"minute_budget": cap,
+                   "minute_cost": rate,
+                   "failure_cost": base_failure,
+                   "uplift": uplift_assumption},
+        **_label_fields(assumed),
         "selection": "greedy by net benefit per minute; not "
                      "knapsack-optimal",
         "caveat": TEAMS_CAVEAT,

@@ -43,7 +43,7 @@ calibration = make_cases(1000)
 test = make_cases(1000)
 
 gate = SetGate(signal="coverage", loss="missing",
-               cost_ratio=20)
+               cost_ratio=20, answer_reliability=1.0)
 gate.fit(calibration, ask_budget=0.10)
 result = evaluate_setvalued(
     gate, test, threshold_names=["ask_budget=0.1"], n_boot=500)

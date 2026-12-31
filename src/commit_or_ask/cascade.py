@@ -9,8 +9,13 @@ evaluated held-out against always-cheap, always-expensive and
 random deferral at the matched rate.
 
 Ask loss model: measured-error deferral -- defer = cheap + defer_cost
-+ latency price + cost_ratio if the expensive pick is wrong (no human;
-supply expensive outputs or deferral is priced always-correct, warned).
++ latency price + cost_ratio if the expensive pick is wrong (no human).
+Cases without expensive outputs would price deferral as
+perfect/always-correct -- an assumption, not a measurement -- so
+fit()/decide()/evaluate_cascade() raise on absent expensive outputs
+unless illustrative_prices=True (on the gate or the call) opts in,
+in which case prices_assumed labels
+expensive_outputs='perfect (assumed)' wherever it is in force.
 Unified table: docs/reliability.md.
 
 Learning-to-defer adapter: models trained to defer (Madras et al.;
@@ -23,14 +28,25 @@ not live installs.
 import math
 from dataclasses import dataclass, field
 
-from ._core import _bootstrap_mean_ci
+from ._core import (
+    _bootstrap_mean_ci,
+    _price_label,
+    _resolve_prices,
+    _validate_cost_ratio,
+    _validate_price,
+)
 from .gate import confidence as _confidence
 
 CASCADE_CAVEAT = ("Deferral is priced compute, not a human answer: "
-                  "the expensive model can still be wrong and its "
-                  "measured error is in the loss. Thresholds are "
-                  "calibration point estimates, no finite-sample "
-                  "guarantee.")
+                  "the expensive model can still be wrong, and its "
+                  "measured error is in the loss only where "
+                  "expensive outputs were supplied. Where they are "
+                  "absent, deferral is priced perfect/always-correct "
+                  "only under an explicit illustrative_prices=True "
+                  "opt-in, labelled prices_assumed "
+                  "expensive_outputs='perfect (assumed)' -- never "
+                  "measured. Thresholds are calibration point "
+                  "estimates, no finite-sample guarantee.")
 
 
 @dataclass
@@ -52,6 +68,10 @@ class CascadeDecision:
     confidence: float
     threshold: float
     caveat: str = CASCADE_CAVEAT
+    illustrative_prices: bool = False
+    prices_assumed: dict = field(default_factory=dict)
+    cheap_latency: float = None
+    expensive_latency: float = None
 
     def as_decision(self):
         """Spine Decision: defer maps to escalate (to the
@@ -65,7 +85,12 @@ class CascadeDecision:
                     self.action == "defer" else
                     "cheap model commits"),
             guarantee="point_estimate", door="cascade",
-            native_action=self.action)
+            caveat=self.caveat,
+            native_action=self.action,
+            cheap_latency=self.cheap_latency,
+            expensive_latency=self.expensive_latency,
+            illustrative_prices=self.illustrative_prices,
+            prices_assumed=dict(self.prices_assumed))
 
     @property
     def decision(self):
@@ -93,6 +118,51 @@ def _as_case(c):
     raise TypeError("cases must be CascadeCase or dict, got %r" % type(c))
 
 
+def _lacks_expensive(case):
+    return (case.expensive_scores is None
+            and case.expensive_choice is None)
+
+
+def _perfect_deferral_warning(n_missing, n, where):
+    """Label for cases with no expensive-model output: their
+    deferral loss is priced as if the expensive model were
+    always right -- a perfect-deferral assumption that flatters
+    the cascade, stated wherever it is in force."""
+    return ("%d of %d %s cases lack expensive-model outputs "
+            "(no expensive_scores/expensive_choice): deferral "
+            "for those cases is priced as perfect/always-correct "
+            "(perfect-deferral assumption, labelled prices_assumed "
+            "expensive_outputs='perfect (assumed)'), which flatters "
+            "the cascade; supply expensive outputs to price the "
+            "expensive model's real error"
+            % (n_missing, n, where))
+
+
+def _require_expensive_outputs(n_missing, n, where, allowed):
+    """Absent expensive outputs price deferral as perfect: that
+    assumption needs an explicit illustrative_prices=True opt-in
+    (gate constructor, fit, or the call itself), never a warning
+    alone."""
+    if n_missing and not allowed:
+        raise ValueError(
+            "%d of %d %s cases lack expensive-model outputs "
+            "(no expensive_scores/expensive_choice): pricing "
+            "deferral for them would assume the expensive model "
+            "is perfect/always-correct. Supply expensive outputs "
+            "to price its real error, or pass "
+            "illustrative_prices=True to opt in to that labelled "
+            "assumption (prices_assumed "
+            "expensive_outputs='perfect (assumed)')"
+            % (n_missing, n, where))
+
+
+def _assumed_with_expensive(assumed, missing):
+    assumed = dict(assumed or {})
+    if missing:
+        assumed["expensive_outputs"] = "perfect (assumed)"
+    return assumed
+
+
 class CascadeGate:
     """Priced deferral threshold between a cheap and expensive model.
 
@@ -100,27 +170,96 @@ class CascadeGate:
     defer = cheap_cost + defer_cost + expensive_wrong*cost_ratio
     + latency_price * extra_latency. defer_cost is the extra compute
     of the expensive model in the same units as one ask (declare it;
-    no default price is invented beyond 1.0 = one ask).
+    no price is invented -- see illustrative_prices below).
     latency_budget: if set and cheap+expensive latency exceeds it,
     deferral is unavailable and the gate commits (declared, warned
     in evaluate via n_latency_blocked).
+
+    No silent prices (breaking change): cost_ratio, defer_cost,
+    cheap_cost, latency_price, cheap_latency and
+    expensive_latency have no defaults -- a latency of 0 (the
+    expensive model answers instantly) is a price-like
+    assumption, not a fact, and mean_latency / latency_budget
+    arithmetic built on it would be silently wrong. Pass them
+    explicitly, or pass illustrative_prices=True to use the
+    labelled illustrative cost_ratio=20, defer_cost=1,
+    cheap_cost=0, latency_price=0, cheap_latency=0,
+    expensive_latency=0; assumed values are recorded on
+    self.prices_assumed / self.illustrative_prices and labelled
+    in fit_info, evaluate_cascade() results and CascadeDecision
+    / Decision provenance, which also echo both latencies in
+    force either way.
+
+    Absent expensive outputs are the same kind of assumption:
+    fit(), a deferring decide() and evaluate_cascade() raise
+    when a case carries no expensive_scores/expensive_choice,
+    because pricing its deferral would assume the expensive
+    model is perfect/always-correct. Pass
+    illustrative_prices=True (here, or on fit/decide/
+    evaluate_cascade) to opt in; the assumption is then
+    labelled prices_assumed
+    expensive_outputs='perfect (assumed)' in fit_info, the
+    CascadeDecision (whose defer choice is None -- no expensive
+    output was supplied to choose from) and the evaluation.
     """
 
-    def __init__(self, signal="margin", cost_ratio=20.0, defer_cost=1.0,
-                 cheap_cost=0.0, score_type="probabilities",
-                 cheap_latency=0.0, expensive_latency=0.0,
-                 latency_price=0.0, latency_budget=None):
-        if cost_ratio <= 0 or defer_cost < 0 or cheap_cost < 0:
-            raise ValueError("costs must be non-negative, cost_ratio > 0")
-        self.signal, self.cost_ratio = signal, float(cost_ratio)
-        self.defer_cost, self.cheap_cost = float(defer_cost), float(cheap_cost)
+    def __init__(self, signal="margin", cost_ratio=None, defer_cost=None,
+                 cheap_cost=None, score_type="probabilities",
+                 cheap_latency=None, expensive_latency=None,
+                 latency_price=None, latency_budget=None,
+                 illustrative_prices=False):
+        prices, assumed = _resolve_prices(
+            {"cost_ratio": (cost_ratio, 20.0),
+             "defer_cost": (defer_cost, 1.0),
+             "cheap_cost": (cheap_cost, 0.0),
+             "latency_price": (latency_price, 0.0),
+             "cheap_latency": (cheap_latency, 0.0),
+             "expensive_latency": (expensive_latency, 0.0)},
+            illustrative_prices=illustrative_prices,
+            door="CascadeGate")
+        self.signal = signal
+        self.cost_ratio = _validate_cost_ratio(prices["cost_ratio"])
+        self.defer_cost = _validate_price(prices["defer_cost"],
+                                          "defer_cost")
+        self.cheap_cost = _validate_price(prices["cheap_cost"],
+                                          "cheap_cost")
         self.score_type = score_type
-        self.cheap_latency = float(cheap_latency)
-        self.expensive_latency = float(expensive_latency)
-        self.latency_price = float(latency_price)
+        self.cheap_latency = _validate_price(
+            prices["cheap_latency"], "cheap_latency")
+        self.expensive_latency = _validate_price(
+            prices["expensive_latency"], "expensive_latency")
+        self.latency_price = _validate_price(prices["latency_price"],
+                                             "latency_price")
         self.latency_budget = latency_budget
         self.threshold = None
         self.warnings = []
+        self.fit_info = {}
+        self.prices_assumed = assumed
+        self.illustrative_prices = bool(assumed)
+        self._illustrative_opt_in = bool(illustrative_prices)
+
+    def __setattr__(self, name, value):
+        if name in ("cheap_latency", "expensive_latency"):
+            value = _validate_price(value, name)
+        super().__setattr__(name, value)
+        if name in ("cost_ratio", "defer_cost", "cheap_cost",
+                    "latency_price", "cheap_latency",
+                    "expensive_latency"):
+            assumed = self.__dict__.get("prices_assumed")
+            if assumed and name in assumed:
+                # Explicit assignment declares that price; it is
+                # no longer an assumed illustrative one.
+                assumed = dict(assumed)
+                del assumed[name]
+                super().__setattr__("prices_assumed", assumed)
+                super().__setattr__("illustrative_prices",
+                                    bool(assumed))
+
+    def _illustrative_allowed(self, illustrative_prices=False):
+        return bool(illustrative_prices
+                    or getattr(self, "_illustrative_opt_in", False)
+                    or "expensive_outputs" in
+                    (getattr(self, "prices_assumed", None) or {}))
 
     def _latency_blocked(self):
         return (self.latency_budget is not None and
@@ -138,34 +277,64 @@ class CascadeGate:
             exp_choice = case.expensive_choice
         else:
             exp_choice = gold  # caller supplied no expensive output:
-            # deferral assumed correct only when explicitly absent;
-            # evaluate() warns. Prefer supplying expensive scores.
+            # deferral priced perfect/always-correct for this
+            # case; fit()/evaluate_cascade() raise on this
+            # unless illustrative_prices=True opted in, and then
+            # label it prices_assumed
+            # expensive_outputs='perfect (assumed)'.
         defer = (self.cheap_cost + self.defer_cost
                  + self.latency_price * self.expensive_latency
                  + (self.cost_ratio if exp_choice != gold else 0.0))
         return commit, defer
 
-    def fit(self, cases, gold=None):
+    def fit(self, cases, gold=None, illustrative_prices=False):
         cases = [_as_case(c) for c in cases]
         golds = gold if gold is not None else [c.gold for c in cases]
         rows = []
+        n_missing_expensive = 0
         for c, g in zip(cases, golds):
             if g is None:
                 continue
+            n_missing_expensive += _lacks_expensive(c)
             rows.append((_conf(c, self.signal, self.score_type),
                          self._losses(c, g)))
         if not rows:
             raise ValueError("no calibration cases with gold labels")
-        if all(c.expensive_scores is None and c.expensive_choice is None
-               for c in cases):
-            self.warnings.append(
-                "no expensive-model outputs in calibration: deferral "
-                "priced as always-correct; supply expensive_scores "
-                "to price its real error")
+        _require_expensive_outputs(
+            n_missing_expensive, len(rows), "calibration",
+            self._illustrative_allowed(illustrative_prices))
+        if illustrative_prices:
+            self._illustrative_opt_in = True
+        # The perfect-deferral label tracks this fit: recorded
+        # on the gate (so decide/evaluate inherit it) when the
+        # calibration lacked expensive outputs, cleared by a
+        # refit that supplies them.
+        assumed = dict(getattr(self, "prices_assumed", {}) or {})
+        assumed.pop("expensive_outputs", None)
+        self.prices_assumed = _assumed_with_expensive(
+            assumed, n_missing_expensive)
+        self.illustrative_prices = bool(self.prices_assumed)
+        self.warnings = []
+        if n_missing_expensive:
+            self.warnings.append(_perfect_deferral_warning(
+                n_missing_expensive, len(rows), "calibration"))
         if self._latency_blocked():
             self.threshold = -math.inf
             self.warnings.append("latency budget blocks every deferral; "
                                  "gate always commits cheap")
+            self.fit_info = {
+                "n": len(rows), "threshold": self.threshold,
+                "cost_ratio": self.cost_ratio,
+                "defer_cost": self.defer_cost,
+                "cheap_cost": self.cheap_cost,
+                "latency_price": self.latency_price,
+                "cheap_latency": self.cheap_latency,
+                "expensive_latency": self.expensive_latency,
+                "latency_budget": self.latency_budget,
+                "n_missing_expensive_outputs":
+                    n_missing_expensive,
+                **_price_label(getattr(self, "prices_assumed", {})),
+            }
             return self
         cand = sorted(set(r[0] for r in rows)) + [math.inf]
         best, best_loss = None, math.inf
@@ -176,25 +345,66 @@ class CascadeGate:
                 best, best_loss = thr, loss
         self.threshold = best
         self.calibration_loss_ = best_loss
+        self.fit_info = {
+            "n": len(rows), "threshold": self.threshold,
+            "calibration_loss": best_loss,
+            "cost_ratio": self.cost_ratio,
+            "defer_cost": self.defer_cost,
+            "cheap_cost": self.cheap_cost,
+            "latency_price": self.latency_price,
+            "cheap_latency": self.cheap_latency,
+            "expensive_latency": self.expensive_latency,
+            "latency_budget": self.latency_budget,
+            "n_missing_expensive_outputs": n_missing_expensive,
+            **_price_label(getattr(self, "prices_assumed", {})),
+        }
         return self
 
-    def decide(self, case):
+    def decide(self, case, illustrative_prices=False):
         if self.threshold is None:
             raise RuntimeError("gate is not fitted; call fit() first")
         case = _as_case(case)
         conf = _conf(case, self.signal, self.score_type)
         cheap_choice = (case.cheap_choice if case.cheap_choice is not None
                         else _choice(case.cheap_scores))
+        label = _price_label(getattr(self, "prices_assumed", {}))
+        latencies = {"cheap_latency": self.cheap_latency,
+                     "expensive_latency": self.expensive_latency}
         if conf >= self.threshold or self._latency_blocked():
             return CascadeDecision("commit", cheap_choice, conf,
-                                   self.threshold)
+                                   self.threshold, **label,
+                                   **latencies)
+        if _lacks_expensive(case):
+            # Deferring with no expensive output: choice is None
+            # and any loss pricing of this deferral assumes the
+            # expensive model perfect -- opt-in or raise, and
+            # label it on the decision either way it is allowed.
+            _require_expensive_outputs(
+                1, 1, "decision",
+                self._illustrative_allowed(illustrative_prices))
+            label = _price_label(_assumed_with_expensive(
+                getattr(self, "prices_assumed", {}), True))
+            return CascadeDecision(
+                "defer", None, conf, self.threshold,
+                caveat=CASCADE_CAVEAT + " This decision defers "
+                "with choice=None: no expensive output was "
+                "supplied, so the expensive model's pick is "
+                "unknown and deferral is priced "
+                "perfect/always-correct under the labelled "
+                "expensive_outputs='perfect (assumed)' "
+                "assumption, not measured.",
+                **label, **latencies)
         exp_choice = (_choice(case.expensive_scores)
                       if case.expensive_scores is not None
                       else case.expensive_choice)
-        return CascadeDecision("defer", exp_choice, conf, self.threshold)
+        return CascadeDecision("defer", exp_choice, conf,
+                               self.threshold, **label,
+                               **latencies)
 
-    def decide_many(self, cases):
-        return [self.decide(c) for c in cases]
+    def decide_many(self, cases, illustrative_prices=False):
+        return [self.decide(c,
+                            illustrative_prices=illustrative_prices)
+                for c in cases]
 
 
 def _boot_ci(diffs, n_boot, seed):
@@ -205,16 +415,29 @@ def _boot_ci(diffs, n_boot, seed):
     return ci if ci is not None else (None, None)
 
 
-def evaluate_cascade(gate, cases, gold=None, n_boot=1000, seed=0):
+def evaluate_cascade(gate, cases, gold=None, n_boot=1000, seed=0,
+                     illustrative_prices=False):
     """Held-out cascade loss vs always-cheap / always-expensive /
-    random deferral at the matched rate. Negative delta is good."""
+    random deferral at the matched rate. Negative delta is good.
+
+    Test cases without expensive-model outputs would price
+    deferral (and always-expensive) as perfect/always-correct
+    for those cases: that raises unless illustrative_prices=True
+    (here, or on the gate/fit) opts in, in which case the
+    perfect-deferral assumption is labelled prices_assumed
+    expensive_outputs='perfect (assumed)' and in the warnings
+    (with the count) and caveat, never silent. The latencies in
+    force are echoed alongside mean_latency.
+    """
     cases = [_as_case(c) for c in cases]
     golds = gold if gold is not None else [c.gold for c in cases]
     rows, warnings = [], list(gate.warnings)
     n_blocked = 0
+    n_missing_expensive = 0
     for c, g in zip(cases, golds):
         if g is None:
             continue
+        n_missing_expensive += _lacks_expensive(c)
         conf = _conf(c, gate.signal, gate.score_type)
         commit, defer = gate._losses(c, g)
         blocked = gate._latency_blocked()
@@ -224,6 +447,18 @@ def evaluate_cascade(gate, cases, gold=None, n_boot=1000, seed=0):
                       action_defer))
     if not rows:
         raise ValueError("no test cases with gold labels")
+    allowed = (gate._illustrative_allowed(illustrative_prices)
+               if hasattr(gate, "_illustrative_allowed")
+               else bool(illustrative_prices
+                         or getattr(gate, "_illustrative_opt_in",
+                                    False)))
+    _require_expensive_outputs(n_missing_expensive, len(rows),
+                               "test", allowed)
+    assumed = _assumed_with_expensive(
+        getattr(gate, "prices_assumed", {}), n_missing_expensive)
+    if n_missing_expensive:
+        warnings.append(_perfect_deferral_warning(
+            n_missing_expensive, len(rows), "test"))
     n = len(rows)
     defer_rate = sum(r[3] for r in rows) / n
     mean = lambda i: sum(r[i] for r in rows) / n
@@ -243,8 +478,20 @@ def evaluate_cascade(gate, cases, gold=None, n_boot=1000, seed=0):
         "delta_vs_random_ci": _boot_ci(d_rand, n_boot, seed + 1),
         "mean_latency": gate.cheap_latency
         + defer_rate * gate.expensive_latency,
+        "cheap_latency": gate.cheap_latency,
+        "expensive_latency": gate.expensive_latency,
+        "latency_price": gate.latency_price,
+        "latency_budget": gate.latency_budget,
+        "n_missing_expensive_outputs": n_missing_expensive,
         "n_latency_blocked": n_blocked, "warnings": warnings,
-        "caveat": CASCADE_CAVEAT,
+        "caveat": CASCADE_CAVEAT + (
+            " %d of %d test cases lack expensive outputs, so "
+            "their deferral/always-expensive loss is priced "
+            "perfect/always-correct under the labelled "
+            "expensive_outputs='perfect (assumed)' assumption, "
+            "not measured." % (n_missing_expensive, n)
+            if n_missing_expensive else ""),
+        **_price_label(assumed),
     }
 
 

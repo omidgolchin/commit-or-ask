@@ -70,7 +70,7 @@ def test_earned_penalty_applies_when_dissent_predicts_error():
     for name, cal_cases, test_cases in (
             ("margin_only", cal.cases, test.cases),
             ("earned", verdict.apply(cal), verdict.apply(test))):
-        gate = Gate(score_type="probabilities", cost_ratio=20)
+        gate = Gate(score_type="probabilities", cost_ratio=20, answer_reliability=1.0)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             gate.fit(cal_cases, cal_gold, ask_budget=0.30)

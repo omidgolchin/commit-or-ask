@@ -92,6 +92,7 @@ import operator
 import warnings
 from dataclasses import dataclass, field
 
+from ._core import _price_label, _resolve_prices
 from .gate import (
     KNOWN_WRONG,
     _add_degeneracy,
@@ -718,6 +719,9 @@ class SetDecision:
     strongest_excluded_label: object = None
     question: str = None    # what to ask, naming the boundary
     signals: dict = field(default_factory=dict)
+    illustrative_prices: bool = False
+    prices_assumed: dict = field(default_factory=dict)
+    answer_reliability: float = None
 
     def as_decision(self):
         """Spine Decision; committed set in provenance."""
@@ -733,7 +737,10 @@ class SetDecision:
             guarantee="point_estimate", door="setvalued",
             committed=list(self.committed),
             committed_labels=self.committed_labels,
-            signal=self.signal, loss=self.loss)
+            signal=self.signal, loss=self.loss,
+            answer_reliability=self.answer_reliability,
+            illustrative_prices=self.illustrative_prices,
+            prices_assumed=dict(self.prices_assumed))
 
     @property
     def decision(self):
@@ -771,14 +778,30 @@ class SetGate:
     Changing signal, loss, score_type, cost_ratio,
     answer_reliability or k after fit() invalidates the fitted
     thresholds; call fit() again.
+
+    No silent prices (breaking change): cost_ratio and
+    answer_reliability have no defaults -- a reliability of 1.0
+    (asking always resolves the set) is a price-like assumption,
+    not a fact. Pass both explicitly, or pass
+    illustrative_prices=True to use the labelled illustrative
+    cost_ratio=20 / answer_reliability=1.0; assumed values are
+    recorded on self.prices_assumed / self.illustrative_prices
+    and labelled in fit_info, evaluate_setvalued() results and
+    SetDecision / Decision provenance, which also echo the
+    answer_reliability in force either way.
     """
 
     _INVALIDATING = ("signal", "loss", "score_type", "cost_ratio",
                      "answer_reliability", "k")
 
-    def __init__(self, signal="coverage", cost_ratio=20.0,
+    def __init__(self, signal="coverage", cost_ratio=None,
                  loss="missing", score_type="logits",
-                 answer_reliability=1.0, k=None):
+                 answer_reliability=None, k=None,
+                 illustrative_prices=False):
+        prices, assumed = _resolve_prices(
+            {"cost_ratio": (cost_ratio, 20.0),
+             "answer_reliability": (answer_reliability, 1.0)},
+            illustrative_prices=illustrative_prices, door="SetGate")
         self.thresholds = {}
         self.threshold = None
         self.named_thresholds = {}
@@ -786,11 +809,14 @@ class SetGate:
         self.fit_info = {}
         self.warnings = []
         self.signal = signal
-        self.cost_ratio = cost_ratio
+        self.cost_ratio = prices["cost_ratio"]
         self.loss = loss
         self.score_type = score_type
-        self.answer_reliability = answer_reliability
+        self.answer_reliability = prices["answer_reliability"]
         self.k = k
+        self.prices_assumed = assumed
+        self.illustrative_prices = bool(assumed)
+        self._illustrative_opt_in = bool(illustrative_prices)
 
     def __setattr__(self, name, value):
         if name in self._INVALIDATING:
@@ -811,6 +837,15 @@ class SetGate:
             super().__setattr__(name, value)
             if old is not sentinel and old != value and self.thresholds:
                 self._clear_fitted()
+            assumed = self.__dict__.get("prices_assumed")
+            if assumed and name in assumed:
+                # Explicit assignment declares that price; it is
+                # no longer an assumed illustrative one.
+                assumed = dict(assumed)
+                del assumed[name]
+                super().__setattr__("prices_assumed", assumed)
+                super().__setattr__("illustrative_prices",
+                                    bool(assumed))
         else:
             super().__setattr__(name, value)
 
@@ -897,6 +932,7 @@ class SetGate:
             "cost_ratio": self.cost_ratio,
             "answer_reliability": self.answer_reliability,
             "k": self.k,
+            **_price_label(getattr(self, "prices_assumed", {})),
         }
         calibration_auroc = _auroc_rows(rows)
         self.fit_info["calibration_auroc"] = calibration_auroc
@@ -939,6 +975,9 @@ class SetGate:
                 "priced_at_cost_ratio": ratio,
                 "loss": self.loss,
                 "signal": self.signal,
+                "answer_reliability": self.answer_reliability,
+                **_price_label(
+                    getattr(self, "prices_assumed", {})),
             })
             _add_degeneracy(info, "cost ratio %g" % ratio,
                             "calibration")
@@ -977,6 +1016,9 @@ class SetGate:
                 "budget_undershoot": ask_budget - info["ask_rate"],
                 "loss": self.loss,
                 "signal": self.signal,
+                "answer_reliability": self.answer_reliability,
+                **_price_label(
+                    getattr(self, "prices_assumed", {})),
             })
             _add_degeneracy(info, name, "calibration")
             self.threshold_info[name] = info
@@ -1043,7 +1085,9 @@ class SetGate:
             strongest_excluded=sig["strongest_excluded"],
             strongest_excluded_label=sig["strongest_excluded_label"],
             question=_question(sig, prepared.labels),
-            signals=sig)
+            signals=sig,
+            answer_reliability=self.answer_reliability,
+            **_price_label(getattr(self, "prices_assumed", {})))
 
     def decide_many(self, cases, gold_sets=None, labels=None,
                     k=None, committed_sets=None, cost_ratio=None,
@@ -1072,7 +1116,10 @@ class SetGate:
                 strongest_excluded_label=(
                     sig["strongest_excluded_label"]),
                 question=_question(sig, case.labels),
-                signals=sig))
+                signals=sig,
+                answer_reliability=self.answer_reliability,
+                **_price_label(
+                    getattr(self, "prices_assumed", {}))))
         return out
 
     def flag(self, case, committed=None, labels=None, k=None,
@@ -1103,6 +1150,8 @@ class SetGate:
             "loss": self.loss,
             "flag_basis": "below the fitted set-gate threshold "
                           "(flag only; no action taken)",
+            "answer_reliability": self.answer_reliability,
+            **_price_label(getattr(self, "prices_assumed", {})),
         }
 
 
@@ -1247,6 +1296,9 @@ def evaluate_setvalued(gate, cases, gold_sets=None, labels=None,
                     sums, counts, n_boot, seed)
         summary["loss"] = gate.loss
         summary["signal"] = gate.signal
+        summary["answer_reliability"] = reliability
+        summary.update(_price_label(
+            getattr(gate, "prices_assumed", {})))
 
     sensitivity = []
     if reliability_sensitivity:
@@ -1273,6 +1325,8 @@ def evaluate_setvalued(gate, cases, gold_sets=None, labels=None,
                     "asks_per_100": row["asks_per_100"],
                     "wrong_sets_per_100":
                         row["wrong_commits_per_100"],
+                    **_price_label(
+                        getattr(gate, "prices_assumed", {})),
                 })
 
     recorded = [c for c in prepared if isinstance(c.gold, tuple)]
@@ -1320,6 +1374,7 @@ def evaluate_setvalued(gate, cases, gold_sets=None, labels=None,
         "by_cost_ratio": results,
         "by_threshold": by_threshold,
         "reliability_sensitivity": sensitivity,
+        **_price_label(getattr(gate, "prices_assumed", {})),
     }
 
 

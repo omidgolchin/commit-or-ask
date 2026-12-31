@@ -13,9 +13,20 @@ it is ranked against realised asymmetric loss on calibration.
 """
 import math
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from ._core import _bootstrap_mean_ci
+from ._core import (_bootstrap_mean_ci, _price_label,
+                    _resolve_prices)
+
+# Echoed as ``ask_loss_model`` on every decision and in
+# evaluate_regression output: asking is modelled as
+# resolving the case perfectly at a flat ask_cost, with no
+# reliability parameter. A noisy expert/test is not priced
+# here -- inflate ask_cost, or use screening.
+ASK_LOSS_MODEL = (
+    "perfect resolution, flat ask_cost: asking resolves the "
+    "case at the declared flat ask price, with no "
+    "reliability parameter")
 
 REGRESSION_CAVEAT = ("Interval width ranks realised loss on "
                      "calibration; it is not a probability the "
@@ -36,6 +47,47 @@ REGRESSION_SIGNALS = ("width", "relative_width", "tail_risk")
 # strength. require_valid_signal=False is the knowing
 # override for comparison arms.
 REGRESSION_MIN_SPEARMAN = 0.10
+
+
+def _no_silent_prices(specs, illustrative_prices, door):
+    """Resolve price params with no silent defaults.
+
+    specs: {name: (value_or_None, illustrative_value)}. A missing
+    (None) value raises unless illustrative_prices=True, in
+    which case the illustrative value is used and reported in
+    the returned assumed dict {name: illustrative_value} so
+    every output can label it as assumed, not the caller's.
+    Returns (values dict, assumed dict).
+    """
+    values, assumed = _resolve_prices(specs, illustrative_prices,
+                                      door)
+    if not isinstance(values, dict):
+        values = dict(zip(specs, values))
+    if isinstance(assumed, dict):
+        assumed = dict(assumed)
+    elif assumed is True:
+        assumed = {k: spec[1] for k, spec in specs.items()
+                   if spec[0] is None}
+    elif assumed:
+        assumed = {k: specs[k][1] for k in assumed}
+    else:
+        assumed = {}
+    return values, assumed
+
+
+def _assumed_label(assumed):
+    """Human label for assumed illustrative prices, or None."""
+    if not assumed:
+        return None
+    # _core._price_label(assumed) is the dict form spread into
+    # result dicts ({"illustrative_prices": bool,
+    # "prices_assumed": {...}}); this is its human-string form
+    # for reasons / CLI headers.
+    prices = _price_label(assumed)["prices_assumed"]
+    return ("illustrative prices assumed (not your prices): "
+            + ", ".join("%s=%g" % kv
+                        for kv in prices.items()))
+
 
 
 def _ranks(values):
@@ -95,6 +147,15 @@ class RegressionDecision:
     auto_commit: bool = True
     signal_verdict: str = None  # "earned" / "abstain" / None
     reason: str = None
+    # Illustrative prices the gate assumed because the caller
+    # omitted them under illustrative_prices=True, e.g.
+    # {"ask_cost": 1.0}. Empty when every price was declared.
+    prices_assumed: dict = field(default_factory=dict)
+    ask_loss_model: str = ASK_LOSS_MODEL
+
+    @property
+    def illustrative_prices(self):
+        return bool(self.prices_assumed)
 
     def as_decision(self):
         """Spine Decision. abstain_commit maps to stop: the
@@ -113,7 +174,10 @@ class RegressionDecision:
             abstained=self.abstained,
             auto_commit=(self.auto_commit
                          and action == "commit"),
-            signal_verdict=self.signal_verdict)
+            signal_verdict=self.signal_verdict,
+            prices_assumed=dict(self.prices_assumed),
+            illustrative_prices=self.illustrative_prices,
+            ask_loss_model=self.ask_loss_model)
 
     @property
     def decision(self):
@@ -148,13 +212,35 @@ class RegressionGate:
     |prediction|+eps; tail_risk = expected asymmetric loss if
     actual were uniform on [lower,upper] (a ranking device, not
     a distributional claim).
+
+    Prices have no silent defaults (breaking change):
+    ask_cost / over_cost / under_cost default to None and
+    omitting any of them raises, unless
+    illustrative_prices=True, which fills the old defaults
+    (1.0 each) as explicitly illustrative prices -- recorded
+    in ``prices_assumed`` and labelled on every decision and
+    in evaluate_regression output. Symmetric 1/1/1 pricing is
+    a placeholder, not a claim that over- and under-prediction
+    cost the same in your units.
     """
 
-    def __init__(self, ask_cost=1.0, over_cost=1.0, under_cost=1.0,
+    def __init__(self, ask_cost=None, over_cost=None,
+                 under_cost=None,
                  signal="width", require_valid_signal=True,
-                 min_spearman=REGRESSION_MIN_SPEARMAN):
-        if ask_cost < 0 or over_cost < 0 or under_cost < 0:
-            raise ValueError("costs must be non-negative")
+                 min_spearman=REGRESSION_MIN_SPEARMAN,
+                 illustrative_prices=False):
+        prices, self.prices_assumed = _no_silent_prices(
+            {"ask_cost": (ask_cost, 1.0),
+             "over_cost": (over_cost, 1.0),
+             "under_cost": (under_cost, 1.0)},
+            illustrative_prices, "regression RegressionGate")
+        ask_cost = prices["ask_cost"]
+        over_cost = prices["over_cost"]
+        under_cost = prices["under_cost"]
+        self.illustrative_prices = bool(self.prices_assumed)
+        if any(not math.isfinite(float(v)) or float(v) < 0
+               for v in (ask_cost, over_cost, under_cost)):
+            raise ValueError("costs must be finite and non-negative")
         if signal not in REGRESSION_SIGNALS:
             raise ValueError("signal must be one of %r"
                              % (REGRESSION_SIGNALS,))
@@ -164,6 +250,7 @@ class RegressionGate:
         self.require_valid_signal = require_valid_signal
         self.min_spearman = float(min_spearman)
         self.threshold = None
+        self.ask_loss_model = ASK_LOSS_MODEL
         self.signal_validity = None
         self.abstained = False
         self.warnings = []
@@ -213,6 +300,7 @@ class RegressionGate:
             "min_spearman": self.min_spearman,
             "n_calibration": len(rows),
             "verdict": "earned" if earned else "abstain",
+            "ask_loss_model": ASK_LOSS_MODEL,
             "basis": ("rank correlation of uncertainty signal "
                       "with realised asymmetric loss on "
                       "calibration; width anti-ranked loss on "
@@ -264,19 +352,25 @@ class RegressionGate:
         case = _as_case(case)
         u = self.uncertainty(case)
         verdict = (self.signal_validity or {}).get("verdict")
+        assumed = dict(getattr(self, "prices_assumed", {}) or {})
+        label = _assumed_label(assumed)
         if getattr(self, "abstained", False):
+            reason = ("signal did not earn the gate on "
+                      "calibration; gate abstains (asks "
+                      "nothing, prediction stands) -- do not "
+                      "auto-commit on this decision")
+            if label:
+                reason += "; " + label
             return RegressionDecision(
                 "abstain_commit", float(case.prediction), u,
                 self.threshold, abstained=True,
                 auto_commit=False, signal_verdict=verdict,
-                reason=("signal did not earn the gate on "
-                        "calibration; gate abstains (asks "
-                        "nothing, prediction stands) -- do not "
-                        "auto-commit on this decision"))
+                reason=reason, prices_assumed=assumed)
         return RegressionDecision(
             "commit" if u <= self.threshold else "ask",
             float(case.prediction), u, self.threshold,
-            signal_verdict=verdict)
+            signal_verdict=verdict, reason=label,
+            prices_assumed=assumed)
 
     def decide_many(self, cases):
         return [self.decide(c) for c in cases]
@@ -316,5 +410,12 @@ def evaluate_regression(gate, cases, actual=None, n_boot=1000, seed=0):
         "mae_always_commit": sum(r[3] for r in rows) / n,
         "signal_validity": getattr(gate, "signal_validity", None),
         "abstained": bool(getattr(gate, "abstained", False)),
+        "prices_assumed": dict(
+            getattr(gate, "prices_assumed", {}) or {}),
+        "illustrative_prices": bool(
+            getattr(gate, "prices_assumed", {}) or {}),
+        "price_label": _assumed_label(
+            getattr(gate, "prices_assumed", {}) or {}),
+        "ask_loss_model": ASK_LOSS_MODEL,
         "caveat": REGRESSION_CAVEAT,
     }

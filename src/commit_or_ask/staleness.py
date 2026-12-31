@@ -89,6 +89,7 @@ import operator
 import random
 import warnings
 
+from ._core import _price_label, _resolve_prices
 from .gate import (
     Gate,
     KNOWN_WRONG,
@@ -106,10 +107,29 @@ from .gate import (
     to_probabilities,
 )
 
+ASK_LOSS_MODEL = (
+    "perfect-resolution: an ask costs 1 and fully resolves "
+    "the case (answer_reliability=1.0); priced delta_L "
+    "figures here charge no residual error cost on asks")
+
 _CAVEAT = (
     "age is a proxy for staleness, not a measurement; half_life "
     "is caller-chosen, not learned; a confident-but-stale case "
     "cannot be identified per case without gold")
+
+
+def _resolve_ratio(cost_ratio, illustrative_prices, door):
+    values, assumed = _resolve_prices(
+        {"cost_ratio": (cost_ratio, 20.0)},
+        illustrative_prices=illustrative_prices, door=door)
+    return _validate_cost_ratio(values["cost_ratio"]), assumed
+
+
+def _assumed_sentence(assumed):
+    return ("illustrative prices assumed (%s), not "
+            "caller-declared; priced figures use assumed "
+            "prices" % ", ".join(
+                "%s=%g" % item for item in assumed.items()))
 
 
 def _validate_half_life(half_life):
@@ -414,7 +434,7 @@ def _bin_index(age, edges):
 
 
 def _recalibration(bin_cases, bin_gold, score_type, cost_ratio,
-                   ask_budget, min_gold_per_bin):
+                   ask_budget, min_gold_per_bin, assumed=None):
     """Per-bin threshold/temperature suggestion, or why not.
 
     Enough gold means at least min_gold_per_bin known-gold cases
@@ -426,7 +446,9 @@ def _recalibration(bin_cases, bin_gold, score_type, cost_ratio,
     known = [g for g in bin_gold
              if _normalise_gold(g) is not None]
     n_known = len(known)
-    base = {"n_known_gold": n_known,
+    base = {**_price_label(assumed or {}),
+            "ask_loss_model": ASK_LOSS_MODEL,
+            "n_known_gold": n_known,
             "min_gold_per_bin": min_gold_per_bin}
     if n_known < min_gold_per_bin:
         return dict(base,
@@ -460,8 +482,13 @@ def _recalibration(bin_cases, bin_gold, score_type, cost_ratio,
     notes = []
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        gate = Gate(signal="margin", cost_ratio=cost_ratio,
-                    score_type=score_type)
+        gate = Gate(signal="margin",
+                    cost_ratio=None if assumed else cost_ratio,
+                    score_type=score_type,
+                    # Perfect-resolution ask model, echoed as
+                    # ask_loss_model in every priced output.
+                    answer_reliability=1.0,
+                    illustrative_prices=bool(assumed))
         gate.fit(bin_cases, bin_gold, ask_budget=ask_budget)
     notes.extend(str(w.message) for w in caught)
     priced = gate.threshold_info["cost_ratio=%g" % cost_ratio]
@@ -483,7 +510,9 @@ def _recalibration(bin_cases, bin_gold, score_type, cost_ratio,
             % (_fmt_threshold(gate.threshold), cost_ratio,
                priced["ask_rate"],
                _fmt_threshold(gate.named_thresholds[budget_name]),
-               ask_budget, budget["ask_rate"])),
+               ask_budget, budget["ask_rate"]))
+            + ("; " + _assumed_sentence(assumed)
+               if assumed else ""),
         "threshold_cost_ratio": threshold_or_none(gate.threshold),
         "threshold_always_ask": gate.threshold == float("inf"),
         "ask_rate_at_threshold": priced["ask_rate"],
@@ -549,8 +578,9 @@ def _fmt_threshold(value):
 
 
 def age_report(cases, gold, ages, bins=5,
-               score_type="probabilities", cost_ratio=20.0,
-               ask_budget=0.10, min_gold_per_bin=100):
+               score_type="probabilities", cost_ratio=None,
+               ask_budget=0.10, min_gold_per_bin=100,
+               illustrative_prices=False):
     """Error and margin by age bin, with recalibration suggestions.
 
     The labelled check the rest of this module cannot do without
@@ -591,9 +621,15 @@ def age_report(cases, gold, ages, bins=5,
 
     gold: candidate index, None (unknown, excluded from rates
     but counted), or KNOWN_WRONG, as elsewhere.
+
+    Breaking (no silent prices): cost_ratio defaults to None;
+    declare it, or pass illustrative_prices=True for the old
+    cost_ratio=20, labelled illustrative_prices/prices_assumed
+    in the result (and markdown/reasons where rendered).
     """
     _validate_score_type(score_type)
-    cost_ratio = _validate_cost_ratio(cost_ratio)
+    cost_ratio, assumed = _resolve_ratio(
+        cost_ratio, illustrative_prices, "age_report")
     ask_budget = _validate_unit_interval(ask_budget, "ask_budget")
     if isinstance(min_gold_per_bin, bool):
         raise ValueError("min_gold_per_bin must be a positive "
@@ -672,7 +708,10 @@ def age_report(cases, gold, ages, bins=5,
                     and error_rate is not None) else None),
             "recalibration": _recalibration(
                 bin_cases, bin_gold, score_type, cost_ratio,
-                ask_budget, min_gold_per_bin) if n else {
+                ask_budget, min_gold_per_bin,
+                assumed=assumed) if n else {
+                    **_price_label(assumed),
+                    "ask_loss_model": ASK_LOSS_MODEL,
                     "status": "insufficient_gold",
                     "n_known_gold": 0,
                     "min_gold_per_bin": min_gold_per_bin,
@@ -775,6 +814,8 @@ def age_report(cases, gold, ages, bins=5,
 
     n_known_total = len(all_rows)
     return {
+        **_price_label(assumed),
+        "ask_loss_model": ASK_LOSS_MODEL,
         "n": len(cases),
         "n_known_gold": n_known_total,
         "n_unknown_gold": len(cases) - n_known_total,
@@ -831,7 +872,14 @@ def markdown_age_report(report):
         % (report["n"], report["n_known_gold"],
            _fmt(report["error_rate"]), _fmt(report["auroc"]),
            report["age_min"], report["age_max"],
-           report["age_mean"], report["score_type"]),
+           report["age_mean"], report["score_type"])
+        + (" Illustrative prices assumed (%s), not "
+           "caller-declared."
+           % ", ".join("%s=%g" % item for item in
+                       report["prices_assumed"].items())
+           if report.get("prices_assumed") else "")
+        + " Ask loss model: %s."
+        % report.get("ask_loss_model", ASK_LOSS_MODEL),
         "",
         "| age bin | n | known gold | error rate | mean margin "
         "| mean top1 | AUROC | overconfidence gap |",
@@ -1077,8 +1125,9 @@ def _cross_fitted_delta(known_rows, ask_budget, cost_ratio,
 
 def drift_diagnosis(reference_cases, reference_gold,
                     recent_cases, recent_gold,
-                    score_type="probabilities", cost_ratio=20.0,
-                    ask_budget=0.10, min_recent_gold=200):
+                    score_type="probabilities", cost_ratio=None,
+                    ask_budget=0.10, min_recent_gold=200,
+                    illustrative_prices=False):
     """Has the level shifted since calibration, and is
     recalibration due?
 
@@ -1105,9 +1154,15 @@ def drift_diagnosis(reference_cases, reference_gold,
 
     Ask rates are over all cases in the period (gold or not);
     error rates and delta_L over known-gold cases only.
+
+    Breaking (no silent prices): cost_ratio defaults to None;
+    declare it, or pass illustrative_prices=True for the old
+    cost_ratio=20, labelled illustrative_prices/prices_assumed
+    in the result (and markdown/reasons where rendered).
     """
     _validate_score_type(score_type)
-    cost_ratio = _validate_cost_ratio(cost_ratio)
+    cost_ratio, assumed = _resolve_ratio(
+        cost_ratio, illustrative_prices, "drift_diagnosis")
     ask_budget = _validate_unit_interval(ask_budget, "ask_budget")
     min_recent_gold = _validate_positive_int(
         min_recent_gold, "min_recent_gold")
@@ -1221,7 +1276,11 @@ def drift_diagnosis(reference_cases, reference_gold,
         else:
             diagnosis = "no_level_shift_detected"
 
+    if assumed:
+        reasons.append(_assumed_sentence(assumed))
     return {
+        **_price_label(assumed),
+        "ask_loss_model": ASK_LOSS_MODEL,
         "diagnosis": diagnosis,
         "recommendation": recommendation,
         "triggers": triggers,
@@ -1283,12 +1342,13 @@ def drift_diagnosis(reference_cases, reference_gold,
 def recalibration_plan(reference_cases, reference_gold,
                        recent_cases, recent_gold,
                        score_type="probabilities",
-                       cost_ratio=20.0, ask_budget=0.10,
+                       cost_ratio=None, ask_budget=0.10,
                        min_recent_gold=200,
                        candidate_sizes=None,
                        tolerance_ask=0.02,
                        tolerance_delta=0.02,
-                       n_repeats=20, seed=0):
+                       n_repeats=20, seed=0,
+                       illustrative_prices=False):
     """When to recalibrate, and how much recent data suffices.
 
     drift_diagnosis plus a learning-curve estimate of the
@@ -1321,6 +1381,11 @@ def recalibration_plan(reference_cases, reference_gold,
     it prices threshold-fitting noise, not future drift, so
     sufficient_n for the recent level is a floor for the next
     period, not a guarantee.
+
+    Breaking (no silent prices): cost_ratio defaults to None;
+    declare it, or pass illustrative_prices=True for the old
+    cost_ratio=20, labelled illustrative_prices/prices_assumed
+    in the result (and markdown/reasons where rendered).
     """
     tolerance_ask = _as_finite_float(tolerance_ask,
                                      "tolerance_ask")
@@ -1338,11 +1403,15 @@ def recalibration_plan(reference_cases, reference_gold,
     sizes = sorted({_validate_positive_int(s, "candidate_sizes")
                     for s in candidate_sizes})
 
+    cost_ratio, assumed = _resolve_ratio(
+        cost_ratio, illustrative_prices, "recalibration_plan")
     diagnosis = drift_diagnosis(
         reference_cases, reference_gold, recent_cases,
         recent_gold, score_type=score_type,
-        cost_ratio=cost_ratio, ask_budget=ask_budget,
-        min_recent_gold=min_recent_gold)
+        cost_ratio=None if assumed else cost_ratio,
+        ask_budget=ask_budget,
+        min_recent_gold=min_recent_gold,
+        illustrative_prices=bool(assumed))
     rec_rows = _period_rows(recent_cases, recent_gold,
                             score_type, "recent")
     known = _known(rec_rows)
@@ -1455,6 +1524,8 @@ def recalibration_plan(reference_cases, reference_gold,
             % (n_known, sufficient_n, basis, shortfall))
 
     return {
+        **_price_label(assumed),
+        "ask_loss_model": ASK_LOSS_MODEL,
         "schedule": schedule,
         "diagnosis": diagnosis,
         "learning_curve": curve,
@@ -1505,10 +1576,11 @@ def _matched_ask_delta(margins, wrong, ask_budget, cost_ratio):
 
 def age_gradient_test(cases, gold, ages, half_life,
                       score_type="probabilities",
-                      cost_ratio=20.0, ask_budget=0.10,
+                      cost_ratio=None, ask_budget=0.10,
                       min_known_gold=200, min_errors=20,
                       min_correct=20, gradient_min=0.02,
-                      alpha=0.05, n_permutations=200, seed=0):
+                      alpha=0.05, n_permutations=200, seed=0,
+                      illustrative_prices=False):
     """Does error rise with age *inside this window*, and does
     weighting at this half-life measurably help here?
 
@@ -1541,10 +1613,16 @@ def age_gradient_test(cases, gold, ages, half_life,
     >= 1.05, gradient >= gradient_min, matched-ask diff < 0
     with permutation p <= alpha. AUROC is reported, not gated
     on (AUROC gains need not land in the asked decile).
+
+    Breaking (no silent prices): cost_ratio defaults to None;
+    declare it, or pass illustrative_prices=True for the old
+    cost_ratio=20, labelled illustrative_prices/prices_assumed
+    in the result (and markdown/reasons where rendered).
     """
     _validate_score_type(score_type)
     half_life = _validate_half_life(half_life)
-    cost_ratio = _validate_cost_ratio(cost_ratio)
+    cost_ratio, assumed = _resolve_ratio(
+        cost_ratio, illustrative_prices, "age_gradient_test")
     ask_budget = _validate_unit_interval(ask_budget, "ask_budget")
     min_known_gold = _validate_positive_int(min_known_gold,
                                             "min_known_gold")
@@ -1683,6 +1761,8 @@ def age_gradient_test(cases, gold, ages, half_life,
         "measured_benefit": "no_measured_benefit",
     }
     return {
+        **_price_label(assumed),
+        "ask_loss_model": ASK_LOSS_MODEL,
         "n": len(cases),
         "n_known_gold": n_known,
         "n_wrong": n_wrong,
@@ -1726,7 +1806,7 @@ def age_gradient_test(cases, gold, ages, half_life,
             "exactly ask_budget asked, not a deployable "
             "threshold",
             _CAVEAT,
-        ],
+        ] + ([_assumed_sentence(assumed)] if assumed else []),
         "basis": ("within-window age gradient + age-permutation "
                   "benefit test; frozen gate in experiments/"
                   "revival-2026-12-22/staleness/PROTOCOL.md"),
@@ -1735,11 +1815,12 @@ def age_gradient_test(cases, gold, ages, half_life,
 
 def gated_age_weighted_cases(cases, gold, ages, half_life,
                              score_type="probabilities",
-                             cost_ratio=20.0, ask_budget=0.10,
+                             cost_ratio=None, ask_budget=0.10,
                              min_known_gold=200, min_errors=20,
                              min_correct=20, gradient_min=0.02,
                              alpha=0.05, n_permutations=200,
-                             seed=0):
+                             seed=0,
+                             illustrative_prices=False):
     """DEPRECATED (2026-12-30): abstained on every real split;
     drift_diagnosis/recalibration_plan is the module's job now.
 
@@ -1763,18 +1844,28 @@ def gated_age_weighted_cases(cases, gold, ages, half_life,
     level shift. Fit the gate on the returned cases and
     transform live cases the same way the decision says:
     weighted if apply (same half-life), plain if abstain.
+
+    Breaking (no silent prices): cost_ratio defaults to None;
+    declare it, or pass illustrative_prices=True for the old
+    cost_ratio=20, labelled illustrative_prices/prices_assumed
+    in the result (and markdown/reasons where rendered).
     """
     warnings.warn(
         "gated_age_weighted_cases is deprecated (2026-12-30): "
         "it abstained on every real time split. Use "
         "drift_diagnosis/recalibration_plan instead.",
         DeprecationWarning, stacklevel=2)
+    cost_ratio, assumed = _resolve_ratio(
+        cost_ratio, illustrative_prices,
+        "gated_age_weighted_cases")
     test = age_gradient_test(
         cases, gold, ages, half_life, score_type=score_type,
-        cost_ratio=cost_ratio, ask_budget=ask_budget,
+        cost_ratio=None if assumed else cost_ratio,
+        ask_budget=ask_budget,
         min_known_gold=min_known_gold, min_errors=min_errors,
         min_correct=min_correct, gradient_min=gradient_min,
-        alpha=alpha, n_permutations=n_permutations, seed=seed)
+        alpha=alpha, n_permutations=n_permutations, seed=seed,
+        illustrative_prices=bool(assumed))
     cases = _validate_cases(cases)
     if test["gate_open"]:
         out_cases = _age_weighted_cases_impl(
@@ -1844,7 +1935,11 @@ def gated_age_weighted_cases(cases, gold, ages, half_life,
             "abstaining: cases returned unweighted; use plain "
             "recalibration (drift_diagnosis / "
             "recalibration_plan) for a level shift instead")
+    if assumed:
+        reasons.append(_assumed_sentence(assumed))
     return {
+        **_price_label(assumed),
+        "ask_loss_model": ASK_LOSS_MODEL,
         "decision": decision,
         "cases": out_cases,
         "half_life": half_life,

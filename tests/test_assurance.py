@@ -171,7 +171,7 @@ def test_aurc_oracle_excess_and_ties():
     # Perfect ranking: correct cases all more confident.
     cases = [[0.95, 0.05], [0.9, 0.1], [0.6, 0.4], [0.55, 0.45]]
     gold = [0, 0, 1, 1]
-    gate = Gate(score_type="probabilities")
+    gate = Gate(score_type="probabilities", cost_ratio=20.0, answer_reliability=1.0)
     r = aurc_report(gate, cases, gold)
     assert r["excess_aurc"] == pytest.approx(0.0, abs=1e-12)
     assert r["aurc"] < r["aurc_random"]
@@ -187,6 +187,7 @@ def test_sensitivity_curves_and_crossings():
     cal = make_cases(rng, 2000)
     test = make_cases(rng, 2000)
     s = sensitivity_curves(cal[0], cal[1], test[0], test[1],
+                           cost_ratios=(1,2,5,10,20,50,100,200),
                            score_type="probabilities")
     rel1 = s["by_reliability"][1.0]
     # Pays at high cost ratio, not at ratio 1.
@@ -209,7 +210,7 @@ def test_break_even_exact_against_evaluate():
     rng = random.Random(8)
     cal = make_cases(rng, 2000)
     test = make_cases(rng, 2000)
-    gate = Gate(cost_ratio=20, score_type="probabilities")
+    gate = Gate(cost_ratio=20, score_type="probabilities", answer_reliability=1.0)
     gate.fit(cal[0], cal[1])
     be = break_even_prices(gate, test[0], test[1])
     ev = evaluate(gate, test[0], test[1], n_boot=0)

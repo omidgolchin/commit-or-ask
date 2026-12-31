@@ -14,9 +14,22 @@ Ask loss model: perfect resolution, flat ask cost (ask=1, wrong=cost_ratio, aske
 import math
 from dataclasses import dataclass
 
+from ._core import _price_label, _resolve_prices
+
 PACING_CAVEAT = ("Offline planning on declared arrival/uncertainty "
                  "patterns; realised arrivals differ. Oracle-global "
                  "is an upper bound, not an achievable policy.")
+
+# Echoed as ask_loss_model in evaluate_pacing output: unlike
+# Gate, this module has no answer_reliability parameter, so
+# loss accounting prices an ask as perfect resolution. Stated
+# in the result, not only in the module docstring, so a loss
+# number never travels without its ask model.
+ASK_LOSS_MODEL = (
+    "perfect resolution: ask=1, wrong commit=cost_ratio, asked "
+    "cases resolved (no answer_reliability parameter; an "
+    "unreliable answer would cost more than this model charges)"
+)
 PACING_STRATEGIES = ("equal", "proportional")
 
 
@@ -100,15 +113,28 @@ def _run_policy(cases, allocations, cost_ratio):
             "wrong_commits": wrong_commits, "unused_budget": carry}
 
 
-def evaluate_pacing(cases, budget, cost_ratio=20.0,
-                    strategies=PACING_STRATEGIES):
+def evaluate_pacing(cases, budget, cost_ratio=None,
+                    strategies=PACING_STRATEGIES,
+                    illustrative_prices=False):
     """Compare pacing policies on realised cases (wrong known).
 
     Baselines: front_loaded (spend budget on earliest periods'
     least-confident), oracle_global (least-confident overall).
     Arrival forecast for planning = realised arrivals (declared:
-    forecast error is a separate, unmodelled risk).
+    forecast error is a separate, unmodelled risk). Loss prices
+    asks as perfect resolution (no reliability parameter); the
+    result echoes that as ask_loss_model.
+
+    No silent prices (breaking change): cost_ratio has no default.
+    Pass it explicitly, or pass illustrative_prices=True to use the
+    labelled illustrative cost_ratio=20; the result carries
+    illustrative_prices / prices_assumed either way.
     """
+    prices, assumed = _resolve_prices(
+        {"cost_ratio": (cost_ratio, 20.0)},
+        illustrative_prices=illustrative_prices,
+        door="evaluate_pacing")
+    cost_ratio = float(prices["cost_ratio"])
     cases = [_as_case(c) for c in cases]
     if any(c.wrong is None for c in cases):
         raise ValueError("evaluate_pacing needs wrong labels; "
@@ -116,7 +142,9 @@ def evaluate_pacing(cases, budget, cost_ratio=20.0,
     periods = sorted(set(c.period for c in cases))
     arrivals = [sum(1 for c in cases if c.period == p) for p in periods]
     out = {"n": len(cases), "budget": budget, "periods": len(periods),
-           "arrivals": arrivals, "caveat": PACING_CAVEAT, "policies": {}}
+           "arrivals": arrivals, "caveat": PACING_CAVEAT, "policies": {},
+           "ask_loss_model": ASK_LOSS_MODEL,
+           "cost_ratio": cost_ratio, **_price_label(assumed)}
     for s in strategies:
         alloc = pacing_plan(arrivals, budget, s)
         out["policies"][s] = dict(_run_policy(cases, alloc, cost_ratio),

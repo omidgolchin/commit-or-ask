@@ -57,7 +57,7 @@ test = from_ranked_sets(test_scores, gold_sets=test_gold_sets,
                         labels=labels, k=2)
 
 gate = SetGate(signal="coverage", loss="missing",
-               cost_ratio=20, score_type="scores")
+               cost_ratio=20, score_type="scores", answer_reliability=1.0)
 gate.fit(cal, ask_budget=0.10)          # price + budget doors
 decision = gate.decide(test[0], threshold_name="ask_budget=0.1")
 decision.action            # "commit" the set, or "ask"

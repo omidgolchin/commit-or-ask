@@ -67,6 +67,7 @@ from .gate import (
     check_scores,
     read_logged_scores,
 )
+from ._core import _price_label, _resolve_prices
 from .report import build_report
 
 _DEFAULT_SHARES = (0.05, 0.10, 0.20, 0.30, 0.50)
@@ -353,6 +354,7 @@ _QUEUE_FIELDS = ("rank", "index", "case_id", "group", "label",
                  "question", "slice", "signal", "score_type",
                  "ordering", "p_error_est", "error_cost",
                  "ask_cost", "expected_loss_avoided",
+                 "illustrative_prices", "prices_assumed",
                  "caveat", "context")
 
 
@@ -360,7 +362,8 @@ def review_queue(cases, labels=None, groups=None, case_ids=None,
                  signal="margin", score_type="logits", limit=None,
                  share=None, out=None, audit=0, seed=0,
                  contexts=None, order="uncertainty",
-                 error_costs=None, ask_cost=1.0, cost_ratio=20.0):
+                 error_costs=None, ask_cost=None, cost_ratio=None,
+                 illustrative_prices=False):
     """The most uncertain cases, ready for a human to work through.
 
     Same ranking as triage(); defaults to the 50 most uncertain
@@ -373,11 +376,21 @@ def review_queue(cases, labels=None, groups=None, case_ids=None,
     uncertainty alone: a confident case whose error costs 100
     outranks a borderline case whose error costs 2 -- the order
     recency/uncertainty queues get backwards. error_costs is a
-    per-case list or scalar (default cost_ratio per case);
-    ask_cost is the per-review price in the same units. The
-    p_error here is the uncalibrated proxy 1 - top1_prob,
-    labelled on every row; for an empirical binned estimate from
-    labelled calibration rows use audit.expected_loss_queue.
+    per-case list or scalar (cost_ratio per case when
+    error_costs is not given); ask_cost is the per-review price
+    in the same units. The p_error here is the uncalibrated
+    proxy 1 - top1_prob, labelled on every row; for an
+    empirical binned estimate from labelled calibration rows
+    use audit.expected_loss_queue.
+
+    Breaking (no silent prices): for order="expected_loss",
+    ask_cost defaults to None and must be declared even when
+    error_costs is supplied; cost_ratio defaults to None and
+    must be declared when error_costs is not supplied. Pass
+    illustrative_prices=True for the old ask_cost=1 /
+    cost_ratio=20, labelled illustrative_prices/prices_assumed
+    on every row and in its caveat. order="uncertainty" is
+    unpriced and needs no price.
 
     labels: flat shared list or per-case lists. case_ids: one
     per case, carried into exports so rows join back to source
@@ -405,7 +418,38 @@ def review_queue(cases, labels=None, groups=None, case_ids=None,
             "got %r" % (order,))
     if limit is None and share is None:
         limit = 50
+    assumed = {}
     if order == "expected_loss":
+        if error_costs is not None:
+            # Validate declared prices before resolving missing
+            # ones, so a NaN error_cost is reported as such.
+            if isinstance(error_costs, (int, float)) or not hasattr(
+                    error_costs, "__iter__"):
+                declared = [error_costs]
+            else:
+                error_costs = list(error_costs)
+                declared = error_costs
+            for c in declared:
+                try:
+                    value = float(c)
+                except (TypeError, ValueError):
+                    value = float("nan")
+                if isinstance(c, bool) or not math.isfinite(value) \
+                        or value < 0:
+                    raise ValueError(
+                        "error_costs and ask_cost must be finite "
+                        "and >= 0")
+        specs = {"ask_cost": (ask_cost, 1.0)}
+        if error_costs is None:
+            specs["cost_ratio"] = (cost_ratio, 20.0)
+        values, assumed = _resolve_prices(
+            specs, illustrative_prices=illustrative_prices,
+            door="review_queue")
+        ask_cost = values["ask_cost"]
+        if error_costs is None:
+            cost_ratio = values["cost_ratio"]
+            if float(cost_ratio) <= 0:
+                raise ValueError("cost_ratio must be positive")
         all_rows = triage(cases, labels=labels, groups=groups,
                           case_ids=case_ids, signal=signal,
                           score_type=score_type,
@@ -433,10 +477,18 @@ def review_queue(cases, labels=None, groups=None, case_ids=None,
             row["ask_cost"] = ask_cost
             row["expected_loss_avoided"] = (
                 row["p_error_est"] * row["error_cost"] - ask_cost)
+            row.update(_price_label(assumed))
             row["caveat"] = (
                 "expected-loss order with uncalibrated "
                 "p_error proxy 1 - top1_prob; prices stated, "
-                "not measured")
+                "not measured; ask_loss_model: "
+                "perfect-resolution (review reliability 1.0, "
+                "an ask fully resolves)"
+                + ("; illustrative prices assumed (%s), not "
+                   "caller-declared"
+                   % ", ".join("%s=%g" % item
+                               for item in assumed.items())
+                   if assumed else ""))
         keep = limit
         if share is not None:
             share = _validate_unit_interval(share, "share")
@@ -451,7 +503,8 @@ def review_queue(cases, labels=None, groups=None, case_ids=None,
             [{"id": r["index"],
               "expected_loss": r["p_error_est"] * r["error_cost"],
               "ask_cost": ask_cost} for r in all_rows],
-            capacity_cases=keep, audit_share=0.0)
+            capacity_cases=keep, audit_share=0.0,
+            review_reliability=1.0, default_minutes=1.0)
         rows = [by_index[i] for i in queued["selected_ids"]]
         for rank, row in enumerate(rows, start=1):
             row["rank"] = rank
@@ -463,6 +516,8 @@ def review_queue(cases, labels=None, groups=None, case_ids=None,
         for row in rows:
             row["ordering"] = "uncertainty"
     for row in rows:
+        row.setdefault("illustrative_prices", bool(assumed))
+        row.setdefault("prices_assumed", dict(assumed))
         row["slice"] = "uncertain"
     if audit:
         # Audit pool in ranked order (the sample depends on pool
@@ -489,6 +544,7 @@ def review_queue(cases, labels=None, groups=None, case_ids=None,
                        context=contexts_a[i])
             row["rank"] = rank_of[i]
             row["slice"] = "audit"
+            row.update(_price_label(assumed))
             rows.append(row)
     if out is not None:
         export_review_queue(rows, out)
@@ -530,6 +586,8 @@ def export_review_queue(rows, path, format=None):
                 flat = dict(row)
                 flat["scores"] = json.dumps(row.get("scores"))
                 flat["labels"] = json.dumps(row.get("labels"))
+                flat["prices_assumed"] = json.dumps(
+                    row.get("prices_assumed") or {})
                 context = row.get("context")
                 flat["context"] = (
                     context if context is None
@@ -559,7 +617,17 @@ def export_review_queue(rows, path, format=None):
                  "",
                  ("Ranked by expected loss avoided at stated "
                   "prices with an uncalibrated p_error proxy; "
-                  "see caveat per row." if expected else
+                  "see caveat per row."
+                  + (" Illustrative prices assumed (%s), not "
+                     "caller-declared."
+                     % ", ".join(
+                         "%s=%g" % item for item in next(
+                             (r["prices_assumed"] for r in rows
+                              if r.get("prices_assumed")),
+                             {}).items())
+                     if any(r.get("prices_assumed")
+                            for r in rows) else "")
+                  if expected else
                   "Ranked by signal confidence only -- no gold "
                   "was used, so this orders suspicion, it does "
                   "not identify errors."),
@@ -776,9 +844,10 @@ def _known(gold_entry):
 
 def quick_report(source, gold=None, labels=None, groups=None,
                  signal="margin", score_type="logits",
-                 cost_ratio=20.0, budget=None, split=0.5, seed=0,
+                 cost_ratio=None, budget=None, split=0.5, seed=0,
                  n_boot=1000, top_k=None, out=None, case_ids=None,
-                 contexts=None):
+                 contexts=None, illustrative_prices=False,
+                 answer_reliability=None):
     """One call from raw scores to a markdown report.
 
     source: CSV/JSONL path, list of score lists, top-k logs,
@@ -803,7 +872,18 @@ def quick_report(source, gold=None, labels=None, groups=None,
     cases) and states what labelling would unlock.
 
     Returns the markdown; out=path also writes it.
+
+    Breaking (no silent prices): cost_ratio and
+    answer_reliability default to None. The priced
+    (with-gold) report requires both declared, or
+    illustrative_prices=True for the old cost_ratio=20 /
+    answer_reliability=1.0, labelled illustrative in the
+    report header and on the fitted gate. The no-gold
+    triage report is unpriced and needs no price.
     """
+    if answer_reliability is not None:
+        answer_reliability = _validate_unit_interval(
+            answer_reliability, "answer_reliability")
     if hasattr(source, "to_dict") or hasattr(source, "columns"):
         source = from_dataframe(source)
     cases, gold, labels, groups, case_ids, desc = _coerce_source(
@@ -820,7 +900,9 @@ def quick_report(source, gold=None, labels=None, groups=None,
         text = _quick_report_with_gold(
             cases, gold, labels, groups, desc, signal, score_type,
             cost_ratio, budget, split, seed, n_boot, top_k,
-            case_ids=case_ids, contexts=contexts)
+            case_ids=case_ids, contexts=contexts,
+            answer_reliability=answer_reliability,
+            illustrative_prices=illustrative_prices)
     else:
         text = _quick_report_no_gold(
             cases, gold, labels, groups, desc, signal, score_type,
@@ -835,7 +917,9 @@ def quick_report(source, gold=None, labels=None, groups=None,
 def _quick_report_with_gold(cases, gold, labels, groups, desc,
                             signal, score_type, cost_ratio, budget,
                             split, seed, n_boot, top_k,
-                            case_ids=None, contexts=None):
+                            case_ids=None, contexts=None,
+                            answer_reliability=None,
+                            illustrative_prices=False):
     if groups and any(g is not None for g in groups) \
             and len(set(groups)) >= 2:
         parts = grouped_split(cases, gold, groups,
@@ -869,8 +953,21 @@ def _quick_report_with_gold(cases, gold, labels, groups, desc,
             contexts=contexts,
             reason="known gold fell entirely on one side of the "
                    "split, so no held-out estimate is possible")
-    gate = Gate(signal=signal, cost_ratio=cost_ratio,
-                score_type=score_type, top_k=top_k)
+    values, assumed = _resolve_prices(
+        {"cost_ratio": (cost_ratio, 20.0),
+         "answer_reliability": (answer_reliability, 1.0)},
+        illustrative_prices=illustrative_prices,
+        door="quick_report")
+    cost_ratio = values["cost_ratio"]
+    answer_reliability = values["answer_reliability"]
+    gate = Gate(signal=signal,
+                cost_ratio=(None if "cost_ratio" in assumed
+                            else cost_ratio),
+                score_type=score_type, top_k=top_k,
+                answer_reliability=(
+                    None if "answer_reliability" in assumed
+                    else answer_reliability),
+                illustrative_prices=bool(assumed))
     fit_kwargs = {"cost_ratios": sorted({5.0, 20.0, 100.0,
                                          float(cost_ratio)})}
     threshold_names = None
@@ -888,11 +985,16 @@ def _quick_report_with_gold(cases, gold, labels, groups, desc,
         "Signal: %s. Score type: %s. Thresholds fitted on "
         "calibration only; rates measured on test."
         % (signal, score_type),
-        "Doors: cost ratio %g (reference grid 5/20/100 shown)%s. "
-        "Answer reliability assumed 1.0."
+        "Doors: cost ratio %g%s (reference grid 5/20/100 "
+        "shown)%s. Answer reliability %g%s."
         % (cost_ratio,
+           " (ILLUSTRATIVE price assumed, not caller-declared)"
+           if "cost_ratio" in assumed else "",
            ("; ask budget %g" % budget) if budget is not None
-           else ""),
+           else "",
+           answer_reliability,
+           " (ILLUSTRATIVE price assumed, not caller-declared)"
+           if "answer_reliability" in assumed else ""),
     ]
     shared_labels = None
     if labels and labels[0] is not None and all(
@@ -927,7 +1029,8 @@ def _quick_report_with_gold(cases, gold, labels, groups, desc,
         gate, test["cases"], test["gold"],
         cost_ratios=tuple(fit_kwargs["cost_ratios"]),
         groups=test_groups, threshold_names=threshold_names,
-        n_boot=n_boot, seed=seed, context=context)
+        n_boot=n_boot, seed=seed, context=context,
+        illustrative_prices=bool(assumed))
 
 
 def _quick_report_no_gold(cases, gold, labels, groups, desc,
@@ -1128,7 +1231,11 @@ def wrap_predict(predict, sink=None, labels=None,
     Each record: case_id, scores, labels, choice/label, runner-up,
     confidence/margin/top1/entropy, question, and flag -- from a
     fitted gate (flag = would ask; behaviour unchanged), else
-    flag_below, else None (no flag invented).
+    flag_below, else None (no flag invented). Records and
+    summary() carry the gate's illustrative_prices/
+    prices_assumed label (False/{} with no gate or a fully
+    declared gate), so a shadow flag priced on assumed
+    prices is never read as caller-priced.
 
     keep_records=False with a file/callable sink stops the
     wrapper retaining every record in memory (summary counts
@@ -1156,6 +1263,10 @@ def wrap_predict(predict, sink=None, labels=None,
             raise ValueError("sink path must end .jsonl or .csv, "
                              "got %r" % sink_path)
     records = sink if isinstance(sink, list) else []
+    gate_assumed = dict(gate._assumed()) \
+        if gate is not None and hasattr(gate, "_assumed") \
+        else dict(getattr(gate, "prices_assumed", None) or {}) \
+        if gate is not None else {}
 
     @functools.wraps(predict)
     def wrapper(*args, **kwargs):
@@ -1188,6 +1299,15 @@ def wrap_predict(predict, sink=None, labels=None,
                 row["flag"] = None
                 row["flag_basis"] = None
                 row["flag_threshold"] = None
+            # Refresh from the gate each call: prices declared
+            # after wrapping stop being assumed.
+            assumed = dict(gate._assumed()) \
+                if gate is not None and hasattr(gate, "_assumed") \
+                else dict(getattr(gate, "prices_assumed", None)
+                          or {}) if gate is not None else {}
+            row.update(_price_label(assumed))
+            wrapper.prices_assumed = assumed
+            wrapper.illustrative_prices = bool(assumed)
             wrapper._counter += 1
             wrapper._flagged += 1 if row.get("flag") else 0
             wrapper._conf_sum += row["confidence"]
@@ -1210,6 +1330,8 @@ def wrap_predict(predict, sink=None, labels=None,
         return result
 
     wrapper.records = records
+    wrapper.prices_assumed = dict(gate_assumed)
+    wrapper.illustrative_prices = bool(gate_assumed)
     wrapper.log_errors = 0
     wrapper._counter = 0
     wrapper._seen_unlogged = 0
@@ -1221,7 +1343,12 @@ def wrap_predict(predict, sink=None, labels=None,
 
     def summary():
         n = wrapper._counter
+        assumed = dict(gate._assumed()) \
+            if gate is not None and hasattr(gate, "_assumed") \
+            else dict(getattr(gate, "prices_assumed", None) or {}) \
+            if gate is not None else {}
         return {
+            **_price_label(assumed),
             "n_logged": n,
             "log_errors": wrapper.log_errors,
             "mean_confidence": (wrapper._conf_sum / n
@@ -1259,4 +1386,8 @@ def _append_sink(path, row):
                 "case_id": row["case_id"],
                 "scores": row["scores"],
                 "labels": row["labels"],
+                "illustrative_prices": bool(
+                    row.get("prices_assumed")),
+                "prices_assumed": row.get("prices_assumed")
+                or {},
             }, default=str) + "\n")

@@ -42,7 +42,7 @@ def main():
     print("calibration groups:", sorted(set(cal["groups"])))
     print("test groups:       ", sorted(set(test["groups"])))
 
-    gate = Gate(cost_ratio=10).fit(cal["cases"], cal["gold"],
+    gate = Gate(cost_ratio=10, answer_reliability=1.0).fit(cal["cases"], cal["gold"],
                                    ask_budget=0.15)
     report = build_report(gate, test["cases"], test["gold"],
                           cost_ratios=(10.0,), groups=test["groups"],

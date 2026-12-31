@@ -1,13 +1,17 @@
 """Command line: zero code from logged scores to a report.
 
-    commit-or-ask evaluate logged.csv --budget 0.10
-    commit-or-ask evaluate logged.csv --cost-ratio 20
-    commit-or-ask evaluate logged.csv --risk-ceiling 0.01
-    commit-or-ask report logged.csv --budget 0.10 --out report.md
+    commit-or-ask evaluate logged.csv --budget 0.10 \
+        --cost-ratio 20 --answer-reliability 0.95
+    commit-or-ask evaluate logged.csv --illustrative-prices
+    commit-or-ask evaluate logged.csv --risk-ceiling 0.01 \
+        --cost-ratio 20 --answer-reliability 0.95
+    commit-or-ask report logged.csv --budget 0.10 --out report.md \
+        --cost-ratio 20 --answer-reliability 0.95
     commit-or-ask triage logged.csv --limit 50 --out queue.csv
     commit-or-ask curve logged.csv
     commit-or-ask demo            # synthetic data, no file needed
-    commit-or-ask audit log.csv --incumbent 0.75
+    commit-or-ask audit log.csv --incumbent 0.75 \
+        --cost-ratio 20 --answer-reliability 0.95
                                   # scalar log: id,score,correct
 
 triage/curve need no gold: triage exports the most uncertain
@@ -28,8 +32,27 @@ groups on each side; stderr carries a one-line pointer to that
 warning, not a second copy of it. triage queues carry the
 input case_id so rows join back to source cases.
 
+Prices have no silent defaults (breaking change): evaluate /
+report / audit require --cost-ratio and --answer-reliability
+(audit also accepts --error-cost + --ask-cost in place of
+--cost-ratio, and a scalar log whose per-row error_cost /
+ask_cost columns cover every row needs no --cost-ratio at
+all -- the CLI inspects the file header and rows for those
+columns before demanding one), or --illustrative-prices,
+which fills the old defaults (cost ratio 20, answer
+reliability 1.0) as explicitly illustrative prices labelled
+in the output; where a per-row/scalar price covers one side
+only, the header labels the actual fill audit applies
+(ask_cost=1, or error_cost=20 / the declared cost ratio),
+never a cost_ratio=20 that was not used. The audit queue
+CSV carries answer_reliability on every row, and the markdown
+audit report header states cost_ratio and answer_reliability
+with whether each is explicit or illustrative. demo is the one
+exception: synthetic data may default to illustrative prices,
+labelled prominently in its header.
+
 Door combination rules (consistent with Gate.fit): --cost-ratio
-always sets the price (default 20) and its row always appears in
+always sets the price and its row always appears in
 the report, alongside the reference grid 5/20/100. --budget,
 --risk-ceiling and --wrong-commit-ceiling each add a named
 threshold fitted to that budget/ceiling on calibration; they may
@@ -41,11 +64,14 @@ price.
 """
 
 import argparse
+import csv
+import json
 import math
 import random
 import sys
 import warnings
 
+from ._core import _price_label, _resolve_prices
 from .adapters import _describe_grouped_split, from_jsonl, grouped_split
 from .gate import Gate, _format_number, read_logged_scores
 from .report import build_report
@@ -54,6 +80,257 @@ from .audit import (audit_scalar_log, markdown_audit_report,
                     threshold_decision_record)
 
 _REFERENCE_RATIOS = (5.0, 20.0, 100.0)
+_ILLUSTRATIVE_COST_RATIO = 20.0
+_ILLUSTRATIVE_ANSWER_RELIABILITY = 1.0
+
+
+# Per-row price columns the audit reader recognises (audit.py
+# _ERROR_COST_KEYS / _ASK_COST_KEYS); the CLI inspects the
+# scalar log for them before demanding --cost-ratio.
+_AUDIT_ERROR_COST_KEYS = ("error_cost", "cost_wrong",
+                          "wrong_cost", "cost_error")
+_AUDIT_ASK_COST_KEYS = ("ask_cost", "review_cost", "cost_ask",
+                        "cost_review")
+
+
+def _audit_value_present(value):
+    """A per-row price cell counts as declared when the audit
+    reader would read a value from it: not None, not blank,
+    not NaN. (A non-numeric string counts as present here;
+    the audit reader then rejects it by name.)"""
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return value.strip() != ""
+    return value == value  # NaN is unequal to itself
+
+
+def _audit_per_row_coverage(path):
+    """Per-row error/ask price coverage of a scalar log file.
+
+    Inspects the file header (CSV fieldnames / JSONL object
+    keys) for the per-row error_cost / ask_cost columns the
+    audit reader recognises, then the rows themselves: a side
+    is "covered" only when every row carries a value for it
+    (a column of blanks covers nothing), and "any" when at
+    least one row declares it. Returns {"error_covered",
+    "ask_covered", "error_any", "ask_any", "n"}, or None when
+    the file cannot be inspected (missing, unparseable, no
+    rows) -- the audit reader then reports that itself.
+    """
+    try:
+        text_path = str(path)
+        if text_path.lower().endswith((".jsonl", ".ndjson")):
+            with open(path, encoding="utf-8",
+                      errors="replace") as handle:
+                records = [json.loads(line) for line in handle
+                           if line.strip()]
+        elif text_path.lower().endswith(".json"):
+            with open(path, encoding="utf-8",
+                      errors="replace") as handle:
+                data = json.load(handle)
+            if isinstance(data, dict):
+                data = data.get("rows", data.get("records"))
+            if not isinstance(data, list):
+                return None
+            records = data
+        else:
+            with open(path, newline="", encoding="utf-8-sig",
+                      errors="replace") as handle:
+                records = list(csv.DictReader(handle))
+    except (OSError, ValueError):
+        return None
+    if not records or not all(isinstance(r, dict)
+                              for r in records):
+        return None
+    coverage = {"error_covered": True, "ask_covered": True,
+                "error_any": False, "ask_any": False,
+                "n": len(records)}
+    for record in records:
+        row = {str(k).strip().lower(): v
+               for k, v in record.items() if k is not None}
+        for side, keys in (("error", _AUDIT_ERROR_COST_KEYS),
+                           ("ask", _AUDIT_ASK_COST_KEYS)):
+            present = any(_audit_value_present(row.get(key))
+                          for key in keys)
+            coverage[side + "_any"] = \
+                coverage[side + "_any"] or present
+            coverage[side + "_covered"] = \
+                coverage[side + "_covered"] and present
+        if coverage["error_any"] and coverage["ask_any"] \
+                and not coverage["error_covered"] \
+                and not coverage["ask_covered"]:
+            break  # both sides partial: fills already known
+    return coverage
+
+
+_AUDIT_COVERAGE_UNSET = object()
+
+
+def _cli_prices(args, door, demo=False,
+                audit_coverage=_AUDIT_COVERAGE_UNSET):
+    """Resolve CLI prices with no silent defaults.
+
+    Returns (cost_ratio, answer_reliability, assumed) with the
+    illustrative fills applied for display/reporting; callers
+    still pass the original (possibly None) flag values plus
+    illustrative_prices through to Gate / audit / quick_report
+    so the library labels the same assumption. Missing prices
+    raise ValueError unless --illustrative-prices was given
+    (or demo=True: synthetic data defaults to illustrative,
+    labelled in the demo header). Audit's --error-cost +
+    --ask-cost pair substitutes for --cost-ratio, and so does
+    full per-row coverage: when audit_coverage (from
+    _audit_per_row_coverage on the input file) plus any scalar
+    flags cover both sides, no --cost-ratio is required, and
+    a partial side fills only as the actual labelled fill
+    audit_scalar_log applies (ask_cost=1; error_cost=the
+    declared cost ratio or 20) -- the header never labels a
+    cost_ratio=20 that priced nothing. audit_coverage=None
+    with an audit door means the file could not be inspected;
+    price resolution then defers to the audit reader, which
+    reports the missing/unparseable file (or the missing
+    price) itself.
+    """
+    illustrative = bool(getattr(args, "illustrative_prices",
+                                False) or demo)
+    cost_ratio = getattr(args, "cost_ratio", None)
+    reliability = getattr(args, "answer_reliability", None)
+    if door == "cli audit":
+        if audit_coverage is _AUDIT_COVERAGE_UNSET:
+            # Direct call without coverage: inspect the input
+            # file when there is one; with no path, resolve
+            # from the scalar flags alone (plain-log logic).
+            path = getattr(args, "path", None)
+            audit_coverage = (
+                _audit_per_row_coverage(path)
+                if path is not None else
+                {"error_covered": False, "ask_covered": False,
+                 "error_any": False, "ask_any": False, "n": 0})
+        return _cli_audit_prices(args, illustrative, cost_ratio,
+                                 reliability, audit_coverage)
+    specs = {"cost_ratio": (cost_ratio,
+                            _ILLUSTRATIVE_COST_RATIO),
+             "answer_reliability": (
+                 reliability,
+                 _ILLUSTRATIVE_ANSWER_RELIABILITY)}
+    values, assumed = _no_silent_prices(specs, illustrative,
+                                        door)
+    return (values.get("cost_ratio"),
+            values["answer_reliability"], assumed)
+
+
+def _cli_audit_prices(args, illustrative, cost_ratio,
+                      reliability, coverage):
+    """Audit-door price resolution; see _cli_prices."""
+    error_cost = getattr(args, "error_cost", None)
+    ask_cost = getattr(args, "ask_cost", None)
+    specs = {}
+    if reliability is None:
+        specs["answer_reliability"] = (
+            None, _ILLUSTRATIVE_ANSWER_RELIABILITY)
+    if coverage is None:
+        # File not inspectable: defer to the audit reader for
+        # the file/price error, filling only an illustrative
+        # reliability here so the header can label it.
+        values, assumed = _no_silent_prices(
+            specs, illustrative, "cli audit")
+        resolved_reliability = (
+            reliability if reliability is not None
+            else values["answer_reliability"])
+        return cost_ratio, resolved_reliability, assumed
+    error_covered = (error_cost is not None
+                     or coverage["error_covered"])
+    ask_covered = (ask_cost is not None
+                   or coverage["ask_covered"])
+    any_declared = (error_cost is not None
+                    or ask_cost is not None
+                    or coverage["error_any"]
+                    or coverage["ask_any"])
+    if error_covered and ask_covered:
+        # Both sides declared (per-row, scalar, or one of
+        # each): no cost_ratio is needed or invented.
+        values, assumed = _no_silent_prices(
+            specs, illustrative, "cli audit")
+        resolved_ratio = cost_ratio
+        if resolved_ratio is None and error_cost is not None \
+                and ask_cost:
+            resolved_ratio = error_cost / ask_cost
+        resolved_reliability = (
+            reliability if reliability is not None
+            else values["answer_reliability"])
+        return resolved_ratio, resolved_reliability, assumed
+    if not any_declared:
+        # The pure cost-ratio door: ratio declared, or the
+        # illustrative 20 labelled as cost_ratio=20 -- the
+        # price that actually prices the audit.
+        specs["cost_ratio"] = (cost_ratio,
+                               _ILLUSTRATIVE_COST_RATIO)
+        values, assumed = _no_silent_prices(
+            specs, illustrative, "cli audit")
+        resolved_reliability = (
+            reliability if reliability is not None
+            else values["answer_reliability"])
+        return (values["cost_ratio"], resolved_reliability,
+                assumed)
+    # Partial per-row/scalar mixing: the missing side fills
+    # only as a labelled illustrative price, named by the
+    # side actually filled -- ask_cost=1, or error_cost=the
+    # declared cost ratio (else 20) -- matching
+    # audit_scalar_log's fills, never cost_ratio=20.
+    if not error_covered:
+        specs["error_cost"] = (
+            None, float(cost_ratio) if cost_ratio is not None
+            else _ILLUSTRATIVE_COST_RATIO)
+    if not ask_covered:
+        specs["ask_cost"] = (None, 1.0)
+    values, assumed = _no_silent_prices(
+        specs, illustrative, "cli audit")
+    resolved_reliability = (
+        reliability if reliability is not None
+        else values["answer_reliability"])
+    return cost_ratio, resolved_reliability, assumed
+
+
+def _no_silent_prices(specs, illustrative_prices, door):
+    """Resolve price params with no silent defaults.
+
+    specs: {name: (value_or_None, illustrative_value)}. A missing
+    (None) value raises unless illustrative_prices=True, in
+    which case the illustrative value is used and reported in
+    the returned assumed dict {name: illustrative_value} so
+    every output can label it as assumed, not the caller's.
+    Returns (values dict, assumed dict).
+    """
+    values, assumed = _resolve_prices(specs, illustrative_prices,
+                                      door)
+    if not isinstance(values, dict):
+        values = dict(zip(specs, values))
+    if isinstance(assumed, dict):
+        assumed = dict(assumed)
+    elif assumed is True:
+        assumed = {k: spec[1] for k, spec in specs.items()
+                   if spec[0] is None}
+    elif assumed:
+        assumed = {k: specs[k][1] for k in assumed}
+    else:
+        assumed = {}
+    return values, assumed
+
+
+def _assumed_label(assumed):
+    """Human label for assumed illustrative prices, or None."""
+    if not assumed:
+        return None
+    # _core._price_label(assumed) is the dict form spread into
+    # result dicts ({"illustrative_prices": bool,
+    # "prices_assumed": {...}}); this is its human-string form
+    # for reasons / CLI headers.
+    prices = _price_label(assumed)["prices_assumed"]
+    return ("illustrative prices assumed (not your prices): "
+            + ", ".join("%s=%g" % kv
+                        for kv in prices.items()))
+
 
 
 def _load(path):
@@ -106,7 +383,36 @@ def _split(cases, gold, labels, groups, share, seed,
     return side(cal_idx), side(test_idx), description
 
 
+def _reliability_arg(args):
+    """answer_reliability to pass through to Gate / audit /
+    quick_report: None when it was filled illustratively, so
+    the library records it in prices_assumed itself (with
+    illustrative_prices=True), instead of receiving the
+    resolved 1.0 as if caller-declared."""
+    if "answer_reliability" in (
+            getattr(args, "prices_assumed", None) or {}):
+        return None
+    return args.resolved_answer_reliability
+
+
+def _ensure_cli_prices(args, door, demo=False):
+    """Fill resolved-price attrs when main() did not (direct
+    _run* calls); main() resolves first for parser.error."""
+    if not hasattr(args, "prices_assumed"):
+        coverage = (_audit_per_row_coverage(args.path)
+                    if door == "cli audit"
+                    and getattr(args, "path", None) is not None
+                    else None)
+        (args.resolved_cost_ratio,
+         args.resolved_answer_reliability,
+         args.prices_assumed) = _cli_prices(
+             args, door, demo=demo, audit_coverage=coverage)
+    if not hasattr(args, "illustrative_prices"):
+        args.illustrative_prices = False
+
+
 def _run(args):
+    _ensure_cli_prices(args, "cli evaluate")
     result, input_format = _load(args.path)
     cases, gold, labels, groups = result
     case_ids = result.case_ids
@@ -117,7 +423,11 @@ def _run(args):
         return quick_report(
             result, signal=args.signal,
             score_type=args.score_type, cost_ratio=args.cost_ratio,
-            budget=args.budget, top_k=args.top_k)
+            budget=args.budget, top_k=args.top_k,
+            answer_reliability=_reliability_arg(args),
+            illustrative_prices=bool(
+                args.illustrative_prices
+                or getattr(args, "prices_assumed", None)))
     if len(cases) < 4:
         raise ValueError("need at least 4 logged cases to split "
                          "calibration/test, got %d" % len(cases))
@@ -126,16 +436,22 @@ def _run(args):
         case_ids=case_ids)
     gate = Gate(signal=args.signal, cost_ratio=args.cost_ratio,
                 score_type=args.score_type,
-                answer_reliability=args.answer_reliability,
-                top_k=args.top_k)
+                answer_reliability=_reliability_arg(args),
+                top_k=args.top_k,
+                illustrative_prices=bool(
+                    args.illustrative_prices
+                    or getattr(args, "prices_assumed", None)))
     # The chosen cost ratio is always fitted and always reported,
-    # alongside the reference grid.
+    # alongside the reference grid. Display uses the resolved
+    # value (illustrative fill included); the gate above got
+    # the original flags so it labels the same assumption.
+    cost_ratio = args.resolved_cost_ratio
     report_ratios = tuple(sorted(
-        set(_REFERENCE_RATIOS) | {float(args.cost_ratio)}))
+        set(_REFERENCE_RATIOS) | {float(cost_ratio)}))
     fit_kwargs = {"cost_ratios": list(report_ratios)}
     threshold_names = []
     doors = ["price: cost ratio %g (one wrong commit = %g asks)"
-             % (args.cost_ratio, args.cost_ratio)]
+             % (cost_ratio, cost_ratio)]
     if args.budget is not None:
         fit_kwargs["ask_budget"] = args.budget
         threshold_names.append("ask_budget=%g" % args.budget)
@@ -174,7 +490,8 @@ def _run(args):
         % (input_format, len(cases), len(calibration["cases"]),
            len(test["cases"]), split_description),
         "Signal: %s. Score type: %s. Answer reliability: %.2f.%s"
-        % (args.signal, args.score_type, args.answer_reliability,
+        % (args.signal, args.score_type,
+           args.resolved_answer_reliability,
            (" Top-%d truncated candidate lists." % args.top_k)
            if args.top_k else ""),
         "Doors fitted on calibration: %s." % "; ".join(doors),
@@ -184,8 +501,14 @@ def _run(args):
         "budget/ceiling, not from minimising loss at that price. "
         "Thresholds were fitted on the calibration cases only; "
         "all rates below are measured on the test cases."
-        % (args.cost_ratio, args.cost_ratio),
+        % (cost_ratio, cost_ratio),
     ]
+    label = _assumed_label(args.prices_assumed)
+    if label:
+        context.insert(0, "ILLUSTRATIVE PRICES: %s. Pass "
+                          "--cost-ratio and "
+                          "--answer-reliability to price this "
+                          "report with your own costs." % label)
     return build_report(
         gate, test["cases"], test["gold"],
         cost_ratios=report_ratios, groups=test_groups,
@@ -264,7 +587,11 @@ def _run_demo(args):
     gate, half are the held-out test the report is measured on.
     It shows the shape of the output; the numbers say nothing
     about your system -- run evaluate on your own logged scores
-    for that."""
+    for that. Prices: demo defaults to illustrative prices
+    (cost ratio 20, answer reliability 1.0) for any price not
+    passed explicitly, labelled prominently in the header --
+    synthetic data has no real costs to declare."""
+    _ensure_cli_prices(args, "cli demo", demo=True)
     rng = random.Random(args.seed)
 
     def make(n):
@@ -282,9 +609,12 @@ def _run_demo(args):
 
     cal_cases, cal_gold = make(800)
     test_cases, test_gold = make(800)
-    gate = Gate(cost_ratio=args.cost_ratio)
+    gate = Gate(cost_ratio=args.cost_ratio,
+                answer_reliability=_reliability_arg(args),
+                illustrative_prices=True)
+    cost_ratio = args.resolved_cost_ratio
     report_ratios = tuple(sorted(
-        set(_REFERENCE_RATIOS) | {float(args.cost_ratio)}))
+        set(_REFERENCE_RATIOS) | {float(cost_ratio)}))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gate.fit(cal_cases, cal_gold, ask_budget=0.10,
@@ -296,14 +626,24 @@ def _run_demo(args):
         "1,600 invented cases, four candidates each; the correct "
         "candidate usually scores highest, sometimes barely. The "
         "gate is fitted on 800 and the report below is measured "
-        "on the other 800. Cost ratio %g (the default is 20: one "
-        "wrong commit priced as twenty asks -- pass --cost-ratio "
-        "to price it your way). A budget door (ask on at most "
-        "10%%) is fitted alongside. For your own numbers: "
-        "`commit-or-ask evaluate logged.csv --budget 0.10`."
-        % args.cost_ratio,
+        "on the other 800. Cost ratio %g (one wrong commit "
+        "priced as %g asks -- pass --cost-ratio and "
+        "--answer-reliability to price it your way). A budget "
+        "door (ask on at most 10%%) is fitted alongside. For "
+        "your own numbers: `commit-or-ask evaluate logged.csv "
+        "--budget 0.10 --cost-ratio 20 "
+        "--answer-reliability 0.95`."
+        % (cost_ratio, cost_ratio),
         "",
     ]
+    label = _assumed_label(args.prices_assumed)
+    if label:
+        header[2:2] = [
+            "**ILLUSTRATIVE PRICES ASSUMED: %s.** These are "
+            "placeholders for synthetic data, not your costs."
+            % label,
+            "",
+        ]
     report = build_report(
         gate, test_cases, test_gold,
         cost_ratios=report_ratios,
@@ -318,27 +658,49 @@ def _run_demo(args):
 
 
 def _run_audit(args):
+    _ensure_cli_prices(args, "cli audit")
+    # --error-cost + --ask-cost are explicit prices; pass their
+    # ratio through as cost_ratio so the audit layer sees one
+    # consistent price (derived, not assumed: nothing is
+    # labelled illustrative for it).
+    cost_ratio = args.cost_ratio
+    if cost_ratio is None and args.error_cost is not None \
+            and args.ask_cost:
+        cost_ratio = args.error_cost / args.ask_cost
     result = audit_scalar_log(
         args.path, incumbent_threshold=args.incumbent,
-        cost_ratio=args.cost_ratio, error_cost=args.error_cost,
+        cost_ratio=cost_ratio, error_cost=args.error_cost,
         ask_cost=args.ask_cost,
-        answer_reliability=args.answer_reliability,
+        answer_reliability=_reliability_arg(args),
         budget=args.budget, seed=args.seed, n_boot=args.n_boot,
         queue_limit=args.queue_limit,
-        assurance_n=args.assurance_n)
+        assurance_n=args.assurance_n,
+        illustrative_prices=bool(
+            args.illustrative_prices
+            or getattr(args, "prices_assumed", None)))
     if args.queue_out:
         import csv as _csv
         fields = ["rank", "id", "score", "p_error_est",
-                  "error_cost", "ask_cost",
+                  "error_cost", "ask_cost", "answer_reliability",
                   "expected_loss_avoided", "pays", "route",
-                  "group", "caveat"]
+                  "group", "illustrative_prices",
+                  "prices_assumed", "caveat"]
         with open(args.queue_out, "w", newline="",
                   encoding="utf-8") as handle:
             writer = _csv.DictWriter(handle, fieldnames=fields,
                                      extrasaction="ignore")
             writer.writeheader()
             for row in result["queue"]:
-                writer.writerow(row)
+                flat = dict(row)
+                if flat.get("answer_reliability") is None:
+                    flat["answer_reliability"] = (
+                        result.get("prices") or {}).get(
+                            "answer_reliability")
+                flat["illustrative_prices"] = bool(
+                    row.get("prices_assumed"))
+                flat["prices_assumed"] = json.dumps(
+                    row.get("prices_assumed") or {})
+                writer.writerow(flat)
         print("wrote %d queue rows to %s"
               % (len(result["queue"]), args.queue_out),
               file=sys.stderr)
@@ -349,7 +711,18 @@ def _run_audit(args):
             handle.write(threshold_decision_record(
                 result, version=__version__))
         print("wrote %s" % args.decision_record, file=sys.stderr)
-    return markdown_audit_report(result)
+    text = markdown_audit_report(result)
+    # prices_assumed names the fills actually applied (e.g.
+    # ask_cost=1 for a log whose per-row error_cost column
+    # covers every row), resolved against the file header in
+    # _cli_prices -- not a blanket cost_ratio=20.
+    label = _assumed_label(args.prices_assumed)
+    if label:
+        text = ("> **ILLUSTRATIVE PRICES ASSUMED: %s.** Pass "
+                "--cost-ratio (or --error-cost + --ask-cost) "
+                "and --answer-reliability to price this audit "
+                "with your own costs.\n\n" % label) + text
+    return text
 
 
 def _finite_float(text):
@@ -389,14 +762,21 @@ def main(argv=None):
                          help="also fit a budget threshold: ask on "
                               "at most this share, e.g. 0.10")
         cmd.add_argument("--cost-ratio", type=_finite_float,
-                         default=20.0,
+                         default=None,
                          help="wrong commit costs this many asks "
-                              "(default 20: one wrong commit is "
-                              "priced as twenty asks -- a price "
+                              "(required, no default: a price "
                               "you choose, not a measured "
-                              "constant); always shown in the "
-                              "report and used to price "
-                              "budget/target rows")
+                              "constant; or pass "
+                              "--illustrative-prices); always "
+                              "shown in the report and used to "
+                              "price budget/target rows")
+        cmd.add_argument("--illustrative-prices",
+                         action="store_true",
+                         help="fill any omitted price with the "
+                              "old illustrative defaults (cost "
+                              "ratio 20, answer reliability "
+                              "1.0), labelled ILLUSTRATIVE "
+                              "PRICES in the output")
         cmd.add_argument("--risk-ceiling", type=_finite_float,
                          default=None,
                          help="also fit a target threshold: errors "
@@ -411,7 +791,10 @@ def main(argv=None):
         cmd.add_argument("--score-type", default="logits",
                          choices=["logits", "probabilities", "scores"])
         cmd.add_argument("--answer-reliability", type=_finite_float,
-                         default=1.0)
+                         default=None,
+                         help="probability an ask resolves the "
+                              "case (required, no default; or "
+                              "pass --illustrative-prices)")
         cmd.add_argument("--top-k", type=int, default=None,
                          help="candidate lists are truncated to "
                               "the top k; warns that signals are "
@@ -456,9 +839,20 @@ def main(argv=None):
                      help="constant in production, on the log's "
                           "scale (0.75, or 75 for 0-100 scores)")
     aud.add_argument("--cost-ratio", type=_finite_float,
-                     default=20.0,
+                     default=None,
                      help="wrong commit costs this many asks "
-                          "(default 20)")
+                          "(required unless --error-cost + "
+                          "--ask-cost are given or per-row "
+                          "error_cost/ask_cost columns cover "
+                          "every row; no default, or pass "
+                          "--illustrative-prices)")
+    aud.add_argument("--illustrative-prices", action="store_true",
+                     help="fill any omitted price with the old "
+                          "illustrative defaults (cost ratio "
+                          "20, or ask_cost=1 / error_cost=20 "
+                          "for a missing per-row/scalar side, "
+                          "answer reliability 1.0), labelled "
+                          "ILLUSTRATIVE PRICES in the output")
     aud.add_argument("--error-cost", type=_finite_float,
                      default=None,
                      help="scalar wrong-commit cost (per-row "
@@ -468,7 +862,10 @@ def main(argv=None):
                      help="scalar ask/review cost (per-row "
                           "ask_cost column wins)")
     aud.add_argument("--answer-reliability", type=_finite_float,
-                     default=1.0)
+                     default=None,
+                     help="probability an ask resolves the case "
+                          "(required, no default; or pass "
+                          "--illustrative-prices)")
     aud.add_argument("--budget", type=_finite_float, default=None,
                      help="also fit a budget threshold asking "
                           "at most this share, e.g. 0.10")
@@ -487,23 +884,60 @@ def main(argv=None):
         help="run the whole pipeline on synthetic data "
              "(no input file needed)")
     demo.add_argument("--cost-ratio", type=_finite_float,
-                      default=20.0,
+                      default=None,
                       help="wrong commit costs this many asks "
-                           "(default 20: one wrong commit is "
-                           "priced as twenty asks)")
+                           "(demo defaults to the illustrative "
+                           "20, labelled in the header)")
+    demo.add_argument("--answer-reliability", type=_finite_float,
+                      default=None,
+                      help="probability an ask resolves the "
+                           "case (demo defaults to the "
+                           "illustrative 1.0, labelled in "
+                           "the header)")
+    demo.add_argument("--illustrative-prices", action="store_true",
+                      help="accepted for symmetry; demo already "
+                           "defaults omitted prices to "
+                           "illustrative, labelled in the "
+                           "header")
     demo.add_argument("--seed", type=int, default=0)
     demo.add_argument("--n-boot", type=int, default=200,
                       help="bootstrap resamples (0 = no intervals)")
     args = parser.parse_args(argv)
     if args.command in ("demo", "sample"):
-        if args.cost_ratio <= 0:
+        # Demo defaults omitted prices to illustrative (labelled
+        # in the header); explicit prices are validated as-is.
+        (args.resolved_cost_ratio,
+         args.resolved_answer_reliability,
+         args.prices_assumed) = _cli_prices(args, "cli demo",
+                                            demo=True)
+        if args.resolved_cost_ratio <= 0:
             parser.error("--cost-ratio must be positive")
+        if not 0.0 <= args.resolved_answer_reliability <= 1.0:
+            parser.error("--answer-reliability must be in [0, 1]")
         if args.n_boot < 0:
             parser.error("--n-boot must be >= 0")
         print(_run_demo(args))
         return 0
     if args.command == "audit":
-        if args.cost_ratio <= 0:
+        try:
+            (args.resolved_cost_ratio,
+             args.resolved_answer_reliability,
+             args.prices_assumed) = _cli_prices(
+                 args, "cli audit",
+                 audit_coverage=_audit_per_row_coverage(
+                     args.path))
+        except ValueError as exc:
+            parser.error(
+                "%s. No silent prices: pass --cost-ratio (or "
+                "--error-cost + --ask-cost, or per-row "
+                "error_cost/ask_cost columns covering every "
+                "row) and --answer-reliability, or "
+                "--illustrative-prices to fill the missing "
+                "side(s) with labelled illustrative prices "
+                "(cost ratio 20 / ask_cost=1 / error_cost=20 / "
+                "answer reliability 1.0, as applicable)." % exc)
+        if args.resolved_cost_ratio is not None \
+                and args.resolved_cost_ratio <= 0:
             parser.error("--cost-ratio must be positive")
         for flag, value in (("--error-cost", args.error_cost),
                             ("--ask-cost", args.ask_cost)):
@@ -511,7 +945,7 @@ def main(argv=None):
                 parser.error("%s must be >= 0" % flag)
         if args.budget is not None and not 0.0 <= args.budget <= 1.0:
             parser.error("--budget must be in [0, 1]")
-        if not 0.0 <= args.answer_reliability <= 1.0:
+        if not 0.0 <= args.resolved_answer_reliability <= 1.0:
             parser.error("--answer-reliability must be in [0, 1]")
         if args.n_boot < 0 or args.queue_limit < 0 \
                 or args.assurance_n < 0:
@@ -555,8 +989,19 @@ def main(argv=None):
         except (ValueError, KeyError, OSError) as exc:
             parser.error(str(exc))
         return 0
+    try:
+        (args.resolved_cost_ratio,
+         args.resolved_answer_reliability,
+         args.prices_assumed) = _cli_prices(
+            args, "cli %s" % args.command)
+    except ValueError as exc:
+        parser.error(
+            "%s. No silent prices: pass --cost-ratio and "
+            "--answer-reliability, or --illustrative-prices to "
+            "use illustrative cost ratio 20 / answer "
+            "reliability 1.0, labelled in the output." % exc)
     problems = []
-    if args.cost_ratio <= 0:
+    if args.resolved_cost_ratio <= 0:
         problems.append("--cost-ratio must be positive")
     for flag, value in (("--budget", args.budget),
                         ("--risk-ceiling", args.risk_ceiling),

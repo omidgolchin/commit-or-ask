@@ -36,7 +36,7 @@ def main():
     cal_cases, cal_gold = make_cases(3000, seed=10)
     test_cases, test_gold = make_cases(2000, seed=11)
 
-    gate = Gate(signal="margin", cost_ratio=20)
+    gate = Gate(signal="margin", cost_ratio=20, answer_reliability=1.0)
     gate.fit(cal_cases, cal_gold, cost_ratios=[5, 20, 100])
 
     result = evaluate(gate, test_cases, test_gold,

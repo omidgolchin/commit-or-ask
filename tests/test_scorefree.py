@@ -32,7 +32,7 @@ def test_from_agreement_gate_ready_and_gold_mapping():
     assert labels[1] == ["b", None]      # unanimous placeholder
     assert cases[1] == [1.0, 0.0]
     assert gold == [0, 0, "wrong", None]  # never-sampled = known-wrong
-    gate = Gate(score_type="probabilities", cost_ratio=5)
+    gate = Gate(score_type="probabilities", cost_ratio=5, answer_reliability=1.0)
     gate.fit(cases, gold)
     result = evaluate(gate, cases, gold, n_boot=0)
     assert result["n_known_wrong"] == 1
@@ -87,14 +87,14 @@ def test_sampler_deterministic_seed_and_decide():
         rng = random.Random(7)
         return BlackBoxSampler(
             lambda x: rng.choice(["a", "a", "b"]), n_samples=5,
-            seed=1, cache=False)
+            seed=1, cache=False, call_cost_in_asks=0.0)
 
     adapted, results = make().sample_many(["x"] * 20)
     adapted2, results2 = make().sample_many(["x"] * 20)
     assert [r.samples for r in results] == \
         [r.samples for r in results2]
 
-    gate = Gate(score_type="probabilities", cost_ratio=5)
+    gate = Gate(score_type="probabilities", cost_ratio=5, answer_reliability=1.0)
     gate.fit(adapted.cases, [0] * 20)
     decision, sampled = make().decide("x", gate)
     assert decision.action in ("commit", "ask")
@@ -103,11 +103,11 @@ def test_sampler_deterministic_seed_and_decide():
 
 def test_sampler_rejects_bad_inputs():
     with pytest.raises(ValueError):
-        BlackBoxSampler(lambda x: "a", n_samples=1)
+        BlackBoxSampler(lambda x: "a", n_samples=1, call_cost_in_asks=0.0)
     with pytest.raises(ValueError):
         BlackBoxSampler(lambda x: "a", call_cost_in_asks=-1)
     with pytest.raises(ValueError):
-        BlackBoxSampler("not-callable")
+        BlackBoxSampler("not-callable", call_cost_in_asks=0.0)
 
 
 def test_net_delta_l_prices_resampling():
@@ -146,7 +146,7 @@ def test_agreement_beats_random_on_synthetic_black_box():
         gold.append(truth)
     cases, gold_idx, labels, _ = from_agreement(samples, gold=gold)
     half = len(cases) // 2
-    gate = Gate(score_type="probabilities", cost_ratio=20)
+    gate = Gate(score_type="probabilities", cost_ratio=20, answer_reliability=1.0)
     gate.fit(cases[:half], gold_idx[:half])
     result = evaluate(gate, cases[half:], gold_idx[half:], n_boot=200)
     assert result["auroc"] > 0.7
@@ -182,7 +182,7 @@ def test_first_candidate_gate_keeps_original_as_choice():
     cases, gold, labels, _ = from_agreement(
         samples, gold=["a"] * 20, candidate="first")
     gate = Gate(score_type="scores", signal="margin",
-                cost_ratio=5)
+                cost_ratio=5, answer_reliability=1.0)
     gate.fit(cases, gold)
     result = evaluate(gate, cases, gold, n_boot=0)
     assert result["error_rate_always_commit"] == 0.0

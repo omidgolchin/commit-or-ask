@@ -32,7 +32,7 @@ def _make(n, error_p, seed=0, age_hi=120, gradient=0.0,
 def test_diagnosis_level_shift_up_recalibrates():
     ref_c, ref_g, _ = _make(2000, 0.05, seed=1)
     rec_c, rec_g, _ = _make(2000, 0.20, seed=2)
-    out = drift_diagnosis(ref_c, ref_g, rec_c, rec_g)
+    out = drift_diagnosis(ref_c, ref_g, rec_c, rec_g, cost_ratio=20.0)
     assert out["diagnosis"] == "level_shift_error_up"
     assert out["recommendation"] == "recalibrate"
     assert "error_level_shift" in out["triggers"]
@@ -48,7 +48,7 @@ def test_diagnosis_level_shift_up_recalibrates():
 
 def test_diagnosis_no_shift_monitors():
     cases, gold, _ = _make(2000, 0.10, seed=3)
-    out = drift_diagnosis(cases, gold, cases, gold)
+    out = drift_diagnosis(cases, gold, cases, gold, cost_ratio=20.0)
     assert out["diagnosis"] == "no_level_shift_detected"
     assert out["recommendation"] == "monitor"
     assert out["triggers"] == []
@@ -63,7 +63,7 @@ def test_diagnosis_budget_door_drift_without_error_shift():
                             margin_lo=0.3, margin_hi=0.9)
     rec_c, rec_g, _ = _make(1000, 0.05, seed=5,
                             margin_lo=0.02, margin_hi=0.2)
-    out = drift_diagnosis(ref_c, ref_g, rec_c, rec_g)
+    out = drift_diagnosis(ref_c, ref_g, rec_c, rec_g, cost_ratio=20.0)
     assert out["recommendation"] == "recalibrate"
     assert out["triggers"] == ["budget_door_drift"]
     assert out["diagnosis"] == "no_level_shift_detected"
@@ -73,12 +73,12 @@ def test_diagnosis_budget_door_drift_without_error_shift():
 def test_diagnosis_abstains_on_insufficient_gold():
     ref_c, ref_g, _ = _make(1000, 0.05, seed=6)
     rec_c, rec_g, _ = _make(50, 0.40, seed=7)
-    out = drift_diagnosis(ref_c, ref_g, rec_c, rec_g)
+    out = drift_diagnosis(ref_c, ref_g, rec_c, rec_g, cost_ratio=20.0)
     assert out["recommendation"] == "abstain_insufficient_gold"
     assert out["diagnosis"] == "insufficient_gold"
     # One outcome class in recent: also abstain, however large.
     rec_c, _, _ = _make(1000, 0.0, seed=8)
-    out = drift_diagnosis(ref_c, ref_g, rec_c, [0] * 1000)
+    out = drift_diagnosis(ref_c, ref_g, rec_c, [0] * 1000, cost_ratio=20.0)
     assert out["recommendation"] == "abstain_insufficient_gold"
     assert any("single outcome" in r for r in out["reasons"])
 
@@ -89,7 +89,7 @@ def test_diagnosis_unknown_and_known_wrong_gold():
     rec_g[:100] = [None] * 100
     rec_g[100:150] = ["wrong"] * 50
     out = drift_diagnosis(ref_c, ref_g, rec_c, rec_g,
-                          min_recent_gold=200)
+                          min_recent_gold=200, cost_ratio=20.0)
     assert out["recent"]["n_known_gold"] == 400
     assert out["recent"]["n_unknown_gold"] == 100
     assert out["recent"]["n_wrong"] >= 50
@@ -99,7 +99,7 @@ def test_recalibration_plan_learning_curve_and_floor():
     ref_c, ref_g, _ = _make(2000, 0.05, seed=11)
     rec_c, rec_g, _ = _make(2000, 0.20, seed=12)
     plan = recalibration_plan(ref_c, ref_g, rec_c, rec_g,
-                              n_repeats=10, seed=0)
+                              n_repeats=10, seed=0, cost_ratio=20.0)
     assert plan["schedule"] == "recalibrate_now"
     # Analytic ask-rate floor at budget 0.10 / tolerance 0.02.
     assert plan["analytic_floors"]["ask_rate_floor"] == 865
@@ -115,7 +115,7 @@ def test_recalibration_plan_learning_curve_and_floor():
         < first["mean_abs_ask_deviation"]
     # Deterministic under the seed.
     again = recalibration_plan(ref_c, ref_g, rec_c, rec_g,
-                               n_repeats=10, seed=0)
+                               n_repeats=10, seed=0, cost_ratio=20.0)
     assert again["learning_curve"] == plan["learning_curve"]
     assert again["sufficient_n"] == plan["sufficient_n"]
 
@@ -124,7 +124,7 @@ def test_recalibration_plan_collect_more_labels():
     ref_c, ref_g, _ = _make(2000, 0.05, seed=13)
     rec_c, rec_g, _ = _make(300, 0.30, seed=14)
     plan = recalibration_plan(ref_c, ref_g, rec_c, rec_g,
-                              n_repeats=5)
+                              n_repeats=5, cost_ratio=20.0)
     assert plan["diagnosis"]["recommendation"] == "recalibrate"
     assert plan["schedule"] == "collect_more_labels"
     assert plan["sufficient_n"] > 300
@@ -138,7 +138,7 @@ def test_recalibration_plan_empirical_basis():
     rec_c, rec_g, _ = _make(1000, 0.50, seed=16)
     plan = recalibration_plan(
         ref_c, ref_g, rec_c, rec_g, candidate_sizes=[400],
-        tolerance_ask=0.05, n_repeats=10)
+        tolerance_ask=0.05, n_repeats=10, cost_ratio=20.0)
     assert plan["empirical_sufficient_n"] == 400
     assert plan["sufficient_n"] == 400
     assert plan["sufficient_n_basis"] == \
@@ -148,16 +148,16 @@ def test_recalibration_plan_empirical_basis():
 def test_recalibration_plan_monitor_and_validation():
     cases, gold, _ = _make(1000, 0.10, seed=17)
     plan = recalibration_plan(cases, gold, cases, gold,
-                              n_repeats=5)
+                              n_repeats=5, cost_ratio=20.0)
     assert plan["schedule"] == "monitor"
     with pytest.raises(ValueError):
         recalibration_plan(cases, gold, cases, gold,
-                           candidate_sizes=[0])
+                           candidate_sizes=[0], cost_ratio=20.0)
     with pytest.raises(ValueError):
         recalibration_plan(cases, gold, cases, gold,
-                           tolerance_ask=0)
+                           tolerance_ask=0, cost_ratio=20.0)
     with pytest.raises(ValueError):
-        drift_diagnosis(cases, gold[:-1], cases, gold)
+        drift_diagnosis(cases, gold[:-1], cases, gold, cost_ratio=20.0)
 
 
 # -- (b) gated age weighting ----------------------------------------
@@ -166,7 +166,7 @@ def test_gated_weighting_applies_on_measured_gradient():
     cases, gold, ages = _make(3000, 0.02, seed=18, gradient=0.55)
     out = gated_age_weighted_cases(cases, gold, ages,
                                    half_life=30,
-                                   n_permutations=100, seed=0)
+                                   n_permutations=100, seed=0, cost_ratio=20.0)
     assert out["decision"] == "apply"
     assert out["failed_conditions"] == []
     expected = age_weighted_cases(cases, ages, half_life=30)
@@ -192,7 +192,7 @@ def test_gated_weighting_abstains_without_gradient():
         ages.append(i * 120 / 2000)
     out = gated_age_weighted_cases(cases, gold, ages,
                                    half_life=30,
-                                   n_permutations=50, seed=0)
+                                   n_permutations=50, seed=0, cost_ratio=20.0)
     assert out["decision"] == "abstain"
     assert "no_within_window_gradient" in out["failed_conditions"]
     # Unweighted probabilities returned, candidate order kept.
@@ -204,7 +204,7 @@ def test_gated_weighting_abstains_insufficient_gold_and_spread():
     cases, gold, ages = _make(100, 0.02, seed=20, gradient=0.55)
     out = gated_age_weighted_cases(cases, gold, ages,
                                    half_life=30,
-                                   n_permutations=20)
+                                   n_permutations=20, cost_ratio=20.0)
     assert out["decision"] == "abstain"
     assert "insufficient_gold" in out["failed_conditions"]
 
@@ -214,7 +214,7 @@ def test_gated_weighting_abstains_insufficient_gold_and_spread():
                               gradient=0.55)
     out = gated_age_weighted_cases(cases, gold, ages,
                                    half_life=30,
-                                   n_permutations=20)
+                                   n_permutations=20, cost_ratio=20.0)
     assert out["decision"] == "abstain"
     assert "insufficient_age_spread" in out["failed_conditions"]
     assert out["gradient_test"][
@@ -224,24 +224,24 @@ def test_gated_weighting_abstains_insufficient_gold_and_spread():
 def test_age_gradient_test_permutation_reproducible():
     cases, gold, ages = _make(1500, 0.05, seed=22, gradient=0.3)
     first = age_gradient_test(cases, gold, ages, half_life=30,
-                              n_permutations=50, seed=7)
+                              n_permutations=50, seed=7, cost_ratio=20.0)
     second = age_gradient_test(cases, gold, ages, half_life=30,
-                               n_permutations=50, seed=7)
+                               n_permutations=50, seed=7, cost_ratio=20.0)
     assert first["matched_ask_permutation_p"] == \
         second["matched_ask_permutation_p"]
     assert first["permuted_matched_diff_mean"] == \
         second["permuted_matched_diff_mean"]
     # No permutations: benefit cannot be verified, gate stays shut.
     none = age_gradient_test(cases, gold, ages, half_life=30,
-                             n_permutations=0)
+                             n_permutations=0, cost_ratio=20.0)
     assert none["matched_ask_permutation_p"] is None
     assert "no_measured_benefit" in none["failed_conditions"]
     with pytest.raises(ValueError):
         age_gradient_test(cases, gold, ages, half_life=30,
-                          alpha=1.5)
+                          alpha=1.5, cost_ratio=20.0)
     with pytest.raises(ValueError):
         gated_age_weighted_cases(cases, gold, ages[:-1],
-                                 half_life=30)
+                                 half_life=30, cost_ratio=20.0)
 
 
 # -- (c) period-shift alarm ------------------------------------------

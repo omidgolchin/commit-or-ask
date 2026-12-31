@@ -30,6 +30,8 @@ from ._core import (
     _bootstrap_mean_ci as _core_bootstrap_mean_ci,
     _bootstrap_mean_cis,
     _percentile_ci as _core_percentile_ci,
+    _price_label,
+    _resolve_prices,
 )
 from .gate import (
     _as_list,
@@ -401,9 +403,10 @@ def _signal_bootstraps(data, n_boot, seed):
 
 
 def compare_signals(calibration_cases, calibration_gold,
-                    test_cases, test_gold, cost_ratio=20.0,
-                    score_type="logits", answer_reliability=1.0,
-                    custom_signals=None, n_boot=1000, seed=0):
+                    test_cases, test_gold, cost_ratio=None,
+                    score_type="logits", answer_reliability=None,
+                    custom_signals=None, n_boot=1000, seed=0,
+                    illustrative_prices=False):
     """Compare margin / top1 / entropy (+ custom) on held-out data.
 
     custom_signals: {name: callable(scores) -> confidence}, larger =
@@ -423,6 +426,15 @@ def compare_signals(calibration_cases, calibration_gold,
     variance -- per-signal "auroc_ci_method" says which. See
     the module docstring for the selection-bias caveat on
     picking the best on test data.
+
+    No silent prices (breaking change): cost_ratio and
+    answer_reliability have no defaults -- a reliability of 1.0
+    (asking always resolves the case) is a price-like
+    assumption, not a fact. Pass both explicitly, or pass
+    illustrative_prices=True to use the labelled illustrative
+    cost_ratio=20 / answer_reliability=1.0; the result carries
+    illustrative_prices / prices_assumed either way and echoes
+    the answer_reliability in force at top level and per signal.
     """
     calibration_cases = list(calibration_cases)
     calibration_gold = list(calibration_gold)
@@ -432,9 +444,15 @@ def compare_signals(calibration_cases, calibration_gold,
                    ("calibration_gold", calibration_gold))
     _check_aligned(("test_cases", test_cases),
                    ("test_gold", test_gold))
-    cost_ratio = _validate_cost_ratio(cost_ratio)
+    prices, assumed = _resolve_prices(
+        {"cost_ratio": (cost_ratio, 20.0),
+         "answer_reliability": (answer_reliability, 1.0)},
+        illustrative_prices=illustrative_prices,
+        door="compare_signals")
+    cost_ratio = _validate_cost_ratio(prices["cost_ratio"])
     _validate_score_type(score_type)
-    answer_reliability = _validate_reliability(answer_reliability)
+    answer_reliability = _validate_reliability(
+        prices["answer_reliability"])
     n_boot = _validate_n_boot(n_boot)
     custom_signals = dict(custom_signals or {})
     collisions = sorted(set(custom_signals)
@@ -473,6 +491,8 @@ def compare_signals(calibration_cases, calibration_gold,
             "ask_rate": sum(1 for c, _ in test_rows if c < threshold)
                         / len(test_rows),
             "n_test": len(test_rows),
+            "answer_reliability": answer_reliability,
+            **_price_label(assumed),
         }
     # One shared (paired) resample sequence for every signal's
     # AUROC and delta_L intervals, drawn once (aggregated /
@@ -514,6 +534,8 @@ def compare_signals(calibration_cases, calibration_gold,
 
     return {
         "cost_ratio": float(cost_ratio),
+        "answer_reliability": answer_reliability,
+        **_price_label(assumed),
         "signals": per_signal,
         "ranked_by_delta_L": ranked,
         "recommended": recommended,

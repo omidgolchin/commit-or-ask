@@ -17,9 +17,9 @@ search — that is Bayesian optimisation (BoTorch: Balandat et al.,
 NeurIPS 2020; Ax: Olson et al., AutoML 2025), which fits a
 surrogate and updates a model of the whole space.
 
-Omitting `test_sd`, the test cost, or `expert_reliability` warns
-loudly: perfect/free is an assumption to declare (pass `0`/`1.0`
-explicitly), not a silent default. Loss models (expert = flip,
+Omitting `test_sd`, the test cost, or `expert_reliability` raises
+(no silent prices): perfect/free is an assumption to declare (pass
+`0`/`1.0` explicitly), or use `illustrative_prices=True` labelled. Loss models (expert = flip,
 test = information-creating): [reliability.md](reliability.md).
 
 ```python
@@ -163,7 +163,8 @@ from commit_or_ask.screening import (
     compare_acquisition_to_voi)          # price an acquisition ranking
 
 cands = candidates_from_botorch_posterior(model.posterior(X),
-                                          groups=families)
+                                          groups=families,
+                                          costs=test_costs)
 batch = select_batch(cands, tau=77.0, budget=50,
                      test_sd=2.0, cost_in_payoff=0.05)
 ```

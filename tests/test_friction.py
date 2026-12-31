@@ -135,7 +135,7 @@ def test_from_predict_proba_duck_typed():
     assert cases[0] == [0.8, 0.1, 0.1]
     assert gold == [0, 2, None]
     assert labels[0] == ["billing", "login", "shipping"]
-    gate = Gate(score_type="probabilities").fit(cases * 20,
+    gate = Gate(score_type="probabilities", cost_ratio=20.0, answer_reliability=1.0).fit(cases * 20,
                                                 [0, 2, 2] * 20)
     assert gate.decide([0.9, 0.05, 0.05]).action == "commit"
     with pytest.raises(ValueError):
@@ -175,7 +175,7 @@ def test_partial_gold_fit_and_evaluate():
         top = max(range(6), key=lambda j: cal_cases[i][j])
         if top != cal_gold[i]:
             cal_gold[i] = KNOWN_WRONG
-    gate = Gate(cost_ratio=20).fit(cal_cases, cal_gold)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cal_cases, cal_gold)
     assert gate.fit_info["n_unknown_excluded"] == 100
     assert gate.fit_info["n_known_wrong"] > 0
     assert gate.fit_info["n_known"] == 900
@@ -189,7 +189,7 @@ def test_partial_gold_fit_and_evaluate():
     assert result["n_unknown_excluded"] == 100
     assert result["by_cost_ratio"][20.0]["delta_L"] < 0
     with pytest.raises(ValueError):
-        Gate().fit(cal_cases[:10], [None] * 10)
+        Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cal_cases[:10], [None] * 10)
 
 
 def test_partial_gold_csv_marker(tmp_path):
@@ -209,7 +209,7 @@ def test_partial_gold_csv_marker(tmp_path):
 
 def test_rank_label_next_near_threshold_first():
     cal_cases, cal_gold = make_cases(1000, seed=43)
-    gate = Gate(cost_ratio=20).fit(cal_cases, cal_gold)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cal_cases, cal_gold)
     pool, _ = make_cases(300, seed=44)
     ranked = rank_label_next(gate, pool, limit=10)
     assert len(ranked) == 10
@@ -224,7 +224,7 @@ def test_rank_label_next_near_threshold_first():
                                   labels=[list("abcdef")] * 5)
     assert " or " in with_labels[0]["question"]
     # Unfitted gate: most unsure first.
-    unsure_first = rank_label_next(Gate(), [[5.0, 0.0], [0.1, 0.1]])
+    unsure_first = rank_label_next(Gate(cost_ratio=20.0, answer_reliability=1.0), [[5.0, 0.0], [0.1, 0.1]])
     assert unsure_first[0]["index"] == 1
 
 
@@ -238,7 +238,7 @@ def test_cost_worksheet_minutes_and_sensitivity():
     assert sheet["sensitivity"] is None
 
     cases, gold = make_cases(1000, seed=45)
-    gate = Gate(cost_ratio=20)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0)
     sheet = cost_worksheet(4.0, 1.0 / 3.0, gate=gate,
                            cases=cases, gold=gold)
     table = sheet["sensitivity"]
@@ -258,7 +258,7 @@ def test_markdown_report_contents():
     cal_cases, cal_gold = make_cases(1000, seed=46)
     test_cases, test_gold = make_cases(1000, seed=47)
     groups = ["shift-a"] * 500 + ["shift-b"] * 500
-    gate = Gate(cost_ratio=20).fit(cal_cases, cal_gold,
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cal_cases, cal_gold,
                                    ask_budget=0.10)
     text = build_report(gate, test_cases, test_gold,
                         cost_ratios=(20.0,), groups=groups,
@@ -291,23 +291,23 @@ def test_cli_evaluate_and_report(tmp_path, capsys):
     csv_path = tmp_path / "logged.csv"
     _write_csv(csv_path)
     assert cli_main(["evaluate", str(csv_path),
-                     "--budget", "0.10", "--n-boot", "100"]) == 0
+                     "--budget", "0.10", "--cost-ratio", "20", "--answer-reliability", "1", "--n-boot", "100"]) == 0
     out = capsys.readouterr().out
     assert "Commit-or-ask report" in out
     assert "ask_budget=0.1" in out
     assert "delta_L" in out
 
     assert cli_main(["evaluate", str(csv_path),
-                     "--cost-ratio", "20", "--n-boot", "100"]) == 0
+                     "--cost-ratio", "20", "--answer-reliability", "1", "--n-boot", "100"]) == 0
     assert "cost ratio 20" in capsys.readouterr().out
 
     assert cli_main(["evaluate", str(csv_path),
-                     "--risk-ceiling", "0.05",
+                     "--risk-ceiling", "0.05", "--cost-ratio", "20", "--answer-reliability", "1",
                      "--n-boot", "100"]) == 0
     assert "selective_risk<=0.05" in capsys.readouterr().out
 
     out_path = tmp_path / "report.md"
-    assert cli_main(["report", str(csv_path), "--budget", "0.10",
+    assert cli_main(["report", str(csv_path), "--budget", "0.10", "--cost-ratio", "20", "--answer-reliability", "1",
                      "--out", str(out_path),
                      "--n-boot", "100"]) == 0
     assert "Honest limits" in out_path.read_text()
@@ -318,7 +318,7 @@ def test_cli_evaluate_and_report(tmp_path, capsys):
         json.dumps({"scores": scores, "gold": g,
                     "group": "g%d" % (i % 2)})
         for i, (scores, g) in enumerate(zip(cases, gold))))
-    assert cli_main(["evaluate", str(jsonl_path),
+    assert cli_main(["evaluate", str(jsonl_path), "--cost-ratio", "20", "--answer-reliability", "1",
                      "--n-boot", "50"]) == 0
     assert "delta_L" in capsys.readouterr().out
 
@@ -326,7 +326,7 @@ def test_cli_evaluate_and_report(tmp_path, capsys):
 def test_single_group_bootstrap_not_degenerate():
     cal_cases, cal_gold = make_cases(500, seed=50)
     test_cases, test_gold = make_cases(500, seed=51)
-    gate = Gate(cost_ratio=20).fit(cal_cases, cal_gold)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cal_cases, cal_gold)
     result = evaluate(gate, test_cases, test_gold, cost_ratios=[20],
                       groups=["only"] * 500, n_boot=200)
     lo, hi = result["by_cost_ratio"][20.0]["delta_L_ci"]

@@ -47,9 +47,9 @@ def test_uppercase_extensions_everywhere(tmp_path):
             {"case_id": "c%d" % i, "scores": [2, 0],
              "labels": ["a", "b"], "gold": "a"})
             for i in range(30)) + "\n", encoding="utf-8")
-    assert cli_main(["evaluate", str(jsonl),
+    assert cli_main(["evaluate", str(jsonl), "--cost-ratio", "20", "--answer-reliability", "1",
                      "--n-boot", "10"]) == 0
-    assert "Commit-or-ask report" in quick_report(jsonl, n_boot=10)
+    assert "Commit-or-ask report" in quick_report(jsonl, n_boot=10, cost_ratio=20.0, answer_reliability=1.0)
 
     written = tmp_path / "w.JSONL"
     write_logged_scores([[2, 0]] * 3, [0] * 3, ["a", "b"], written)
@@ -83,7 +83,7 @@ def test_crlf_bom_and_spaces_in_paths(tmp_path):
     assert len(cases) == 30 and labels[0][0] == "café"
 
     out = tmp_path / "rep ort.md"
-    assert cli_main(["report", str(path), "--out", str(out),
+    assert cli_main(["report", str(path), "--out", str(out), "--cost-ratio", "20", "--answer-reliability", "1",
                      "--n-boot", "10"]) == 0
     raw = out.read_bytes()
     # Encoding must not crash on non-ASCII group names, and line
@@ -136,7 +136,7 @@ def test_python_dash_m_entry_point(tmp_path):
 
 
 def test_sequential_bad_episodes_teach_make_episode():
-    gate = SequentialGate()
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0)
     with pytest.raises(TypeError, match="make_episode"):
         gate.fit([[([2.0, 0.0], 0)]] * 10)
     with pytest.raises(TypeError, match="make_episode"):
@@ -153,6 +153,6 @@ def test_sequential_bad_episodes_teach_make_episode():
 def test_review_queue_unicode_round_trip(tmp_path):
     out = tmp_path / "queue q.csv"
     rows = review_queue([[2.0, 0.0], [0.1, 0.0]],
-                        labels=["café", "hammer"], out=out)
+                        labels=["café", "hammer"], out=out, ask_cost=1.0, cost_ratio=20.0)
     assert len(rows) == 2
     assert "café" in out.read_text(encoding="utf-8")

@@ -36,6 +36,12 @@ declared input, never inferred:
    may not wait: ``ask_latency_s`` against ``deadline_s`` makes ask
    (or escalate) infeasible, and ``delay_cost_per_s`` prices the
    wait itself (line idle, robot holding a pose, part cooling).
+   Latency has no silent instant default either: an omitted
+   ``ask_latency_s`` (or ``escalate_latency_s`` while the escalate
+   door exists) raises unless declared -- 0 declares an instant
+   answer -- or the gate's ``illustrative_prices=True`` fills 0
+   labelled ``prices_assumed``; the resolved latencies are echoed
+   on every decision and deadline feasibility uses them.
    When asking is infeasible and committing is unsafe, stop is
    the remaining door -- which is why stop exists as an action
    rather than a large ask cost.
@@ -71,6 +77,7 @@ from dataclasses import dataclass, field
 
 from dataclasses import replace as _dc_replace
 
+from ._core import _price_label, _resolve_prices
 from .gate import (KNOWN_WRONG, fit_temperature, to_probabilities,
                    _bootstrap_mean_ci_from_units,
                    _validate_n_boot, _validate_score_type)
@@ -85,6 +92,46 @@ ACTION_CAVEAT = (
     "Safety-critical commits require a caller-declared confidence "
     "floor from their own safety case."
 )
+
+
+def _no_silent_prices(specs, illustrative_prices, door):
+    """Resolve price params with no silent defaults.
+
+    specs: {name: (value_or_None, illustrative_value)}. A missing
+    (None) value raises unless illustrative_prices=True, in
+    which case the illustrative value is used and reported in
+    the returned assumed dict {name: illustrative_value} so
+    every output can label it as assumed, not the caller's.
+    Returns (values dict, assumed dict).
+    """
+    values, assumed = _resolve_prices(specs, illustrative_prices,
+                                      door)
+    if not isinstance(values, dict):
+        values = dict(zip(specs, values))
+    if isinstance(assumed, dict):
+        assumed = dict(assumed)
+    elif assumed is True:
+        assumed = {k: spec[1] for k, spec in specs.items()
+                   if spec[0] is None}
+    elif assumed:
+        assumed = {k: specs[k][1] for k in assumed}
+    else:
+        assumed = {}
+    return values, assumed
+
+
+def _assumed_label(assumed):
+    """Human label for assumed illustrative prices, or None."""
+    if not assumed:
+        return None
+    # _core._price_label(assumed) is the dict form spread into
+    # result dicts ({"illustrative_prices": bool,
+    # "prices_assumed": {...}}); this is its human-string form
+    # for reasons / CLI headers.
+    prices = _price_label(assumed)["prices_assumed"]
+    return ("illustrative prices assumed (not your prices): "
+            + ", ".join("%s=%g" % kv
+                        for kv in prices.items()))
 
 
 def _finite(name, value, minimum=None):
@@ -113,13 +160,45 @@ class ActionCase:
     ask_cost / stop_cost / escalate_cost: price of each door in
         the same unit as wrong_costs. stop/escalate None = door
         unavailable (except fail-safe stop, see ActionGate).
+        ask_cost has no silent default (breaking change): it
+        defaults to None, and ActionGate.decide raises on a
+        case with no ask_cost unless the gate was built with
+        illustrative_prices=True, which fills ask_cost=1 as an
+        explicitly illustrative price labelled
+        ``prices_assumed`` on the decision.
     ask_latency_s / escalate_latency_s: seconds until the answer.
+        No silent instant answer: both default to None and must
+        be declared explicitly (0 declares an instant answer),
+        unless the gate has illustrative_prices=True, which
+        fills 0 labelled ``prices_assumed``. ask_latency_s is
+        always required (the ask door is always priced);
+        escalate_latency_s is required only when escalate_cost
+        is declared (the escalate door exists) -- with no
+        escalate door and none declared it is unused and
+        decisions echo it as None, never assumed. Resolved
+        latencies are echoed on every decision, and deadline
+        feasibility and delay pricing use the resolved values.
     deadline_s: seconds until the decision must be made; a door
         slower than the deadline is infeasible. None = no deadline.
     delay_cost_per_s: price of waiting, per second, added to
-        ask/escalate.
+        ask/escalate. No silent default: None raises in
+        ActionGate.decide()/expected_losses() when a resolved
+        latency in force is nonzero, unless the gate has
+        illustrative_prices=True, which fills 0.0 labelled
+        ``prices_assumed``. When the resolved latencies in
+        force are zero the delay price cannot affect any loss,
+        so None is allowed and the decision echoes the
+        effective 0.0.
     operator_reliability / escalate_reliability: probability the
-        human/authority resolves to the true candidate.
+        human/authority resolves to the true candidate. No
+        silent perfect human: both default to None and must be
+        declared per case, unless the gate has
+        illustrative_prices=True, which fills 1.0 for each
+        omitted reliability labelled ``prices_assumed``.
+        escalate_reliability is required only when escalate_cost
+        is declared (the escalate door exists); with
+        escalate_cost=None and no declared reliability it is
+        unused and decisions echo it as None, never assumed.
     """
 
     scores: list
@@ -127,15 +206,15 @@ class ActionCase:
     gold: object = None
     tier: str = "reversible"
     wrong_costs: object = None
-    ask_cost: float = 1.0
+    ask_cost: float = None
     stop_cost: float = None
     escalate_cost: float = None
-    ask_latency_s: float = 0.0
-    escalate_latency_s: float = 0.0
+    ask_latency_s: float = None
+    escalate_latency_s: float = None
     deadline_s: float = None
-    delay_cost_per_s: float = 0.0
-    operator_reliability: float = 1.0
-    escalate_reliability: float = 1.0
+    delay_cost_per_s: float = None
+    operator_reliability: float = None
+    escalate_reliability: float = None
     case_id: object = None
     context: object = None
 
@@ -151,7 +230,7 @@ class ActionCase:
             _finite(name, getattr(self, name), minimum=0.0)
         for name in ("operator_reliability", "escalate_reliability"):
             v = _finite(name, getattr(self, name))
-            if not 0.0 <= v <= 1.0:
+            if v is not None and not 0.0 <= v <= 1.0:
                 raise ValueError("%s must be in [0, 1]" % name)
         if isinstance(self.wrong_costs, (list, tuple)):
             if len(self.wrong_costs) != len(self.scores):
@@ -180,6 +259,37 @@ class ActionDecision:
     caveat: str = ACTION_CAVEAT
     case_id: object = None
     context: object = None
+    # Illustrative prices assumed for this decision, e.g.
+    # {"ask_cost": 1.0} when the case omitted ask_cost and the
+    # gate had illustrative_prices=True. Empty when declared.
+    prices_assumed: dict = field(default_factory=dict)
+    # Resolved inputs echoed on every decision, so a reader can
+    # see which reliability / delay price the losses used
+    # without hunting the case: declared values, or the
+    # illustrative fills named in prices_assumed.
+    # delay_cost_per_s is the effective price (0.0 echoed when
+    # undeclared and both latencies are zero, where it cannot
+    # affect any loss).
+    ask_cost: float = None
+    operator_reliability: float = None
+    escalate_reliability: float = None
+    delay_cost_per_s: float = None
+    # Resolved latencies echoed likewise: declared (0 = the
+    # caller declared an instant answer), or the illustrative
+    # 0 fill named in prices_assumed. escalate_latency_s is
+    # None only when no escalate door exists and none was
+    # declared (unused, never assumed).
+    ask_latency_s: float = None
+    escalate_latency_s: float = None
+    # Doors the decision fell back to without a declared price
+    # (fail-safe stop with stop_cost=None). Evaluation of such
+    # a decision raises unless illustrative_prices fills the
+    # ask price, labelled in prices_assumed.
+    unpriced_doors: list = field(default_factory=list)
+
+    @property
+    def illustrative_prices(self):
+        return bool(self.prices_assumed)
 
     def as_decision(self):
         """This door's result as the one spine Decision."""
@@ -192,7 +302,16 @@ class ActionDecision:
             guarantee="point_estimate", door="action",
             case_id=self.case_id, tier=self.tier,
             safety_blocked=self.safety_blocked,
-            calibration_blocked=self.calibration_blocked)
+            calibration_blocked=self.calibration_blocked,
+            prices_assumed=dict(self.prices_assumed),
+            illustrative_prices=self.illustrative_prices,
+            ask_cost=self.ask_cost,
+            operator_reliability=self.operator_reliability,
+            escalate_reliability=self.escalate_reliability,
+            delay_cost_per_s=self.delay_cost_per_s,
+            ask_latency_s=self.ask_latency_s,
+            escalate_latency_s=self.escalate_latency_s,
+            unpriced_doors=list(self.unpriced_doors))
 
     @property
     def decision(self):
@@ -228,12 +347,38 @@ class ActionGate:
         declare your own for high-stakes use.
     min_calibration_n: labelled cases below which a calibration
         check is "insufficient_data", never a pass.
+    illustrative_prices: False (default) means a case omitting
+        ask_cost, operator_reliability or ask_latency_s -- or
+        escalate_reliability / escalate_latency_s while
+        escalate_cost is declared, or delay_cost_per_s while a
+        resolved latency in force is nonzero -- raises in
+        decide()/expected_losses(): no silent price for asking
+        an operator, no silent perfect human, no silent instant
+        answer (declare 0 for an instant answer). With
+        escalate_cost=None the escalate door is unavailable, so
+        an omitted escalate_reliability / escalate_latency_s is
+        unused (echoed None, not assumed). True fills
+        the old defaults (ask_cost=1, reliabilities=1.0,
+        latencies=0, delay_cost_per_s=0.0) for such cases as
+        explicitly illustrative prices, labelled
+        ``prices_assumed`` on every affected decision (which
+        also echoes the resolved latencies) and in
+        evaluate_action output.
+        In evaluate_action it also fills an unpriced
+        stop/escalate door actually used at the resolved ask
+        price, labelled ``stop_cost``/``escalate_cost`` in
+        ``prices_assumed``; without it, evaluating an unpriced
+        stop/escalate raises instead of silently pricing it at
+        the ask price. Wrong-commit costs are still required
+        from the case, cost_matrix or default_wrong_cost.
     """
 
     def __init__(self, score_type="probabilities", safety_min_top1=None,
                  tier_min_top1=None, cost_matrix=None,
                  default_wrong_cost=None, calibration="warn",
-                 max_ece=0.05, min_calibration_n=30):
+                 max_ece=0.05, min_calibration_n=30,
+                 illustrative_prices=False):
+        self.illustrative_prices = bool(illustrative_prices)
         _validate_score_type(score_type)
         self.score_type = score_type
         if safety_min_top1 is not None:
@@ -514,22 +659,104 @@ class ActionGate:
             "ActionGate(cost_matrix=...), or default_wrong_cost. "
             "Physical costs are declared, never assumed.")
 
+    def _resolve_case(self, case):
+        """(resolved dict, prices_assumed) for one case.
+
+        No silent prices, no silent perfect human, no silent
+        instant answer: omitted ask_cost / operator_reliability
+        / ask_latency_s raise unless this gate has
+        illustrative_prices=True, which fills 1 / 1.0 / 0 and
+        reports each fill as assumed (declaring 0 latency is
+        how a caller states an instant answer).
+        escalate_reliability and escalate_latency_s are
+        required (or illustrative-filled 1.0 / 0, labelled)
+        only when escalate_cost is not None -- the escalate
+        door exists; with escalate_cost=None and neither
+        declared they cannot affect any loss, so they resolve
+        to echoed Nones (unused) and are not reported as
+        assumed. A declared escalate latency/reliability with
+        no escalate door is echoed as declared.
+        delay_cost_per_s is required (or illustrative-filled
+        0.0, labelled) only when a resolved latency in force
+        (ask, plus escalate while its door exists) is nonzero;
+        with those latencies zero it cannot affect any loss,
+        so an omitted delay price resolves to an echoed
+        effective 0.0 and is not reported as assumed."""
+        specs = {"ask_cost": (case.ask_cost, 1.0),
+                 "operator_reliability":
+                     (case.operator_reliability, 1.0),
+                 "ask_latency_s": (case.ask_latency_s, 0.0)}
+        if case.escalate_cost is not None \
+                or case.escalate_reliability is not None:
+            specs["escalate_reliability"] = (
+                case.escalate_reliability, 1.0)
+        if case.escalate_cost is not None \
+                or case.escalate_latency_s is not None:
+            specs["escalate_latency_s"] = (
+                case.escalate_latency_s, 0.0)
+        prices, assumed = _no_silent_prices(
+            specs, self.illustrative_prices, "action ActionGate")
+        resolved = {name: float(prices[name]) for name in specs}
+        # Unused escalate inputs (no escalate door, none
+        # declared): echoed None, never assumed fills.
+        resolved.setdefault("escalate_reliability", None)
+        resolved.setdefault("escalate_latency_s", None)
+        latencies_in_force = (
+            resolved["ask_latency_s"],
+            resolved["escalate_latency_s"]
+            if case.escalate_cost is not None else 0.0)
+        if case.delay_cost_per_s is not None \
+                or any(latencies_in_force):
+            delay_prices, delay_assumed = _no_silent_prices(
+                {"delay_cost_per_s": (case.delay_cost_per_s,
+                                      0.0)},
+                self.illustrative_prices, "action ActionGate")
+            resolved["delay_cost_per_s"] = float(
+                delay_prices["delay_cost_per_s"])
+            assumed = dict(assumed, **delay_assumed)
+        else:
+            # Echoed effective delay price when undeclared and
+            # the latencies in force are zero (see docstring).
+            resolved["delay_cost_per_s"] = 0.0
+        return resolved, assumed
+
+    def _ask_cost(self, case):
+        """(ask_cost, prices_assumed) for one case; see
+        _resolve_case for the full no-silent-prices rule."""
+        resolved, assumed = self._resolve_case(case)
+        return resolved["ask_cost"], assumed
+
     def expected_losses(self, case):
         """(choice, top1, losses dict, feasible dict, safety_blocked).
 
         feasible["commit"] is also False when calibration=
         "require" and no passing calibration check is on record;
-        decide() reports that as calibration_blocked.
+        decide() reports that as calibration_blocked. Raises on
+        a case omitting ask_cost, operator_reliability or
+        ask_latency_s (or escalate_reliability /
+        escalate_latency_s with escalate_cost declared, or
+        delay_cost_per_s with a nonzero resolved latency)
+        unless the gate was built with
+        illustrative_prices=True (see ActionGate). Deadline
+        feasibility uses the resolved latencies.
         """
+        return self._expected_losses(case)[:5]
+
+    def _expected_losses(self, case):
+        """expected_losses plus prices_assumed and the resolved
+        ask/reliability/delay inputs the losses used."""
         probs = self._probs(case)
         top1 = max(probs)
         choice = probs.index(top1)
         costs = self._wrong_costs(case, choice)
         commit = sum(p * c for i, (p, c) in enumerate(zip(probs, costs))
                      if i != choice)
-        ask = (float(case.ask_cost)
-               + case.delay_cost_per_s * case.ask_latency_s
-               + (1.0 - case.operator_reliability) * commit)
+        resolved, assumed = self._resolve_case(case)
+        ask = (resolved["ask_cost"]
+               + resolved["delay_cost_per_s"]
+               * resolved["ask_latency_s"]
+               + (1.0 - resolved["operator_reliability"])
+               * commit)
         losses = {"commit": commit, "ask": ask,
                   "stop": (None if case.stop_cost is None
                            else float(case.stop_cost)),
@@ -537,15 +764,22 @@ class ActionGate:
         if case.escalate_cost is not None:
             losses["escalate"] = (
                 float(case.escalate_cost)
-                + case.delay_cost_per_s * case.escalate_latency_s
-                + (1.0 - case.escalate_reliability) * commit)
+                + resolved["delay_cost_per_s"]
+                * resolved["escalate_latency_s"]
+                + (1.0 - resolved["escalate_reliability"])
+                * commit)
         feasible = {"commit": True, "ask": True,
                     "stop": case.stop_cost is not None,
                     "escalate": case.escalate_cost is not None}
         if case.deadline_s is not None:
-            if case.ask_latency_s > case.deadline_s:
+            # Resolved latencies: a declared latency, or the
+            # labelled illustrative 0 -- never a silent
+            # instant answer read off an omitted field.
+            if resolved["ask_latency_s"] > case.deadline_s:
                 feasible["ask"] = False
-            if case.escalate_latency_s > case.deadline_s:
+            if resolved["escalate_latency_s"] is not None \
+                    and resolved["escalate_latency_s"] \
+                    > case.deadline_s:
                 feasible["escalate"] = False
         safety_blocked = False
         floor = self.tier_min_top1.get(case.tier)
@@ -560,11 +794,23 @@ class ActionGate:
         cal_blocked, _ = self._calibration_state(top1)
         if cal_blocked:
             feasible["commit"] = False
-        return choice, top1, losses, feasible, safety_blocked
+        return (choice, top1, losses, feasible, safety_blocked,
+                assumed, resolved)
 
     def decide(self, case):
-        choice, top1, losses, feasible, blocked = \
-            self.expected_losses(case)
+        (choice, top1, losses, feasible, blocked,
+         assumed, resolved) = self._expected_losses(case)
+        label = _assumed_label(assumed)
+        echo = {"ask_cost": resolved["ask_cost"],
+                "operator_reliability":
+                    resolved["operator_reliability"],
+                "escalate_reliability":
+                    resolved["escalate_reliability"],
+                "delay_cost_per_s":
+                    resolved["delay_cost_per_s"],
+                "ask_latency_s": resolved["ask_latency_s"],
+                "escalate_latency_s":
+                    resolved["escalate_latency_s"]}
         cal_blocked, cal_warning = self._calibration_state(top1)
         labels = case.labels or list(range(len(case.scores)))
         options = [(losses[a], a) for a in ACTIONS
@@ -572,18 +818,42 @@ class ActionGate:
         if not options:
             # Fail-safe: nothing priced/feasible and commit blocked
             # (or no door declared). Stop rather than commit.
+            # The stop itself may be unpriced (stop_cost=None):
+            # label that on the decision instead of silently
+            # pricing it at the ask price. With
+            # illustrative_prices the ask price is the labelled
+            # assumed stop price evaluation will use; without
+            # it, evaluate_action raises on this decision.
+            unpriced = []
+            if case.stop_cost is None:
+                unpriced = ["stop"]
+                if self.illustrative_prices:
+                    assumed = dict(
+                        assumed,
+                        stop_cost=resolved["ask_cost"])
+                    label = _assumed_label(assumed)
+            reason = ("fail-safe stop: commit blocked and no "
+                      "feasible priced alternative"
+                      if blocked or cal_blocked else
+                      "fail-safe stop: no feasible priced door")
+            if unpriced and not self.illustrative_prices:
+                reason += ("; stop_cost unpriced (declare it, "
+                           "or illustrative_prices fills the "
+                           "ask price labelled prices_assumed "
+                           "in evaluate_action)")
+            if label:
+                reason += "; " + label
             return ActionDecision(
                 action="stop", choice=choice,
                 choice_label=labels[choice], top1=top1, tier=case.tier,
                 expected_losses=losses, feasible=feasible,
-                reason=("fail-safe stop: commit blocked and no "
-                        "feasible priced alternative"
-                        if blocked or cal_blocked else
-                        "fail-safe stop: no feasible priced door"),
+                reason=reason,
                 safety_blocked=blocked,
                 calibration_blocked=cal_blocked,
                 calibration_warning=cal_warning,
-                case_id=case.case_id, context=case.context)
+                case_id=case.case_id, context=case.context,
+                prices_assumed=assumed, unpriced_doors=unpriced,
+                **echo)
         options.sort()
         action = options[0][1]
         if (blocked or cal_blocked) and action != "commit":
@@ -604,13 +874,16 @@ class ActionGate:
                       % (action, losses[action], losses["commit"]))
             if not feasible["ask"] and action != "ask":
                 reason += "; ask infeasible within deadline"
+        if label:
+            reason += "; " + label
         return ActionDecision(
             action=action, choice=choice, choice_label=labels[choice],
             top1=top1, tier=case.tier, expected_losses=losses,
             feasible=feasible, reason=reason, safety_blocked=blocked,
             calibration_blocked=cal_blocked,
             calibration_warning=cal_warning,
-            case_id=case.case_id, context=case.context)
+            case_id=case.case_id, context=case.context,
+            prices_assumed=assumed, **echo)
 
     def decide_many(self, cases, ask_capacity=None):
         """Decide a batch, optionally rationing operator asks.
@@ -655,6 +928,8 @@ class ActionGate:
                 (d.expected_losses[a], a) for a in ACTIONS
                 if a != "ask" and d.feasible[a]
                 and d.expected_losses[a] is not None)
+            assumed = dict(d.prices_assumed)
+            unpriced = list(d.unpriced_doors)
             if options:
                 action = options[0][1]
                 reason = ("ask rationed by operator capacity "
@@ -664,8 +939,22 @@ class ActionGate:
                 action = "stop"
                 reason = ("ask rationed by operator capacity and "
                           "no other feasible door; fail-safe stop")
-            decisions[i] = _dc_replace(d, action=action,
-                                       reason=reason)
+                if case.stop_cost is None:
+                    unpriced = ["stop"]
+                    if self.illustrative_prices:
+                        assumed["stop_cost"] = d.ask_cost
+                    else:
+                        reason += ("; stop_cost unpriced "
+                                   "(evaluate_action raises "
+                                   "unless declared or "
+                                   "illustrative_prices fills "
+                                   "the ask price labelled)")
+            label = _assumed_label(assumed)
+            if label:
+                reason += "; " + label
+            decisions[i] = _dc_replace(
+                d, action=action, reason=reason,
+                prices_assumed=assumed, unpriced_doors=unpriced)
         return decisions
 
 
@@ -680,22 +969,92 @@ def _gold_index(case):
     raise ValueError("gold %r not in labels" % (case.gold,))
 
 
-def _loss_from_wrong(case, action, wrong):
-    """Realised loss given the wrong-commit cost `wrong`."""
+def _loss_from_wrong(case, action, wrong, ask_cost=None,
+                     illustrative_prices=False, assumed_out=None,
+                     resolved=None):
+    """Realised loss given the wrong-commit cost `wrong`.
+
+    ask_cost / resolved carry the gate-resolved ask price,
+    reliabilities, latencies and delay price (declared on the
+    case, or the gate's illustrative fills); omitted values
+    fall back to the case's own fields and raise when neither
+    exists -- no silent price, no silent perfect human and no
+    silent instant answer in evaluation either (an omitted
+    latency fills 0 only under illustrative_prices, recorded
+    in assumed_out). An unpriced stop/escalate door actually used
+    (stop_cost/escalate_cost=None, e.g. a fail-safe stop)
+    raises unless illustrative_prices=True, which fills the
+    resolved ask price and records it in assumed_out as
+    ``stop_cost``/``escalate_cost`` so the evaluation output
+    labels it ``prices_assumed`` -- it is never silently
+    priced at the ask price."""
+    resolved = dict(resolved or {})
+    if ask_cost is None:
+        ask_cost = resolved.get("ask_cost", case.ask_cost)
+    if ask_cost is None:
+        raise ValueError(
+            "no ask_cost: set ActionCase.ask_cost, or build "
+            "the gate with illustrative_prices=True to assume "
+            "ask_cost=1 (labelled prices_assumed)")
+    ask_cost = float(ask_cost)
+
+    def _need(name, illustrative_value, needed=True):
+        value = resolved.get(name, getattr(case, name, None))
+        if value is None:
+            if not needed:
+                return illustrative_value
+            if illustrative_prices:
+                if assumed_out is not None:
+                    assumed_out[name] = illustrative_value
+                return illustrative_value
+            raise ValueError(
+                "no %s: declare it on the case, or build the "
+                "gate with illustrative_prices=True to assume "
+                "%s=%g (labelled prices_assumed)"
+                % (name, name, illustrative_value))
+        return float(value)
+
     if action == "commit":
         return wrong
-    if action == "ask":
-        return (float(case.ask_cost)
-                + case.delay_cost_per_s * case.ask_latency_s
-                + (1.0 - case.operator_reliability) * wrong)
-    if action == "escalate":
-        base = float(case.escalate_cost) if case.escalate_cost \
-            is not None else float(case.ask_cost)
-        return (base + case.delay_cost_per_s * case.escalate_latency_s
-                + (1.0 - case.escalate_reliability) * wrong)
+    if action in ("ask", "escalate"):
+        latency = _need(
+            "ask_latency_s" if action == "ask"
+            else "escalate_latency_s", 0.0)
+        delay = _need("delay_cost_per_s", 0.0,
+                      needed=bool(latency))
+        reliability = _need(
+            "operator_reliability" if action == "ask"
+            else "escalate_reliability", 1.0)
+        if action == "ask":
+            base = ask_cost
+        elif case.escalate_cost is not None:
+            base = float(case.escalate_cost)
+        elif illustrative_prices:
+            base = ask_cost
+            if assumed_out is not None:
+                assumed_out["escalate_cost"] = ask_cost
+        else:
+            raise ValueError(
+                "unpriced escalate in evaluate_action: "
+                "escalate_cost is None; declare it, or build "
+                "the gate with illustrative_prices=True to "
+                "fill the ask price (%g) labelled "
+                "prices_assumed" % ask_cost)
+        return (base + delay * latency
+                + (1.0 - reliability) * wrong)
     if action == "stop":
-        return float(case.stop_cost) if case.stop_cost is not None \
-            else float(case.ask_cost)
+        if case.stop_cost is not None:
+            return float(case.stop_cost)
+        if illustrative_prices:
+            if assumed_out is not None:
+                assumed_out["stop_cost"] = ask_cost
+            return ask_cost
+        raise ValueError(
+            "unpriced stop in evaluate_action: stop_cost is "
+            "None (fail-safe stop); declare it, or build the "
+            "gate with illustrative_prices=True to fill the "
+            "ask price (%g) labelled prices_assumed"
+            % ask_cost)
     raise ValueError(action)
 
 
@@ -710,7 +1069,11 @@ def _realised_loss(case, gate, action, choice):
     costs = gate._wrong_costs(case, choice)
     wrong = 0.0 if gold == choice else costs[gold] \
         if isinstance(gold, int) else max(costs)
-    return _loss_from_wrong(case, action, wrong)
+    resolved, _assumed = gate._resolve_case(case)
+    return _loss_from_wrong(
+        case, action, wrong, ask_cost=resolved["ask_cost"],
+        illustrative_prices=gate.illustrative_prices,
+        resolved=resolved)
 
 
 def evaluate_action(cases, gate, n_boot=1000, seed=0):
@@ -723,6 +1086,13 @@ def evaluate_action(cases, gate, n_boot=1000, seed=0):
     Returns mean realised loss per policy, delta vs always-commit
     with bootstrap CI, action rates, wrong commits per 100, and a
     per-tier breakdown. Cases without gold are excluded and counted.
+    A stop/escalate door actually used with no declared
+    stop_cost/escalate_cost (a fail-safe stop) raises unless
+    the gate has illustrative_prices=True, which fills the
+    resolved ask price labelled ``prices_assumed`` in the
+    output; reliabilities/latencies/delay likewise come from
+    the case or labelled illustrative fills, never silent
+    defaults (an omitted latency is not an instant answer).
 
     n_boot=0 disables the bootstrap interval (delta_ci95=None),
     as in the other evaluators; the random-matched control is a
@@ -757,6 +1127,7 @@ def evaluate_action(cases, gate, n_boot=1000, seed=0):
     gate_total = commit_total = ask_total = 0.0
     interventions = wrong_commits = always_wrong = 0
     safety_blocked = calibration_blocked = ask_infeasible = 0
+    prices_assumed = {}
     action_counts = {a: 0 for a in ACTIONS}
     tier_agg = {}  # tier -> [n, gate, commit, {action: n}, wrong]
     for case in labelled:
@@ -765,15 +1136,33 @@ def evaluate_action(cases, gate, n_boot=1000, seed=0):
         costs = gate._wrong_costs(case, d.choice)
         wrong = 0.0 if gold == d.choice else costs[gold] \
             if isinstance(gold, int) else max(costs)
-        gate_loss = _loss_from_wrong(case, d.action, wrong)
+        prices_assumed.update(d.prices_assumed)
+        resolved = {
+            "ask_cost": d.ask_cost,
+            "operator_reliability": d.operator_reliability,
+            "escalate_reliability": d.escalate_reliability,
+            "delay_cost_per_s": d.delay_cost_per_s,
+            "ask_latency_s": d.ask_latency_s,
+            "escalate_latency_s": d.escalate_latency_s}
+        loss_kwargs = {
+            "ask_cost": d.ask_cost,
+            "illustrative_prices":
+                bool(getattr(gate, "illustrative_prices",
+                             False)),
+            "assumed_out": prices_assumed,
+            "resolved": resolved}
+        gate_loss = _loss_from_wrong(case, d.action, wrong,
+                                     **loss_kwargs)
         commit_loss = wrong
         always_ask_action = "ask" if d.feasible["ask"] else (
             "stop" if d.feasible["stop"] else "commit")
-        ask_loss = _loss_from_wrong(case, always_ask_action, wrong)
+        ask_loss = _loss_from_wrong(case, always_ask_action, wrong,
+                                    **loss_kwargs)
         intervene = d.action != "commit"
         alt = d.action if intervene else always_ask_action
         rand_deltas.append(
-            _loss_from_wrong(case, alt, wrong) - commit_loss)
+            _loss_from_wrong(case, alt, wrong,
+                             **loss_kwargs) - commit_loss)
         deltas.append(gate_loss - commit_loss)
         gate_total += gate_loss
         commit_total += commit_loss
@@ -869,6 +1258,15 @@ def evaluate_action(cases, gate, n_boot=1000, seed=0):
         "calibration": gate.check_calibration(
             labelled, store=False, _warn=False),
         "ask_infeasible": ask_infeasible,
+        "prices_assumed": prices_assumed,
+        "illustrative_prices": bool(prices_assumed),
+        "price_label": _assumed_label(prices_assumed),
+        "ask_loss_model": (
+            "ask/escalate price plus delay_cost_per_s x "
+            "latency plus (1 - reliability) x wrong-commit "
+            "cost, at the declared (or labelled illustrative) "
+            "reliability, latency and delay price echoed on "
+            "each decision"),
         "per_tier": tiers,
         "caveat": ACTION_CAVEAT + " Ask/escalate residual loss is "
                   "an expected value under declared reliability.",
@@ -897,7 +1295,12 @@ def from_action_logs(rows):
     Keys mirror ActionCase fields; scores under scores/probs/
     probabilities, labels under labels/candidates/actions, gold
     under gold/true_action/outcome. Unknown keys are kept in
-    context rather than dropped silently.
+    context rather than dropped silently. A row with no
+    ask_latency_s (or escalate_latency_s while it declares an
+    escalate_cost) keeps that latency None: decide() then
+    raises, or fills 0 labelled prices_assumed under
+    illustrative_prices=True -- the adapter invents no instant
+    answer for a log that did not record one.
     """
     known = set(ActionCase.__dataclass_fields__)
     cases = []

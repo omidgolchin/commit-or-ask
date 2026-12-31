@@ -33,7 +33,7 @@ print("flagged:", sum(r["flag"] for r in flagged),
 # 3. Review queue file for annotators.
 queue_path = (Path(tempfile.mkdtemp(prefix="commit-or-ask-"))
               / "queue.csv")
-review_queue(cases, labels=labels, limit=50, out=str(queue_path))
+review_queue(cases, labels=labels, limit=50, out=str(queue_path), ask_cost=1.0, cost_ratio=20.0)
 print("wrote", queue_path)
 
 # 4. Threshold-free: what cut flags 10%?
@@ -41,7 +41,7 @@ curve = uncertainty_curve(cases)
 print("10% cut:", round(curve["points"][1]["threshold"], 3))
 
 # 5. One-liner report (no gold -> triage report, no invented delta).
-print(quick_report(cases, labels=labels).splitlines()[0])
+print(quick_report(cases, labels=labels, cost_ratio=20.0, answer_reliability=1.0).splitlines()[0])
 
 # 6. Drop-in wrapper: same return, scores logged.
 def predict(_instruction):

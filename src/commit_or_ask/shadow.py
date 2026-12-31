@@ -21,6 +21,7 @@ wrong_commits_prevented_count. At reliability 1.0 the two agree.
 
 import copy
 
+from ._core import _price_label
 from .gate import (
     _ask_loss,
     _correctness,
@@ -39,15 +40,89 @@ class ShadowGate:
     unless threshold_name is given, selects the priced threshold);
     with threshold_name, cost_ratio only prices that named
     threshold's summary.
+
+    No silent prices: with no cost_ratio the summary inherits
+    the gate's price and its illustrative_prices/prices_assumed
+    label (an illustrative gate price stays labelled here);
+    an explicit cost_ratio is caller-declared and clears only
+    the cost_ratio label -- an assumed answer_reliability (or
+    any other assumed price) the summary still uses stays
+    labelled. illustrative_prices=True with no cost_ratio marks
+    the inherited gate price assumed in the summary.
+
+    Prices and labels are live-read from the gate, never a
+    snapshot taken here: if the gate is refitted or its
+    cost_ratio / answer_reliability is reassigned after this
+    ShadowGate is built (an explicit assignment declares that
+    price and clears its assumed label on the gate), the
+    summary prices and labels what the gate holds at summary
+    time -- including per-case assumed fills from the gate's
+    last fit. Only an explicit cost_ratio passed here is
+    pinned, because the caller declared it for this summary.
     """
 
-    def __init__(self, gate, cost_ratio=None, threshold_name=None):
+    def __init__(self, gate, cost_ratio=None, threshold_name=None,
+                 illustrative_prices=False):
         self.gate = gate
-        self.cost_ratio = (gate.cost_ratio if cost_ratio is None
-                           else _validate_cost_ratio(cost_ratio))
+        self._explicit_cost_ratio = (
+            None if cost_ratio is None
+            else _validate_cost_ratio(cost_ratio))
+        self._illustrative_opt_in = bool(illustrative_prices)
         self.threshold_name = threshold_name
         self._log = []       # one dict per observed case
         self._by_id = {}
+
+    @property
+    def cost_ratio(self):
+        """Explicit summary price, else the gate's live price."""
+        if self._explicit_cost_ratio is not None:
+            return self._explicit_cost_ratio
+        return self.gate.cost_ratio
+
+    @cost_ratio.setter
+    def cost_ratio(self, value):
+        self._explicit_cost_ratio = (
+            None if value is None
+            else _validate_cost_ratio(value))
+
+    def _live_assumed(self):
+        """Assumed-price label as the gate holds it right now.
+
+        Constructor fills plus per-case fills from the gate's
+        last fit (gate._assumed() merges both), with the
+        cost_ratio / answer_reliability entries refreshed to
+        the gate's live values, an explicit shadow cost_ratio
+        clearing only its own label, and this shadow's
+        illustrative opt-in marking an inherited gate price
+        assumed. Nothing is cached between calls.
+        """
+        gate = self.gate
+        assumed_fn = getattr(gate, "_assumed", None)
+        if callable(assumed_fn):
+            assumed = dict(assumed_fn() or {})
+        else:
+            assumed = dict(
+                getattr(gate, "prices_assumed", None) or {})
+            assumed.update(getattr(
+                gate, "_per_case_prices_assumed", None) or {})
+        if "answer_reliability" in assumed:
+            assumed["answer_reliability"] = \
+                gate.answer_reliability
+        if self._explicit_cost_ratio is not None:
+            assumed.pop("cost_ratio", None)
+        elif "cost_ratio" in assumed:
+            assumed["cost_ratio"] = gate.cost_ratio
+        elif self._illustrative_opt_in:
+            assumed["cost_ratio"] = gate.cost_ratio
+        return assumed
+
+    @property
+    def prices_assumed(self):
+        return self._live_assumed()
+
+    @property
+    def illustrative_prices(self):
+        return bool(self._live_assumed())
 
     def observe(self, scores, labels=None, case_id=None):
         """Record what the gate would do for this case. Returns the
@@ -135,15 +210,22 @@ class ShadowGate:
         would_ask = sum(1 for e in self._log
                         if e["would_action"] == "ask")
         known = [e for e in self._log if e["gold_recorded"]]
+        # Live-read at summary time: price, reliability and
+        # the assumed-price label all come from the gate as it
+        # stands now, so a refit or an explicit reassignment
+        # since construction is priced and labelled as such,
+        # never from a construction-time snapshot.
         reliability = self.gate.answer_reliability
-        ask_loss = _ask_loss(self.cost_ratio, reliability)
+        cost_ratio = self.cost_ratio
+        assumed = self._live_assumed()
+        ask_loss = _ask_loss(cost_ratio, reliability)
 
         prevented_count = wasted = wrong_commits = 0
         shadow_loss = actual_loss = 0.0
         for e in known:
             correct = _correctness(e["choice"], e["gold"])
             if not correct:
-                actual_loss += self.cost_ratio
+                actual_loss += cost_ratio
             if e["would_action"] == "ask":
                 shadow_loss += ask_loss
                 if correct:
@@ -151,10 +233,11 @@ class ShadowGate:
                 else:
                     prevented_count += 1  # ask may dodge a wrong commit
             elif not correct:
-                shadow_loss += self.cost_ratio
+                shadow_loss += cost_ratio
                 wrong_commits += 1
         m = len(known)
         return {
+            **_price_label(assumed),
             "n_observed": n,
             "n_with_outcomes": m,
             "would_ask": would_ask,
@@ -167,6 +250,6 @@ class ShadowGate:
             "shadow_loss_per_case": (shadow_loss / m) if m else None,
             "actual_loss_per_case": (actual_loss / m) if m else None,
             "delta_L": ((shadow_loss - actual_loss) / m) if m else None,
-            "cost_ratio": self.cost_ratio,
+            "cost_ratio": cost_ratio,
             "answer_reliability": reliability,
         }

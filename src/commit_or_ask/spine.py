@@ -58,7 +58,8 @@ import math
 import random
 from dataclasses import dataclass, field
 
-from ._core import _as_finite_float, _is_missing, _validate_price
+from ._core import _as_finite_float, _is_missing, _price_label
+from ._core import _resolve_prices, _validate_price
 from ._core import _validate_reliability
 
 ACTIONS = ("commit", "ask", "stop", "escalate")
@@ -508,12 +509,49 @@ def as_decision(action, *, choice=None, confidence=None,
 
 # ------------------------------------------------- threshold sweep
 
-def _priced_rows(confidences, correct, error_costs, ask_costs):
+def _priced_rows(confidences, correct, error_costs, ask_costs,
+                 illustrative_prices=False,
+                 door="threshold_sweep",
+                 answer_reliability=None):
+    """(rows, assumed, reliability): no silent prices -- a
+    missing error_costs/ask_costs (None, or None entries on
+    known-gold rows) and a missing answer_reliability must
+    be declared or illustrative (old defaults error 20 /
+    ask 1 / reliability 1.0, recorded in assumed)."""
     confidences = list(confidences)
     correct = list(correct)
     if len(confidences) != len(correct) or not confidences:
         raise ValueError("confidences and correct must be "
                          "non-empty and aligned")
+    known = [ok is not None for ok in correct]
+
+    def missing(costs):
+        if costs is None:
+            return any(known)
+        if isinstance(costs, (int, float)):
+            return False
+        costs = list(costs)
+        if len(costs) != len(confidences):
+            raise ValueError("costs must align with confidences")
+        return any(c is None and k
+                   for c, k in zip(costs, known))
+
+    if answer_reliability is not None:
+        answer_reliability = _validate_reliability(
+            answer_reliability)
+    specs = {}
+    if missing(error_costs):
+        specs["error_costs"] = (None, 20.0)
+    if missing(ask_costs):
+        specs["ask_costs"] = (None, 1.0)
+    if answer_reliability is None:
+        specs["answer_reliability"] = (None, 1.0)
+    values, assumed = _resolve_prices(
+        specs, illustrative_prices=illustrative_prices, door=door)
+    reliability = (values["answer_reliability"]
+                   if answer_reliability is None
+                   else answer_reliability)
+
     def expand(costs, name, default):
         if costs is None:
             return [default] * len(confidences)
@@ -539,11 +577,13 @@ def _priced_rows(confidences, correct, error_costs, ask_costs):
                      ok, err, ask))
     if not rows:
         raise ValueError("no cases with known gold")
-    return rows
+    return rows, assumed, reliability
 
 
 def threshold_sweep(confidences, correct, error_costs=None,
-                    ask_costs=None, answer_reliability=1.0):
+                    ask_costs=None, answer_reliability=None,
+                    illustrative_prices=False,
+                    _door="threshold_sweep"):
     """The one priced threshold sweep, per-case costs included.
 
     Ask below the threshold, commit at/above it. Ask loss per
@@ -553,10 +593,19 @@ def threshold_sweep(confidences, correct, error_costs=None,
     candidate threshold (every distinct confidence, plus inf =
     always ask), ascending: threshold, ask_rate, loss (mean
     per case), wrong_commit_rate, selective_risk.
+
+    Breaking (no silent prices): error_costs/ask_costs and
+    answer_reliability must be declared (scalar or per-case;
+    None entries on known-gold rows count as undeclared), or
+    pass illustrative_prices=True for the old error=20 /
+    ask=1 / answer_reliability=1.0, labelled
+    illustrative_prices/prices_assumed on every row. Every
+    row echoes answer_reliability.
     """
-    reliability = _validate_reliability(answer_reliability)
-    rows = _priced_rows(confidences, correct, error_costs,
-                        ask_costs)
+    rows, assumed, reliability = _priced_rows(
+        confidences, correct, error_costs, ask_costs,
+        illustrative_prices=illustrative_prices, door=_door,
+        answer_reliability=answer_reliability)
     rows.sort(key=lambda r: r[0])
     n = len(rows)
     total_wrong_cost = sum(err for _, ok, err, _ in rows
@@ -567,6 +616,8 @@ def threshold_sweep(confidences, correct, error_costs=None,
     committed_wrong = sum(1 for _, ok, _, _ in rows if not ok)
     committed_wrong_cost = total_wrong_cost
     out = [{
+        **_price_label(assumed),
+        "answer_reliability": reliability,
         # Below-minimum candidate: always commit. Ties go to
         # fewer asks, so this wins equal-loss ties.
         "threshold": rows[0][0] - 1e-9,
@@ -580,6 +631,8 @@ def threshold_sweep(confidences, correct, error_costs=None,
         conf = rows[i][0]
         committed = n - asked
         out.append({
+            **_price_label(assumed),
+            "answer_reliability": reliability,
             "threshold": conf,
             "ask_rate": asked / n,
             "loss": (asked_loss + committed_wrong_cost) / n,
@@ -596,6 +649,8 @@ def threshold_sweep(confidences, correct, error_costs=None,
                 committed_wrong_cost -= err
             i += 1
     out.append({
+        **_price_label(assumed),
+        "answer_reliability": reliability,
         "threshold": float("inf"),
         "ask_rate": 1.0,
         "loss": asked_loss / n,
@@ -606,14 +661,23 @@ def threshold_sweep(confidences, correct, error_costs=None,
 
 
 def best_threshold(confidences, correct, error_costs=None,
-                   ask_costs=None, answer_reliability=1.0):
+                   ask_costs=None, answer_reliability=None,
+                   illustrative_prices=False):
     """Loss-minimising threshold from threshold_sweep.
 
     Ties go to the smallest threshold (fewest asks at equal
-    loss), matching the core Gate's priced door.
+    loss), matching the core Gate's priced door. Breaking
+    (no silent prices): as threshold_sweep -- declare
+    error_costs/ask_costs and answer_reliability or pass
+    illustrative_prices=True for the old error=20 / ask=1 /
+    answer_reliability=1.0, labelled on the result, which
+    echoes answer_reliability.
     """
-    sweep = threshold_sweep(confidences, correct, error_costs,
-                            ask_costs, answer_reliability)
+    sweep = threshold_sweep(
+        confidences, correct, error_costs, ask_costs,
+        answer_reliability,
+        illustrative_prices=illustrative_prices,
+        _door="best_threshold")
     best = sweep[0]
     scale = max(abs(r["loss"]) for r in sweep) or 1.0
     for row in sweep[1:]:
@@ -716,28 +780,48 @@ def earned_verdict(statistic, bar=None, n_correct=None,
 # ------------------------------------------------------------- queue
 
 def review_queue(rows, capacity_minutes=None, capacity_cases=None,
-                 audit_share=0.1, seed=0, review_reliability=1.0,
-                 default_minutes=1.0,
-                 return_unused_audit=True):
+                 audit_share=0.1, seed=0, review_reliability=None,
+                 default_minutes=None,
+                 return_unused_audit=True,
+                 illustrative_prices=False):
     """The one queue: expected loss avoided per reviewer minute.
 
     rows: dicts (or Cases) carrying expected_loss, or
-    p_error + error_cost, plus optional review_minutes
-    (default_minutes when unrecorded -- stated per row, not
-    invented silently), ask_cost, id/case_id, kind.
-    Capacity binds in minutes and/or cases, whichever hits
-    first. ``audit_share`` of capacity is reserved for a
-    random audit slice, selected separately and labelled
+    p_error + error_cost, plus ask_cost (or a door's own
+    ask_loss, which prices the ask exactly and needs no
+    ask_cost), review_minutes, id/case_id, kind. Capacity
+    binds in minutes and/or cases, whichever hits first.
+    ``audit_share`` of capacity is reserved for a random
+    audit slice, selected separately and labelled
     kind="audit", so auditing only flagged cases never
     masquerades as population evidence.
 
+    Breaking (no silent prices): review_reliability defaults
+    to None and must be declared when any row lacks ask_loss
+    (its avoided loss is review_reliability x expected_loss
+    - ask_cost); when every row carries ask_loss the ask is
+    already priced exactly, so review_reliability is not
+    required -- omitted, it echoes as None (unused, stated in
+    review_reliability_basis) and is never filled or labelled
+    assumed. A row missing ask_cost (without ask_loss) or
+    review_minutes raises too. Pass default_minutes= to
+    declare the minutes fill for unrecorded rows (stated per
+    row), or illustrative_prices=True for the old fills
+    ask_cost=0 / review_minutes=1 / review_reliability=1.0
+    (the reliability fill only where a row actually needs
+    it), labelled illustrative_prices/prices_assumed in the
+    result and on every queue row.
+
     Returns dict: queue (rows in work order, each with
     expected_loss_avoided, loss_per_minute, kind), selected
-    ids, minutes/cases used, capacity, unselected count.
+    ids, minutes/cases used, capacity, unselected count,
+    review_reliability, review_reliability_basis,
+    illustrative_prices, prices_assumed.
     Deterministic given seed.
     """
-    reliability = _validate_reliability(review_reliability,
-                                        "review_reliability")
+    if review_reliability is not None:
+        review_reliability = _validate_reliability(
+            review_reliability, "review_reliability")
     if not 0.0 <= audit_share <= 1.0:
         raise ValueError("audit_share must be in [0, 1]")
     if capacity_minutes is not None:
@@ -749,7 +833,12 @@ def review_queue(rows, capacity_minutes=None, capacity_cases=None,
             raise ValueError("capacity_cases must be a "
                              "non-negative integer")
         capacity_cases = int(capacity_cases)
-    prepared = []
+    if default_minutes is not None:
+        default_minutes = _as_finite_float(default_minutes,
+                                           "default_minutes")
+        if default_minutes <= 0:
+            raise ValueError("default_minutes must be > 0")
+    raw = []
     for i, row in enumerate(rows):
         if isinstance(row, Case):
             case = row
@@ -785,21 +874,78 @@ def review_queue(rows, capacity_minutes=None, capacity_cases=None,
             expected = p_error * _validate_price(error_cost,
                                                  "error_cost")
         expected = _validate_price(expected, "expected_loss")
-        ask_cost = row.get("ask_cost") or 0.0
-        if row.get("ask_loss") is not None:
+        raw.append({
+            "index": i, "row": row, "expected_loss": expected,
+            "ask_cost": row.get("ask_cost"),
+            "ask_loss": row.get("ask_loss"),
+            "minutes": _first(row, ("review_minutes",
+                                    "minutes")),
+        })
+    specs = {}
+    # review_reliability prices only rows without ask_loss;
+    # when every row carries ask_loss it is unused, so an
+    # omitted reliability echoes None instead of raising or
+    # being filled/labelled assumed.
+    reliability_needed = any(entry["ask_loss"] is None
+                             for entry in raw)
+    if review_reliability is None and reliability_needed:
+        specs["review_reliability"] = (None, 1.0)
+    if any(entry["ask_cost"] is None
+           and entry["ask_loss"] is None for entry in raw):
+        specs["ask_cost"] = (None, 0.0)
+    if default_minutes is None and any(
+            entry["minutes"] is None for entry in raw):
+        specs["review_minutes"] = (None, 1.0)
+    values, assumed = _resolve_prices(
+        specs, illustrative_prices=illustrative_prices,
+        door="priced_queue")
+    reliability = (review_reliability
+                   if review_reliability is not None
+                   else values.get("review_reliability"))
+    if not reliability_needed:
+        reliability_basis = (
+            "unused: every row carries ask_loss, which prices "
+            "the ask exactly"
+            + ("" if review_reliability is None
+               else "; declared review_reliability echoed "
+                    "but not used"))
+    elif "review_reliability" in assumed:
+        reliability_basis = "illustrative (assumed)"
+    else:
+        reliability_basis = "declared"
+    prepared = []
+    for entry in raw:
+        i, row, expected = (entry["index"], entry["row"],
+                            entry["expected_loss"])
+        if entry["ask_loss"] is not None:
             # Door's own ask-loss model (e.g. audit's
             # unresolved-wrong ask_loss): avoided is exact
             # under that model, not re-derived here.
-            avoided = expected - _validate_price(
-                row["ask_loss"], "ask_loss")
+            ask_loss = _validate_price(entry["ask_loss"],
+                                       "ask_loss")
+            avoided = expected - ask_loss
+            ask_cost = (None if entry["ask_cost"] is None
+                        else _validate_price(entry["ask_cost"],
+                                             "ask_cost"))
         else:
-            avoided = reliability * expected \
-                - _validate_price(ask_cost, "ask_cost")
-        minutes = _first(row, ("review_minutes", "minutes"))
+            ask_loss = None
+            ask_cost = (values["ask_cost"]
+                        if entry["ask_cost"] is None
+                        else _validate_price(entry["ask_cost"],
+                                             "ask_cost"))
+            avoided = reliability * expected - ask_cost
+        minutes = entry["minutes"]
         minutes_basis = "recorded"
         if minutes is None:
-            minutes = default_minutes
-            minutes_basis = "default_minutes=%g" % default_minutes
+            if default_minutes is not None:
+                minutes = default_minutes
+                minutes_basis = ("default_minutes=%g"
+                                 % default_minutes)
+            else:
+                minutes = values["review_minutes"]
+                minutes_basis = ("illustrative "
+                                 "review_minutes=%g (assumed, "
+                                 "not recorded)" % minutes)
         minutes = _as_finite_float(minutes, "review_minutes")
         if minutes <= 0:
             raise ValueError("review_minutes must be > 0")
@@ -816,6 +962,10 @@ def review_queue(rows, capacity_minutes=None, capacity_cases=None,
                                      "id", "case_id", "kind")},
             "expected_loss": expected,
             "expected_loss_avoided": avoided,
+            "ask_cost": ask_cost,
+            "ask_loss": ask_loss,
+            "review_reliability": reliability,
+            **_price_label(assumed),
             "review_minutes": minutes,
             "minutes_basis": minutes_basis,
             "loss_per_minute": avoided / minutes,
@@ -878,6 +1028,9 @@ def review_queue(rows, capacity_minutes=None, capacity_cases=None,
     for row in queue:
         row.pop("_order", None)
     return {
+        **_price_label(assumed),
+        "review_reliability": reliability,
+        "review_reliability_basis": reliability_basis,
         "queue": queue,
         "selected_ids": [r["id"] for r in queue],
         "minutes_used": active_used + audit_used,
@@ -901,6 +1054,17 @@ def gate_to_dict(gate):
     threshold_info, warnings and the library version, so the
     threshold fitted offline is auditable as the threshold
     served live. Infinity thresholds serialise as "inf".
+    The gate's illustrative_prices/prices_assumed label is
+    persisted and restored, so an assumed price never becomes
+    a declared one by round-tripping through JSON. That
+    includes the per-case fills from the last fit
+    (_per_case_prices_assumed, e.g. an illustrative ask_costs=1
+    fill) and the illustrative opt-in itself
+    (_illustrative_opt_in, which licenses labelled per-case
+    fills in later fit/evaluate/decide calls even when no
+    constructor price was assumed): both round-trip, so the
+    restored gate labels exactly what the original labelled
+    and permits exactly what it permitted.
     """
     from . import __version__
 
@@ -915,12 +1079,26 @@ def gate_to_dict(gate):
             return [enc(v) for v in value]
         return value
 
+    prices_assumed = dict(
+        getattr(gate, "prices_assumed", None) or {})
+    per_case_assumed = dict(
+        getattr(gate, "_per_case_prices_assumed", None) or {})
+    illustrative_opt_in = bool(
+        getattr(gate, "_illustrative_opt_in", False))
     return enc({
         "format": "commit-or-ask/gate",
         "format_version": 1,
         "library_version": __version__,
         "signal": gate.signal,
         "cost_ratio": gate.cost_ratio,
+        # True when any price in force was assumed, per-case
+        # fills included; the opt-in alone (nothing assumed
+        # yet) is recorded separately below, not as a label.
+        "illustrative_prices": bool(
+            prices_assumed or per_case_assumed),
+        "prices_assumed": prices_assumed,
+        "per_case_prices_assumed": per_case_assumed,
+        "illustrative_opt_in": illustrative_opt_in,
         "score_type": gate.score_type,
         "answer_reliability": gate.answer_reliability,
         "top_k": gate.top_k,
@@ -965,17 +1143,47 @@ def gate_from_dict(data):
             return [dec(v) for v in value]
         return value
 
+    # The opt-in is its own fact, distinct from "something was
+    # assumed": a gate built illustrative_prices=True with
+    # explicit prices assumed nothing yet but licenses labelled
+    # per-case fills later, and a gate whose per-case fills came
+    # from a fit(illustrative_prices=True) call has labels to
+    # restore without that licence. Older blobs carry neither
+    # key; for them an illustrative label is the best evidence
+    # of the opt-in.
+    if "illustrative_opt_in" in data:
+        illustrative_opt_in = bool(data["illustrative_opt_in"])
+    elif "_illustrative_opt_in" in data:
+        illustrative_opt_in = bool(data["_illustrative_opt_in"])
+    else:
+        illustrative_opt_in = bool(
+            data.get("illustrative_prices")
+            or data.get("prices_assumed"))
     gate = Gate(signal=data["signal"],
                 cost_ratio=data["cost_ratio"],
                 score_type=data["score_type"],
                 answer_reliability=data["answer_reliability"],
-                top_k=data.get("top_k"))
+                top_k=data.get("top_k"),
+                illustrative_prices=illustrative_opt_in)
     gate.thresholds = {float(k): dec(v) for k, v in
                        (data.get("thresholds") or {}).items()}
     gate.named_thresholds = {k: dec(v) for k, v in
                              (data.get("named_thresholds")
                               or {}).items()}
     gate.threshold = gate.thresholds.get(gate.cost_ratio)
+    assumed = data.get("prices_assumed")
+    gate.prices_assumed = dec(dict(assumed)) \
+        if isinstance(assumed, dict) else {}
+    per_case = data.get("per_case_prices_assumed")
+    if not isinstance(per_case, dict):
+        per_case = data.get("_per_case_prices_assumed")
+    gate._per_case_prices_assumed = dec(dict(per_case)) \
+        if isinstance(per_case, dict) else {}
+    gate._illustrative_opt_in = illustrative_opt_in
+    # Gate invariant: illustrative_prices tracks constructor
+    # fills; per-case fills label through _assumed() merging
+    # _per_case_prices_assumed, restored above.
+    gate.illustrative_prices = bool(gate.prices_assumed)
     gate.threshold_info = dec(data.get("threshold_info") or {})
     gate.fit_info = dec(data.get("fit_info") or {})
     gate.warnings = dec(data.get("warnings") or [])

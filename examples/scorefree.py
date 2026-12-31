@@ -43,7 +43,7 @@ test_inputs, test_gold = make_cases(800)
 cal, _ = sampler.sample_many(cal_inputs, gold=cal_gold)
 test, _ = sampler.sample_many(test_inputs, gold=test_gold)
 
-gate = Gate(score_type="probabilities", cost_ratio=20)
+gate = Gate(score_type="probabilities", cost_ratio=20, answer_reliability=1.0)
 gate.fit(cal.cases, cal.gold, ask_budget=0.25)
 result = evaluate(gate, test.cases, test.gold,
                   threshold_names=["ask_budget=0.25"], n_boot=500)

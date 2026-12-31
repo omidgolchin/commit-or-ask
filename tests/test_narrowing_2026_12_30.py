@@ -31,7 +31,7 @@ def _episodes(patterns):
 def test_sequential_default_error_only_and_damage_refusal():
     # Weak/no damage: second step independent of first.
     pats = [(i % 2 == 0, i % 3 == 0) for i in range(300)]
-    gate = SequentialGate().fit(_episodes(pats), ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(_episodes(pats), ask_budget=0.15)
     assert gate.fit_info["recommended_policy"] == "estimated_error"
     assert gate.decide_step([5.0, -5.0], remaining=1) == "commit"
     with pytest.raises(ValueError, match="not earned"):
@@ -47,7 +47,7 @@ def test_sequential_default_error_only_and_damage_refusal():
 def test_sequential_strong_damage_earns_opt_in():
     # Wrong first step always poisons second; correct never does.
     pats = [(True, True)] * 150 + [(False, False)] * 150
-    gate = SequentialGate().fit(_episodes(pats), ask_budget=0.15)
+    gate = SequentialGate(cost_ratio=20.0, answer_reliability=1.0).fit(_episodes(pats), ask_budget=0.15)
     assert gate.fit_info["measured_damage"] >= 0.25
     assert gate.fit_info["damage_earned"] is True
     assert gate.fit_info["recommended_policy"] == "estimated"
@@ -74,7 +74,7 @@ def test_age_weighting_deprecated():
         age_weighted_cases([[0.9, 0.1]], [10], half_life=30)
     with pytest.warns(DeprecationWarning, match="deprecated"):
         gated_age_weighted_cases([[0.9, 0.1]] * 10, [0] * 10,
-                                 [0] * 10, half_life=30)
+                                 [0] * 10, half_life=30, cost_ratio=20.0)
 
 
 def _reg_cases(widths, losses):
@@ -87,7 +87,7 @@ def test_regression_signal_validity_abstains_and_earns():
     rng = random.Random(0)
     widths = [rng.uniform(0.1, 2.0) for _ in range(300)]
     anti = [3.0 - w + rng.uniform(0, 0.1) for w in widths]
-    gate = RegressionGate(ask_cost=1.0)
+    gate = RegressionGate(ask_cost=1.0, over_cost=1.0, under_cost=1.0)
     with pytest.warns(UserWarning, match="does not rank"):
         gate.fit(_reg_cases(widths, anti), ask_budget=0.10)
     assert gate.signal_validity["verdict"] == "abstain"
@@ -96,12 +96,12 @@ def test_regression_signal_validity_abstains_and_earns():
     assert decision.action == "abstain_commit"
     assert decision.abstained and not decision.auto_commit
     pro = [w + rng.uniform(0, 0.1) for w in widths]
-    gate2 = RegressionGate(ask_cost=1.0).fit(
+    gate2 = RegressionGate(ask_cost=1.0, over_cost=1.0, under_cost=1.0).fit(
         _reg_cases(widths, pro), ask_budget=0.10)
     assert gate2.signal_validity["verdict"] == "earned"
     assert gate2.threshold < math.inf
     # Knowing override runs the anti-ranked arm.
-    gate3 = RegressionGate(ask_cost=1.0, require_valid_signal=False)
+    gate3 = RegressionGate(ask_cost=1.0, require_valid_signal=False, over_cost=1.0, under_cost=1.0)
     gate3.fit(_reg_cases(widths, anti), ask_budget=0.10)
     assert gate3.threshold < math.inf
 
@@ -112,7 +112,7 @@ def test_reserve_pacing_removed():
         pacing_plan([10, 10], 10, "reserve")
     cases = [{"period": i % 2, "confidence": 0.5, "wrong": i % 3 == 0}
              for i in range(100)]
-    out = evaluate_pacing(cases, budget=10)
+    out = evaluate_pacing(cases, budget=10, cost_ratio=20.0)
     assert "reserve" not in out["policies"]
     assert "proportional" in out["policies"]
 
@@ -135,7 +135,7 @@ def test_referral_insurance_price_reported():
                           sensitivity_floor=0.90, floor_mode="point")
     point.fit(probs[:1000], gold[:1000])
     assert point.fit_report["insurance_price"] is None
-    nofloor = ScreeningGate().fit(probs[:1000], gold[:1000])
+    nofloor = ScreeningGate(fn_cost=100.0, fp_cost=5.0, ask_cost=1.0).fit(probs[:1000], gold[:1000])
     assert nofloor.fit_report["insurance_price"] is None
 
 
@@ -160,5 +160,5 @@ def test_score_discrimination_check_earned_and_abstain():
     assert any(n["code"] == "weak_discrimination" for n in notes)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        gate = Gate().fit(cases2, gold)
+        gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(cases2, gold)
     assert gate.fit_info["discrimination"]["verdict"] == "abstain"

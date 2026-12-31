@@ -1,10 +1,12 @@
 # API reference
 
+**No silent prices (0.9.0, breaking):** price parameters below default to `None` and must be passed explicitly, or `illustrative_prices=True` fills the old defaults labelled `illustrative_prices`/`prices_assumed` in outputs. Reliability parameters likewise require declaration or illustrative mode where they price an ask.
+
 Generated from the source signatures and docstrings; see the README, `docs/usage.md` and `docs/sequential.md` for full contracts (validation, loss model, truncation and selection-bias caveats). Constructors are listed with their parameters.
 
 ## `adapters`
 
-### `cost_worksheet(wrong_commit_minutes, ask_minutes, gate=None, cases=None, gold=None, ratios=None, answer_reliability=None)`
+### `cost_worksheet(wrong_commit_minutes, ask_minutes, gate=None, cases=None, gold=None, ratios=None, answer_reliability=None, illustrative_prices=False)`
 
 Translate minutes into a cost ratio, with sensitivity.
 
@@ -40,7 +42,7 @@ CLI entry point: evaluate/report/triage/curve on logged scores.
 
 ## `compare`
 
-### `compare_signals(calibration_cases, calibration_gold, test_cases, test_gold, cost_ratio=20.0, score_type='logits', answer_reliability=1.0, custom_signals=None, n_boot=1000, seed=0)`
+### `compare_signals(calibration_cases, calibration_gold, test_cases, test_gold, cost_ratio=None, score_type='logits', answer_reliability=None, custom_signals=None, n_boot=1000, seed=0, illustrative_prices=False)`
 
 Compare margin / top1 / entropy (+ custom) on held-out data. Intervals are bootstrap percentile; at 2,000+ test cases delta_L/advantage use aggregated bootstrap resampling and AUROC uses the DeLong variance (DeLong, DeLong & Clarke-Pearson, 1988) (`auroc_ci_method` per signal says which).
 
@@ -50,12 +52,12 @@ Compare margin / top1 / entropy (+ custom) on held-out data. Intervals are boots
 
 Gold sentinel (`"wrong"`): the top pick is known wrong but the correct candidate is unknown (or not among the logged candidates). Counted as a wrong commit if committed. Statistically valid wherever only top-choice correctness matters -- threshold fitting, delta_L, AUROC, risk coverage, group and shift reports; it cannot say which candidate should have won, and it is skipped by the inverted-scores check. `None` gold means unknown and is excluded.
 
-### `Decision(action: str, choice: int, confidence: float, threshold: float, label: object = None) -> None`
+### `Decision(action: str, choice: object = None, confidence: object = None, threshold: object = None, label: object = None, reason: object = None, price: object = None, guarantee: object = None, provenance: dict = <factory>, case_id: object = None, route: object = None, signal: object = None, group: object = None, question: object = None, caveat: object = None, expected_losses: object = None, detail: dict = <factory>) -> None`
 
 Result of Gate.decide: action, top choice, confidence, threshold.
 
 
-### `EscalationGate(signal='margin', cost_ratio=20.0, ask_price=1.0, escalate_price=5.0, score_type='logits', answer_reliability=1.0, escalate_reliability=1.0, top_k=None, ask_capacity=None, escalate_capacity=None)`
+### `EscalationGate(signal='margin', cost_ratio=None, ask_price=None, escalate_price=None, score_type='logits', answer_reliability=None, escalate_reliability=None, top_k=None, ask_capacity=None, escalate_capacity=None, illustrative_prices=False)`
 
 Three actions instead of two: commit / ask / escalate. Uncapped, constant tier losses mean the effectively cheaper tier (price + (1−reliability)×cost_ratio) dominates the other and the gate is two-action; a capacity on the cheaper tier (`ask_capacity`/`escalate_capacity`, max share of calibration cases routed there) makes all three actions real when it binds.
 
@@ -63,7 +65,7 @@ Three actions instead of two: commit / ask / escalate. Uncapped, constant tier l
 - `evaluate(self, cases, gold)` — Loss and action rates on held-out cases, per 100 too; includes `dominated_tier` (None when a cheaper-tier capacity makes the expensive tier reachable), degeneracy note, capacities and `capacity_exceeded` per tier.
 - `fit(self, cases, gold, top_k=None)` — Exact loss-minimising ask/escalate thresholds subject to capacities; warns when a tier is dominated or a capacity does not bind on calibration. `dominated_tier`, `fit_rates`, `capacity_binding`, `effective_ask_price`, `effective_escalate_price` attributes.
 
-### `Gate(signal='margin', cost_ratio=20.0, score_type='logits', answer_reliability=1.0, top_k=None)`
+### `Gate(signal='margin', cost_ratio=None, score_type='logits', answer_reliability=None, top_k=None, illustrative_prices=False)`
 
 A threshold on one uncertainty signal, priced by decision loss.
 
@@ -97,7 +99,7 @@ The question to ask when the gate says ask: top two candidates.
 
 One number where larger always means 'safer to commit'.
 
-### `evaluate(gate, cases, gold, cost_ratios=None, groups=None, n_boot=1000, seed=0, answer_reliability=None, threshold_names=None, reliability_sensitivity=(1.0, 0.9, 0.8))`
+### `evaluate(gate, cases, gold, cost_ratios=None, groups=None, n_boot=1000, seed=0, answer_reliability=None, threshold_names=None, reliability_sensitivity=(1.0, 0.9, 0.8), error_costs=None, ask_costs=None, illustrative_prices=False)`
 
 Evaluate a fitted gate on held-out test cases. Rows flag always-ask/always-commit degeneracy; `reliability_sensitivity` re-prices the primary door at the given answer reliabilities (None disables).
 
@@ -143,11 +145,11 @@ Turn raw candidate scores into probabilities that sum to 1.
 
 ## `report`
 
-### `build_report(gate, test_cases, test_gold, cost_ratios=None, groups=None, threshold_names=None, shift=None, title='Commit-or-ask report', n_boot=1000, seed=0, context=None, reliability_sensitivity=(1.0, 0.9, 0.8))`
+### `build_report(gate, test_cases, test_gold, cost_ratios=None, groups=None, threshold_names=None, shift=None, title='Commit-or-ask report', n_boot=1000, seed=0, context=None, reliability_sensitivity=(1.0, 0.9, 0.8), illustrative_prices=False)`
 
 Evaluate a fitted gate and render the markdown one-pager.
 
-### `markdown_report(result, curve=None, groups=None, shift=None, title='Commit-or-ask report', sample_size_note=True, context=None)`
+### `markdown_report(result, curve=None, groups=None, shift=None, title='Commit-or-ask report', sample_size_note=True, context=None, illustrative_prices=False)`
 
 Render an evaluate() result as a markdown one-pager. `context`: string (one block) or list of strings (lines). States bootstrap unit/n_groups, degenerate doors, reliability sensitivity, per-group price; adaptive threshold precision.
 
@@ -158,7 +160,7 @@ Render an evaluate() result as a markdown one-pager. `context`: string (one bloc
 A sequence of Steps forming one multi-step episode.
 
 
-### `SequentialGate(signal='margin', cost_ratio=20.0, propagation=0.5, answer_reliability=1.0, score_type='logits', top_k=None, damage_estimator='adjusted_cumulative')`
+### `SequentialGate(signal='margin', cost_ratio=None, propagation=0.5, answer_reliability=None, score_type='logits', top_k=None, damage_estimator='adjusted_cumulative', illustrative_prices=False)`
 
 Budget-allocated thresholds across episode steps.
 
@@ -197,7 +199,7 @@ Run one policy interactively over latent episodes.
 
 ## `shadow`
 
-### `ShadowGate(gate, cost_ratio=None, threshold_name=None)`
+### `ShadowGate(gate, cost_ratio=None, threshold_name=None, illustrative_prices=False)`
 
 Log would-be decisions from a fitted gate; never act on them.
 
@@ -218,11 +220,11 @@ Write triage/review rows to CSV, JSONL, or markdown.
 
 Attach a confidence flag to every case; decide nothing.
 
-### `quick_report(source, gold=None, labels=None, groups=None, signal='margin', score_type='logits', cost_ratio=20.0, budget=None, split=0.5, seed=0, n_boot=1000, top_k=None, out=None, case_ids=None, contexts=None)`
+### `quick_report(source, gold=None, labels=None, groups=None, signal='margin', score_type='logits', cost_ratio=None, budget=None, split=0.5, seed=0, n_boot=1000, top_k=None, out=None, case_ids=None, contexts=None, illustrative_prices=False, answer_reliability=None)`
 
 One call from raw scores to a markdown report. Flat labels broadcast and validated; grouped split warns and names groups per side.
 
-### `review_queue(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', limit=None, share=None, out=None, audit=0, seed=0, contexts=None, order='uncertainty', error_costs=None, ask_cost=1.0, cost_ratio=20.0)`
+### `review_queue(cases, labels=None, groups=None, case_ids=None, signal='margin', score_type='logits', limit=None, share=None, out=None, audit=0, seed=0, contexts=None, order='uncertainty', error_costs=None, ask_cost=None, cost_ratio=None, illustrative_prices=False)`
 
 The most uncertain cases, ready for a human to work through.
 
@@ -254,12 +256,12 @@ calibrated probability.
 
 Vote counts -> gate-ready cases (AdapterResult). `candidate='first'`
 gates the original answer (binary match share; use
-`Gate(score_type='scores', signal='margin')`). Warns when every
+`Gate(score_type='scores', signal='margin', cost_ratio=20, answer_reliability=1.0)`). Warns when every
 case is unanimous.
 
-### `BlackBoxSampler(predict, n_samples=5, perturb=None, seed=0, cache=True, cache_key=None, call_cost_in_asks=None)`
+### `BlackBoxSampler(predict, n_samples=5, perturb=None, seed=0, cache=True, cache_key=None, call_cost_in_asks=None, illustrative_prices=False)`
 
-Omitting `call_cost_in_asks` warns (free resampling assumed); pass `0` explicitly to declare gross-only figures. See `docs/reliability.md`.
+Omitting `call_cost_in_asks` raises (no silent prices); pass `0` explicitly to declare gross-only figures, or `illustrative_prices=True` for labelled assumed-free. See `docs/reliability.md`.
 
 Resample a label-only predict function; price the extra calls.
 
@@ -272,7 +274,7 @@ Resample a label-only predict function; price the extra calls.
 - `cost_summary(self)` — calls made and resampling cost in ask units.
 - `clear_cache(self)` — drop cached samples (system changed).
 
-### `SampleResult(label, samples, counts, agreement_rate, margin, runner_up=None, first_label=None, agreement_with_first=0.0, n_calls=0, extra_calls=0, cached=False, resample_cost_asks=0.0, basis=...)`
+### `SampleResult(label: object, samples: list, counts: dict, agreement_rate: float, margin: float, runner_up: object = None, first_label: object = None, agreement_with_first: float = 0.0, n_calls: int = 0, extra_calls: int = 0, cached: bool = False, resample_cost_asks: float = 0.0, prices_assumed: dict = <factory>, basis: str = 'agreement across black-box samples; stability, not a calibrated probability') -> None`
 
 One case sampled through a black-box predict function.
 
@@ -280,7 +282,7 @@ One case sampled through a black-box predict function.
 
 Gross delta_L minus the resampling cost that bought it.
 
-### `text_signals(text)` / `rank_by_text_uncertainty(texts, case_ids=None)`
+### `text_signals(text)`
 
 Weak output-only signals (length/hedging), labelled weak;
 suspicion ranking only, measured near chance.
@@ -297,7 +299,7 @@ Kinds: `mixed` (staged ladder), `surface`, `stopword_drop`,
 `perturbation_levels()`). Never returns empty text for non-empty
 input; non-string input raises TypeError with non-text guidance.
 
-### `calibrate_perturbation(predict, inputs, gold, strengths=STRENGTH_LADDER, kind='mixed', n_samples=5, seed=0, ask_budget=0.10, cost_ratio=20, call_cost_in_asks=None, max_unanimous=0.90, min_auroc=0.60, max_flip_rate=0.50, max_accuracy_drop=0.20, perturb_for_strength=None)`
+### `calibrate_perturbation(predict, inputs, gold, strengths=(0.0, 0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8), kind='mixed', n_samples=5, seed=0, ask_budget=0.1, cost_ratio=None, call_cost_in_asks=None, answer_reliability=None, max_unanimous=0.9, min_auroc=0.6, max_flip_rate=0.5, max_accuracy_drop=0.2, perturb_for_strength=None, illustrative_prices=False)`
 
 Run the strength ladder on labelled cases through a deterministic
 label-only `predict`. Per strength: agreement distribution,
@@ -315,7 +317,7 @@ Markdown table + recommendation from `calibrate_perturbation`.
 
 ## `setvalued`
 
-### `SetGate(signal='coverage', cost_ratio=20.0, loss='missing', score_type='logits', answer_reliability=1.0, k=None)`
+### `SetGate(signal='coverage', cost_ratio=None, loss='missing', score_type='logits', answer_reliability=None, k=None, illustrative_prices=False)`
 
 Priced threshold on one set signal for set commits (top-k,
 multi-label, plan). Loss modes: `missing` / `any_false` /
@@ -330,7 +332,7 @@ lists.
 - `decide(self, case, committed=None, labels=None, k=None, cost_ratio=None, threshold_name=None)` — SetDecision: action, committed indices/labels in order, confidence, threshold, weakest member, strongest excluded, boundary question, all signals.
 - `decide_many(...)` / `flag(...)` — batch decisions; flag-only dict against the fitted threshold, no action taken.
 
-### `SetCase(scores, committed, gold=None, labels=None, case_id=None, group=None)`
+### `SetCase(scores: list, committed: tuple, gold: object = None, labels: list = None, case_id: object = None, group: object = None) -> None`
 
 One set case. `committed`/`gold` are indices or (with labels)
 labels; gold may be a single member, `None` (unknown), or
@@ -392,7 +394,7 @@ Choose near-duplicate cosine / pattern settings on a trusted clean sample so eac
 
 ## Action commits and screening
 
-### `ActionGate(score_type='probabilities', safety_min_top1=None, tier_min_top1=None, cost_matrix=None, default_wrong_cost=None)` / `ActionCase(...)` / `evaluate_action(cases, gate, n_boot=1000, seed=0)` / `from_action_logs(rows)`
+### `ActionGate(score_type='probabilities', safety_min_top1=None, tier_min_top1=None, cost_matrix=None, default_wrong_cost=None, illustrative_prices=False)` / `ActionCase(...)` / `evaluate_action(cases, gate, n_boot=1000, seed=0)` / `from_action_logs(rows)`
 Commit/ask/stop/escalate by expected loss with asymmetric
 per-candidate wrong costs, irreversibility tiers
 (reversible/costly/irreversible/safety_critical; safety-critical
@@ -406,7 +408,7 @@ breakdown. Not safety-rated; certifies nothing. Guide:
 
 ### `value_of_test(candidate, tau, test_sd=None, test_cost_payoff=None)` / `compare_ask_vs_test(...)` / `select_batch(candidates, tau, budget, ...)` / `evaluate_screening(...)`
 
-Omitting `test_sd`/cost/`expert_reliability` across screening entry points warns (perfect/free assumed, old values kept); pass `0`/`1.0` explicitly to declare the assumption. See `docs/reliability.md`.
+Omitting `test_sd`/cost/`expert_reliability` across screening entry points raises (no silent prices); pass `0`/`1.0` explicitly to declare the assumption, or `illustrative_prices=True` for labelled perfect/free. See `docs/reliability.md`.
 EVSI of an information-creating test under the declared linear
 payoff (accept pays `v-tau`, reject pays 0; `max(v-tau,0)` is
 only the oracle-choice payoff whose expectation EVSI prices);
@@ -416,14 +418,14 @@ correlated `shared_sd` adjustment; realised-payoff evaluation
 on true-valued pools vs mean/ucb/uncertainty/random/no-test.
 Not Bayesian optimisation. Guide: `docs/screening.md`.
 
-### `fit_group_thresholds(cases, gold, groups, ceiling=0.02, signal='margin', score_type='logits', min_group=50)` / `evaluate_group_gate(fit, cases, gold, groups, cost_ratio=20.0)`
+### `fit_group_thresholds(cases, gold, groups, ceiling=0.02, signal='margin', score_type='logits', min_group=50)` / `evaluate_group_gate(fit, cases, gold, groups, cost_ratio=None, illustrative_prices=False)`
 Per-group least-asking threshold meeting a declared wrong-commit
 ceiling on calibration; small groups get overall threshold and
 are named. Evaluation: group vs single threshold overall/
 worst-group wrong and ask rates, loss, ceiling compliance
 held-out. Not a fairness certification. Guide: `docs/groups.md`.
 
-### `ScreeningGate(fn_cost=100.0, fp_cost=5.0, ask_cost=1.0, sensitivity_floor=None, ask_capacity=None, quality_threshold=None)`
+### `ScreeningGate(fn_cost=None, fp_cost=None, ask_cost=None, sensitivity_floor=None, ask_capacity=None, quality_threshold=None, illustrative_prices=False)`
 Binary screening: fit two thresholds on calibration
 probabilities minimising declared loss subject to floor/capacity;
 commit_negative / commit_positive / ask, ungradable mandatory
@@ -434,10 +436,10 @@ device. Guide: `docs/referral.md`.
 
 Thin duck-typed adapters for adjacent libraries' outputs; imports none of them. Guide: `docs/interop.md`.
 
-### `from_prediction_sets(sets, labels, scores=None, gold=None, alpha_index=0, cost_ratio=20.0, case_ids=None, groups=None)`
+### `from_prediction_sets(sets, labels, scores=None, gold=None, alpha_index=0, cost_ratio=None, case_ids=None, groups=None, illustrative_prices=False)`
 Price acting on conformal prediction sets (MAPIE 3-D boolean or crepes binary/label lists): singleton commits, empty/multi asks.
 
-### `from_prediction_intervals(intervals, threshold, estimates=None, gold=None, cost_ratio=20.0, case_ids=None)`
+### `from_prediction_intervals(intervals, threshold, estimates=None, gold=None, cost_ratio=None, case_ids=None, illustrative_prices=False)`
 Interval wholly one side of the action threshold commits; straddling asks.
 
 ### `from_conformal_pvalues(pvalues, labels, gold=None, groups=None, case_ids=None)`
@@ -446,13 +448,13 @@ crepes `predict_p` matrix to gate cases (`score_type="scores"`; p-values are not
 ### `apply_calibrator(cases, calibrator, labels=None, gold=None, groups=None, case_ids=None)`
 External `transform(confidences)` calibrator (netcal shape) to calibrated probability cases.
 
-### `from_rejection_mask(confidences, rejected, labels=None, choices=None, gold=None, cost_ratio=20.0, case_ids=None)`
+### `from_rejection_mask(confidences, rejected, labels=None, choices=None, gold=None, cost_ratio=None, case_ids=None, illustrative_prices=False)`
 Price a selective model's existing reject rule against always-commit.
 
 ### `drift_verdict(result)`
 Normalise alibi-detect/Evidently drift dicts; names recalibration as next step when drifted.
 
-### `active_learning_indices(gate, cases, budget, labels=None)` / `modal_query_strategy(gate, score_fn)`
+### `active_learning_indices(gate, cases, budget, labels=None)`
 Label-next indices (modAL query shape) and a modAL-shaped strategy callable.
 
 ### `attach_explanations(rows, explanations, feature_names=None, top=3)`
@@ -465,34 +467,34 @@ LLM-judge score rows (Ragas/TruLens) to accept/reject cases; judge score is not 
 
 Guide: `docs/cascade-regression-pacing.md`.
 
-### `CascadeGate(signal="margin", cost_ratio=20.0, defer_cost=1.0, cheap_cost=0.0, score_type="probabilities", cheap_latency=0.0, expensive_latency=0.0, latency_price=0.0, latency_budget=None)`
+### `CascadeGate(signal="margin", cost_ratio=None, defer_cost=None, cheap_cost=None, score_type="probabilities", cheap_latency=None, expensive_latency=None, latency_price=None, latency_budget=None, illustrative_prices=False)`
 `fit(cases)` / `decide(case)` / `decide_many(cases)`; cases are `CascadeCase(cheap_scores, expensive_scores, gold, ...)`.
 ### `evaluate_cascade(gate, cases, gold=None, n_boot=1000, seed=0)`
 Loss vs always-cheap / always-expensive / random-matched, bootstrap CIs.
 ### `from_deferral_scores(defer_scores, cheap_scores=None, expensive_scores=None, gold=None, case_ids=None)`
 Learning-to-defer score adapter; scores outside [0,1] error.
-### `RegressionGate(ask_cost=1.0, over_cost=1.0, under_cost=1.0, signal="width")`
+### `RegressionGate(ask_cost=None, over_cost=None, under_cost=None, signal="width", illustrative_prices=False)`
 `fit(cases, ask_budget=None)` price or budget door; `decide`/`decide_many`; `RegressionCase(prediction, lower, upper, actual)`.
 ### `evaluate_regression(gate, cases, actual=None, n_boot=1000, seed=0)`
 Asymmetric loss vs always-commit/ask/random-matched, selective MAE.
-### `pacing_plan(arrivals, budget, strategy="proportional")` (equal|proportional; reserve removed 2026-12-30, worse than proportional on both real sources) / `evaluate_pacing(cases, budget, cost_ratio=20.0, ...)`
+### `pacing_plan(arrivals, budget, strategy="proportional")` (equal|proportional; reserve removed 2026-12-30, worse than proportional on both real sources) / `evaluate_pacing(cases, budget, cost_ratio=None, ...)`
 Offline budget allocation; comparison vs front-loaded and oracle-global.
 
 ## `assurance`
 
 Guide: `docs/assurance.md`.
 
-### `certified_threshold(cases, gold, alpha=0.02, delta=0.10, metric='selective_risk', signal='margin', score_type='logits', thresholds=None, correction='auto')`
+### `certified_threshold(cases, gold, alpha=0.02, delta=0.1, metric='selective_risk', signal='margin', score_type='logits', thresholds=None, correction='auto')`
 Learn-then-Test style certified ceiling: pre-specified grid, exact binomial p-values, fixed-sequence (wrong-commit) / Holm (selective risk), cheapest-ask certified threshold, named high-probability guarantee, insurance extra ask rate; nothing-certified fallback. Total priced loss refused (non-monotone).
 ### `crc_threshold(cases, gold, alpha=0.01, metric='wrong_commit_rate', signal='margin', score_type='logits', thresholds=None)`
 Conformal-risk-control expectation ceiling for the monotone wrong-commit loss only; selective risk refused (ratio).
-### `recalibrate(probs, gold, methods=('identity', 'platt', 'beta', 'isotonic'), n_folds=5, seed=0, min_improvement=1e-4)` / `apply_recalibrator(probs, recalibrator)`
+### `recalibrate(probs, gold, methods=('identity', 'platt', 'beta', 'isotonic'), n_folds=5, seed=0, min_improvement=0.0001)`
 Do-no-harm recalibrator race against identity by cross-validated log-loss; winner refit on all cases.
 ### `aurc_report(gate, cases, gold)`
 AURC, oracle AURC, excess AURC, random reference, AUROC; tie-averaged.
-### `sensitivity_curves(calibration_cases, calibration_gold, test_cases, test_gold, signal='margin', score_type='logits', cost_ratios=(...), reliabilities=(...))`
+### `sensitivity_curves(calibration_cases, calibration_gold, test_cases, test_gold, signal='margin', score_type='logits', cost_ratios=None, reliabilities=(1.0, 0.95, 0.9, 0.8, 0.6, 0.4), illustrative_prices=False)`
 Refit delta_L grid over cost ratio x answer reliability with interpolated break-even crossings.
-### `break_even_prices(gate, cases, gold, cost_ratio=None, threshold_name=None)`
+### `break_even_prices(gate, cases, gold, cost_ratio=None, threshold_name=None, illustrative_prices=False)`
 Exact analytic break-even cost ratio / reliability for a frozen threshold.
 
 ## `audit`
@@ -501,13 +503,13 @@ Guide: `docs/audit.md`; recipes: `docs/recipes.md`.
 
 ### `from_scalar_log(source, score_scale=None)`
 Parse one-row-per-case log (`id,score,correct[,route,group,error_cost,ask_cost]`, CSV/JSONL/JSON path, table, or row dicts; aliases accepted). Scores >1 up to 100 read as verbalised percent and normalised, scale reported. Unknown correctness excluded, never counted wrong.
-### `audit_scalar_log(source, incumbent_threshold=None, cost_ratio=20.0, error_cost=None, ask_cost=None, answer_reliability=1.0, budget=None, split=0.5, seed=0, n_boot=1000, queue_limit=50, assurance_n=50, score_scale=None, min_auroc=None, min_each=30)`
-Offline incumbent-constant audit: calibration/test split (grouped when groups present; in-sample labelled under 40 known rows), discrimination earned/abstain verdict, priced threshold vs incumbent/always-commit/always-ask/random-matched held-out with paired bootstrap CI, expected-loss queue, assurance sample, recommendation (refusal when discrimination abstains). CLI: `commit-or-ask audit log.csv --incumbent 0.75 [--queue-out q.csv] [--decision-record record.md]`.
-### `expected_loss_queue(rows, calibration_rows=None, limit=50, cost_ratio=20.0, error_cost=None, ask_cost=None, answer_reliability=1.0, threshold=None)`
+### `audit_scalar_log(source, incumbent_threshold=None, cost_ratio=None, error_cost=None, ask_cost=None, answer_reliability=None, budget=None, split=0.5, seed=0, n_boot=1000, queue_limit=50, assurance_n=50, score_scale=None, min_auroc=None, min_each=30, illustrative_prices=False)`
+Offline incumbent-constant audit: calibration/test split (grouped when groups present; in-sample labelled under 40 known rows), discrimination earned/abstain verdict, priced threshold vs incumbent/always-commit/always-ask/random-matched held-out with paired bootstrap CI, expected-loss queue, assurance sample, recommendation (refusal when discrimination abstains). CLI: `commit-or-ask audit log.csv --incumbent 0.75 --cost-ratio 20 --answer-reliability 1 [--queue-out q.csv] [--decision-record record.md]`.
+### `expected_loss_queue(rows, calibration_rows=None, limit=50, cost_ratio=None, error_cost=None, ask_cost=None, answer_reliability=None, threshold=None, illustrative_prices=False)`
 Order review candidates by expected loss avoided `p_error_est * error_cost - ask_loss`; p_error binned empirically from calibration rows, else uncalibrated `1 - score` proxy labelled per row. `review_queue(..., order="expected_loss", error_costs=...)` is the candidate-score version.
-### `assurance_sample(rows, threshold, n=50, seed=0)` / `track_overturns(sample, outcomes, alpha=None)`
+### `assurance_sample(rows, threshold, n=50, seed=0)`
 Seeded random sample of the committed band; overturn rate with Wilson interval, within/exceeds/inconclusive verdict vs alpha, score-quartile breakdown. Unknown outcomes excluded and counted.
-### `markdown_audit_report(result, title='Threshold audit')` / `threshold_decision_record(result, owner=None, date=None, version=None, notes=None)`
+### `markdown_audit_report(result, title='Threshold audit')`
 Audit one-pager; governance decision record from an audit result or a fitted Gate.
 ### `from_label_scores(output, gold=None, groups=None, case_ids=None, classes=None, warn_truncation=True, complete=False)` / `from_proba(proba, classes=None, gold=None, groups=None, case_ids=None)` (adapters)
 Hugging Face label/score shapes duck-typed: label/score dicts, dataclass-like objects, `{labels, scores}`, `{label: score}`, pair lists; single-case pipeline output detected. Bare vectors require `classes=`; collapsed `(label, confidence)` warns only top1 is honest; top-1-only refused.
@@ -516,31 +518,34 @@ Hugging Face label/score shapes duck-typed: label/score dicts, dataclass-like ob
 
 Guide: `docs/teams.md`; validation `experiments/teams-2026-12-30/`.
 
-### `ask_rate_report(decisions, ask_actions=('ask','review','escalate','intervene'), gold_key='correct')`
+### `ask_rate_report(decisions, ask_actions=('ask', 'review', 'escalate', 'intervene', 'test'), gold_key='correct')`
 Ask rate, asks/100, errors avoided per 100 asks and wrong-commit rate when gold present (None without).
 
-### `inspection_band(scrap_cost, escape_cost, review_minutes, inspector_minute_cost, review_reliability=1.0)`
+### `inspection_band(scrap_cost, escape_cost, review_minutes, inspector_minute_cost, review_reliability=None, illustrative_prices=False)`
 p_defect pass/review and review/reject crossings; `band_exists` False when review cannot pay.
 
-### `inspection_decisions(rows, scrap_cost, escape_cost, review_minutes, inspector_minute_cost, category_costs=None, review_reliability=1.0, capacity_minutes=None)`
+### `inspection_decisions(rows, scrap_cost, escape_cost, review_minutes, inspector_minute_cost, category_costs=None, review_reliability=None, capacity_minutes=None, illustrative_prices=False)`
 PASS/REVIEW/REJECT per row (`p_defect`, optional `category`, per-row minutes); capacity cap downgrades lowest saving/minute reviews, flagged.
 
-### `evaluate_inspection(rows, ..., incumbent=(0.5, 0.5), n_boot=1000, seed=0)`
+### `evaluate_inspection(rows, scrap_cost, escape_cost, review_minutes, inspector_minute_cost, category_costs=None, review_reliability=None, capacity_minutes=None, incumbent=(0.5, 0.5), n_boot=1000, seed=0, illustrative_prices=False)`
 Realised loss/part priced vs incumbent/always arms, paired bootstrap CI.
 
-### `from_pred_sigma(rows, tau, direction='above')` / `sigma_validity_check(rows, tau, direction='above', n_bins=5)` / `materials_decisions(rows, tau, false_commit_cost, missed_cost, test_cost, direction='above', test_budget=None)`
-pred+sigma -> p_pass (normal predictive, stated); validity earned/abstain (AUROC >= 0.55 and ECE <= 0.10); commit/test/reject priced, test assumed exact.
+### `from_pred_sigma(rows, tau, direction='above')`
+pred+sigma -> p_pass (normal predictive, stated); validity earned/abstain (AUROC >= 0.55 and ECE <= 0.10).
 
-### `QueuePolicy(budget_minutes, audit_share=0.1, seed=0).select(rows)`
+### `materials_decisions(rows, tau, false_commit_cost, missed_cost, test_cost, direction='above', test_budget=None, test_reliability=None, illustrative_prices=False)`
+Commit/test/reject priced; `test_reliability` required (1.0 declares exact test, illustrative fills 1.0 labelled).
+
+### `QueuePolicy(budget_minutes, audit_share=0.1, seed=0, review_reliability=None, illustrative_prices=False)`
 Expected loss per reviewer minute under a hard minute cap; audit slice reserved and separated.
 
-### `intervention_budget(rows, minute_budget, minute_cost, failure_cost, uplift=1.0)`
+### `intervention_budget(rows, minute_budget, minute_cost, failure_cost, uplift=None, illustrative_prices=False)`
 Greedy net-benefit-per-minute selection under cap; unpaid interventions refused; safety stops unpriced.
 
-### `candidate_log_rows(cases, labels=None, case_ids=None, gold=None, groups=None)` / `write_candidate_log(rows, path, format=None)` / `from_candidate_log(source)` / `from_detection_log(rows, score_key='confidence')`
+### `candidate_log_rows(cases, labels=None, case_ids=None, gold=None, groups=None)`
 Per-candidate log schema, CSV/JSONL roundtrip (rank order), detection grouping with non-exclusivity caveat.
 
-### `translate_threshold(value, semantics)` / `threshold_semantics_table()`
+### `translate_threshold(value, semantics)`
 Guarantee boundary per semantics; confidence cut returns implied max error:ask price ratio.
 
 ## `spine`
@@ -551,7 +556,7 @@ One case, one decision, one queue underneath the doors; see [spine.md](spine.md)
 
 One case in the one schema every door can read.
 
-### `Decision(action: str, choice: object = None, confidence: object = None, threshold: object = None, label: object = None, reason: object = None, price: object = None, guarantee: object = None, provenance: dict = <factory>, case_id: object = None) -> None`
+### `Decision(action: str, choice: object = None, confidence: object = None, threshold: object = None, label: object = None, reason: object = None, price: object = None, guarantee: object = None, provenance: dict = <factory>, case_id: object = None, route: object = None, signal: object = None, group: object = None, question: object = None, caveat: object = None, expected_losses: object = None, detail: dict = <factory>) -> None`
 
 The one decision record every door returns or wraps.
 
@@ -559,11 +564,11 @@ The one decision record every door returns or wraps.
 
 One earned-or-abstain bar, every knob named.
 
-### `as_decision(action, *, choice=None, confidence=None, threshold=None, label=None, reason=None, price=None, guarantee=None, door=None, case_id=None, **provenance)`
+### `as_decision(action, *, choice=None, confidence=None, threshold=None, label=None, reason=None, price=None, guarantee=None, door=None, case_id=None, signal=None, group=None, question=None, caveat=None, expected_losses=None, detail=None, **provenance)`
 
 Wrap a door's native result fields in the one Decision.
 
-### `best_threshold(confidences, correct, error_costs=None, ask_costs=None, answer_reliability=1.0)`
+### `best_threshold(confidences, correct, error_costs=None, ask_costs=None, answer_reliability=None, illustrative_prices=False)`
 
 Loss-minimising threshold from threshold_sweep.
 
@@ -611,10 +616,10 @@ Fitted Gate -> plain JSON-able dict.
 
 
 
-### `priced_queue(rows, capacity_minutes=None, capacity_cases=None, audit_share=0.1, seed=0, review_reliability=1.0, default_minutes=1.0, return_unused_audit=True)`
+### `priced_queue(rows, capacity_minutes=None, capacity_cases=None, audit_share=0.1, seed=0, review_reliability=None, default_minutes=None, return_unused_audit=True, illustrative_prices=False)`
 
 The one queue: expected loss avoided per reviewer minute.
 
-### `threshold_sweep(confidences, correct, error_costs=None, ask_costs=None, answer_reliability=1.0)`
+### `threshold_sweep(confidences, correct, error_costs=None, ask_costs=None, answer_reliability=None, illustrative_prices=False, _door='threshold_sweep')`
 
 The one priced threshold sweep, per-case costs included.

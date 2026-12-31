@@ -5,7 +5,7 @@ constant 75 (auto-commit at/above, review below), per-row costs.
 The audit prices the constant held-out, orders the review queue
 by expected loss avoided, and draws an assurance sample of the
 committed band. Synthetic data, generated here; run
-`commit-or-ask audit your-log.csv --incumbent 75` for your own.
+`commit-or-ask audit your-log.csv --incumbent 75 --cost-ratio 20 --answer-reliability 1` for your own.
 """
 
 import random
@@ -34,7 +34,7 @@ def main():
             "ask_cost": 1,
         })
     result = audit_scalar_log(rows, incumbent_threshold=75,
-                              budget=0.30)
+                              budget=0.30, cost_ratio=20.0, answer_reliability=1.0)
     print(markdown_audit_report(result))
     print(threshold_decision_record(result, version="example"))
     sample = result["assurance_sample"]

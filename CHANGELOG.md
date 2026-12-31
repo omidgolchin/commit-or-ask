@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.9.0 — 2026-12-31
+- **No silent prices (breaking).** Every priced door now requires
+  its costs explicitly, or `illustrative_prices=True` (CLI
+  `--illustrative-prices`) to use the old defaults labelled as
+  assumed (`illustrative_prices`/`prices_assumed`) in every
+  verdict, decision and report. Removed invented defaults:
+  `cost_ratio=20` (Gate/SetGate/SequentialGate/EscalationGate/
+  CascadeGate/compare/groups/pacing/audit/interop/partial/
+  perturb/staleness), referral `fn_cost=100, fp_cost=5,
+  ask_cost=1`, requirements `wrong_cost=10, ask_cost=1,
+  safety_multiplier=2`, regression symmetric `1/1/1`, cascade
+  `defer_cost=1`, `ScreenCandidate cost=1`, `ActionCase
+  ask_cost=1`, screening perfect/free test and score-free free
+  resampling (0.7.0 warn-and-keep is gone; omitting now raises).
+  CLI `evaluate`/`report`/`audit` require `--cost-ratio` +
+  `--answer-reliability` or `--illustrative-prices`; synthetic
+  `demo` defaults to illustrative and labels it. Migration:
+  pass your prices, or add `illustrative_prices=True` to keep
+  the old numbers with the assumption travelling in the output.
+  Reliability that prices an ask (answer/escalate/operator/
+  review reliability, uplift) likewise requires declaration or
+  illustrative mode; partial per-case prices no longer mix
+  numeraires silently.
+
 ## 0.8.0 — 2026-12-31
 - Coherent spine (`spine.py`, guide `docs/spine.md`): one
   `Case` schema (id/candidates/scores/gold/group/per-case

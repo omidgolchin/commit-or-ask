@@ -96,7 +96,7 @@ def test_calibrate_finds_or_honestly_misses():
     report = calibrate_perturbation(
         _keyword_predict, inputs, gold,
         strengths=[0.0, 0.2, 0.5], kind="word_dropout",
-        n_samples=5, seed=0)
+        n_samples=5, seed=0, cost_ratio=20.0, call_cost_in_asks=0.0, answer_reliability=1.0)
     rows = report["rows"]
     # Identity control: deterministic box is unanimous, no flips,
     # AUROC 0.5 by ties.
@@ -118,7 +118,7 @@ def test_calibrate_no_signal_floor_when_unmovable():
     inputs, gold = _cases(100)
     report = calibrate_perturbation(
         lambda x: "balance", inputs, gold,
-        strengths=[0.2, 0.8], kind="mixed", seed=0)
+        strengths=[0.2, 0.8], kind="mixed", seed=0, cost_ratio=20.0, call_cost_in_asks=0.0, answer_reliability=1.0)
     rec = report["recommendation"]
     assert rec["verdict"] == "no_signal_floor"
     assert rec["floor"] == "all_too_weak"
@@ -130,7 +130,7 @@ def test_calibrate_gate_delta_l_and_net():
     inputs, gold = _cases(400)
     report = calibrate_perturbation(
         _keyword_predict, inputs, gold, strengths=[0.5],
-        kind="word_dropout", seed=0, call_cost_in_asks=0.1)
+        kind="word_dropout", seed=0, call_cost_in_asks=0.1, cost_ratio=20.0, answer_reliability=1.0)
     gate = report["rows"][0]["gate"]
     assert gate is not None
     assert gate["n_cal"] + gate["n_test"] == 400
@@ -149,7 +149,7 @@ def test_calibrate_custom_perturb_for_non_text():
     gold = ["big" if x >= 5 else "small" for x in inputs]
     report = calibrate_perturbation(
         lambda x: "big" if x >= 5 else "small", inputs, gold,
-        strengths=[0.0, 1.0], perturb_for_strength=factory, seed=0)
+        strengths=[0.0, 1.0], perturb_for_strength=factory, seed=0, cost_ratio=20.0, call_cost_in_asks=0.0, answer_reliability=1.0)
     assert report["kind"] == "custom"
     assert report["rows"][0]["unanimous_rate"] == 1.0
     assert report["rows"][1]["flip_rate"] > 0
@@ -157,30 +157,30 @@ def test_calibrate_custom_perturb_for_non_text():
 
 def test_calibrate_validation():
     with pytest.raises(ValueError):
-        calibrate_perturbation(_keyword_predict, [], [])
+        calibrate_perturbation(_keyword_predict, [], [], cost_ratio=20.0, call_cost_in_asks=0.0, answer_reliability=1.0)
     with pytest.raises(ValueError):
-        calibrate_perturbation(_keyword_predict, ["a"], ["a", "b"])
-    with pytest.raises(ValueError):
-        calibrate_perturbation(_keyword_predict, ["a"], ["a"],
-                               strengths=[])
+        calibrate_perturbation(_keyword_predict, ["a"], ["a", "b"], cost_ratio=20.0, call_cost_in_asks=0.0, answer_reliability=1.0)
     with pytest.raises(ValueError):
         calibrate_perturbation(_keyword_predict, ["a"], ["a"],
-                               kind="nope")
+                               strengths=[], cost_ratio=20.0, call_cost_in_asks=0.0, answer_reliability=1.0)
     with pytest.raises(ValueError):
         calibrate_perturbation(_keyword_predict, ["a"], ["a"],
-                               n_samples=1)
+                               kind="nope", cost_ratio=20.0, call_cost_in_asks=0.0, answer_reliability=1.0)
+    with pytest.raises(ValueError):
+        calibrate_perturbation(_keyword_predict, ["a"], ["a"],
+                               n_samples=1, cost_ratio=20.0, call_cost_in_asks=0.0, answer_reliability=1.0)
 
 
 def test_perturbation_feeds_black_box_sampler_and_gate():
     sampler = BlackBoxSampler(
         _keyword_predict, n_samples=5,
         perturb=make_perturbation(0.4, kind="word_dropout"),
-        seed=0, cache=False)
+        seed=0, cache=False, call_cost_in_asks=0.0)
     inputs, gold = _cases(200)
     adapted, results = sampler.sample_many(
         inputs, gold=gold, candidate="first")
     assert len(results) == 200
-    gate = Gate(score_type="scores", signal="margin", cost_ratio=20)
+    gate = Gate(score_type="scores", signal="margin", cost_ratio=20, answer_reliability=1.0)
     gate.fit(adapted.cases, adapted.gold, ask_budget=0.10)
     decision, sampled = sampler.decide(
         inputs[1], gate, candidate="first")

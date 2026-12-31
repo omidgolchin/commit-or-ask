@@ -51,7 +51,7 @@ def test_probabilities_score_type():
 
 def test_decide_commit_and_ask():
     cases, gold = make_cases(600, seed=1)
-    gate = Gate(cost_ratio=20).fit(cases, gold)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cases, gold)
     clear = gate.decide([6.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                         labels=["a", "b", "c", "d", "e", "f"])
     unsure = gate.decide([0.1, 0.1, 0.1, 0.1, 0.1, 0.1])
@@ -61,14 +61,14 @@ def test_decide_commit_and_ask():
 
 def test_threshold_rises_with_cost_ratio():
     cases, gold = make_cases(800, seed=2)
-    gate = Gate(cost_ratio=20).fit(cases, gold, cost_ratios=[5, 20, 100])
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cases, gold, cost_ratios=[5, 20, 100])
     assert gate.thresholds[5.0] <= gate.thresholds[20.0]
     assert gate.thresholds[20.0] <= gate.thresholds[100.0]
 
 
 def test_unfitted_ratio_is_refused():
     cases, gold = make_cases(200, seed=3)
-    gate = Gate(cost_ratio=20).fit(cases, gold)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cases, gold)
     with pytest.raises(RuntimeError):
         gate.decide(cases[0], cost_ratio=7)
     with pytest.raises(RuntimeError):
@@ -78,7 +78,7 @@ def test_unfitted_ratio_is_refused():
 def test_gate_beats_always_commit_and_random():
     cal_cases, cal_gold = make_cases(1000, seed=4)
     test_cases, test_gold = make_cases(1000, seed=5)
-    gate = Gate(cost_ratio=20).fit(cal_cases, cal_gold,
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cal_cases, cal_gold,
                                    cost_ratios=[5, 20, 100])
     result = evaluate(gate, test_cases, test_gold, n_boot=200, seed=0)
     row = result["by_cost_ratio"][20.0]
@@ -95,7 +95,7 @@ def test_auroc_perfect_and_chance():
     # Confident when right, unsure when wrong: AUROC 1.
     cases = [[5.0, 0.0], [5.0, 0.0], [0.1, 0.0], [0.1, 0.0]]
     gold = [0, 0, 1, 1]
-    gate = Gate()
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0)
     assert auroc(gate, cases, gold) == pytest.approx(1.0)
     # Same confidence either way: AUROC 0.5.
     cases = [[1.0, 0.0]] * 4
@@ -104,7 +104,7 @@ def test_auroc_perfect_and_chance():
 
 def test_risk_coverage_curve():
     cases, gold = make_cases(500, seed=6)
-    gate = Gate()
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0)
     curve = risk_coverage(gate, cases, gold)
     assert curve[-1]["coverage"] == pytest.approx(1.0)
     # Full coverage selective risk is just the error rate.
@@ -121,7 +121,7 @@ def test_cluster_bootstrap_runs():
     cal_cases, cal_gold = make_cases(400, seed=7)
     test_cases, test_gold = make_cases(400, seed=8)
     groups = [i // 4 for i in range(400)]  # 100 groups of 4
-    gate = Gate(cost_ratio=20).fit(cal_cases, cal_gold)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cal_cases, cal_gold)
     result = evaluate(gate, test_cases, test_gold, cost_ratios=[20],
                       groups=groups, n_boot=100, seed=0)
     lo, hi = result["by_cost_ratio"][20.0]["delta_L_ci"]
@@ -160,7 +160,7 @@ def test_bad_inputs():
     with pytest.raises(ValueError):
         signals([math.nan, 0.0])
     with pytest.raises(ValueError):
-        Gate(signal="nope")
+        Gate(signal="nope", cost_ratio=20.0, answer_reliability=1.0)
 
 
 # -- complementary functions (0.2.0) ---------------------------------------
@@ -178,7 +178,7 @@ from commit_or_ask import (
 
 def test_budget_mode_respects_ask_budget():
     cal_cases, cal_gold = make_cases(1000, seed=20)
-    gate = Gate(cost_ratio=20).fit(cal_cases, cal_gold, ask_budget=0.10)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cal_cases, cal_gold, ask_budget=0.10)
     info = gate.threshold_info["ask_budget=0.1"]
     assert info["ask_rate"] <= 0.10 + 1e-9
     # Within budget it asks as much as allowed, so it should beat
@@ -199,7 +199,7 @@ def test_budget_mode_respects_ask_budget():
 
 def test_target_modes_meet_ceilings_on_calibration():
     cal_cases, cal_gold = make_cases(1500, seed=22)
-    gate = Gate(cost_ratio=20).fit(
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(
         cal_cases, cal_gold,
         selective_risk_ceiling=0.02, wrong_commit_ceiling=0.01)
     risk_info = gate.threshold_info["selective_risk<=0.02"]
@@ -208,7 +208,7 @@ def test_target_modes_meet_ceilings_on_calibration():
     wrong_info = gate.threshold_info["wrong_commit<=0.01"]
     assert wrong_info["wrong_commit_rate"] <= 0.01 + 1e-9
     # A tighter ceiling asks at least as much.
-    gate2 = Gate(cost_ratio=20).fit(cal_cases, cal_gold,
+    gate2 = Gate(cost_ratio=20, answer_reliability=1.0).fit(cal_cases, cal_gold,
                                     wrong_commit_ceiling=0.05)
     assert (gate2.threshold_info["wrong_commit<=0.05"]["ask_rate"]
             <= wrong_info["ask_rate"] + 1e-9)
@@ -237,7 +237,7 @@ def test_noisy_answers_raise_ask_loss_and_shrink_saving():
                      )["by_cost_ratio"][20.0]
     assert row_o["always_ask_loss"] == pytest.approx(11.0)
     with pytest.raises(ValueError):
-        Gate(answer_reliability=1.5)
+        Gate(answer_reliability=1.5, cost_ratio=20.0)
 
 
 def test_shift_check_alarms_on_shifted_batch():
@@ -245,7 +245,7 @@ def test_shift_check_alarms_on_shifted_batch():
     same_cases, same_gold = make_cases(1000, seed=26, clear_share=0.9)
     shifted_cases, shifted_gold = make_cases(1000, seed=27,
                                              clear_share=0.1)
-    gate = Gate(cost_ratio=20).fit(cal_cases, cal_gold)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cal_cases, cal_gold)
     calm = shift_check(gate, cal_cases, cal_gold, same_cases, same_gold,
                        n_boot=200, seed=0)
     assert calm["alarm"] is False
@@ -260,7 +260,7 @@ def test_shift_check_alarms_on_shifted_batch():
 
 def test_group_report_splits_rates():
     cal_cases, cal_gold = make_cases(1000, seed=28)
-    gate = Gate(cost_ratio=20).fit(cal_cases, cal_gold)
+    gate = Gate(cost_ratio=20, answer_reliability=1.0).fit(cal_cases, cal_gold)
     easy_cases, easy_gold = make_cases(500, seed=29, clear_share=1.0)
     hard_cases, hard_gold = make_cases(500, seed=30, clear_share=0.0)
     cases = easy_cases + hard_cases
@@ -284,7 +284,7 @@ def test_clarification_question_top_two():
         out["options"][0]["prob"] - out["options"][1]["prob"])
     unnamed = clarification_question([0.0, 3.0, 1.0])
     assert unnamed["options"][0]["index"] == 1
-    gate = Gate()
+    gate = Gate(cost_ratio=20.0, answer_reliability=1.0)
     assert gate.clarify([2.0, 1.8, 0.0],
                         labels=["wrench", "hammer", "saw"]
                         )["question"] == "wrench or hammer?"
@@ -294,7 +294,7 @@ def test_escalation_gate_three_actions_ordered():
     cal_cases, cal_gold = make_cases(1500, seed=31)
     test_cases, test_gold = make_cases(1000, seed=32)
     gate = EscalationGate(cost_ratio=50, ask_price=1.0,
-                          escalate_price=4.0).fit(cal_cases, cal_gold)
+                          escalate_price=4.0, answer_reliability=1.0, escalate_reliability=1.0).fit(cal_cases, cal_gold)
     assert gate.escalate_threshold <= gate.ask_threshold
     clear = gate.decide([8.0, 0.0, 0.0, 0.0, 0.0, 0.0])
     unsure = gate.decide([0.1] * 6)
@@ -309,7 +309,7 @@ def test_escalation_gate_three_actions_ordered():
         100 * result["ask_rate"])
     # Escalation priced out of reach collapses to ask/commit.
     pricey = EscalationGate(cost_ratio=50, ask_price=1.0,
-                            escalate_price=1000.0).fit(cal_cases,
+                            escalate_price=1000.0, answer_reliability=1.0, escalate_reliability=1.0).fit(cal_cases,
                                                        cal_gold)
     assert pricey.evaluate(test_cases, test_gold)["escalate_rate"] == 0.0
 
@@ -340,6 +340,6 @@ def test_check_scores_catches_problems():
                   [0.8, 0.9, 0.1]] * 20
     with _warnings.catch_warnings(record=True) as caught:
         _warnings.simplefilter("always")
-        gate = Gate().fit(dist_cases, [0, 1, 2] * 20)
+        gate = Gate(cost_ratio=20.0, answer_reliability=1.0).fit(dist_cases, [0, 1, 2] * 20)
     assert gate.warnings
     assert caught
