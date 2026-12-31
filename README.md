@@ -43,6 +43,7 @@ demonstration, not a measurement of your system.
 | Fixed review budget, uneven arrivals | pacing plan (offline) | [cascade/regression/pacing](docs/cascade-regression-pacing.md) |
 | Need a certified ceiling, not a point estimate | assurance: `certified_threshold` / `crc_threshold` | [assurance](docs/assurance.md) |
 | Inspection / materials / annotation queue / intervention minutes | teams doors | [teams](docs/teams.md) |
+| Joining doors, per-case costs, serving a fitted threshold | spine: `Case`, `Decision`, `priced_queue`, `Gate.to_json` | [spine](docs/spine.md) |
 | Already have conformal/calibrator/drift/judge outputs | interop adapters (wrap, don't rebuild) | [interop](docs/interop.md) |
 | Suspicious/gamed score patterns | anomaly flags (**experimental**, detection-only) | [anomaly](docs/anomaly.md) |
 

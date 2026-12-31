@@ -96,6 +96,29 @@ class RegressionDecision:
     signal_verdict: str = None  # "earned" / "abstain" / None
     reason: str = None
 
+    def as_decision(self):
+        """Spine Decision. abstain_commit maps to stop: the
+        gate recommends nothing and auto_commit stays False;
+        native action preserved in provenance."""
+        from .spine import as_decision
+        action = ("stop" if self.action == "abstain_commit"
+                  else self.action)
+        return as_decision(
+            action, choice=self.prediction,
+            confidence=self.uncertainty,
+            threshold=self.threshold, reason=self.reason,
+            guarantee="point_estimate", door="regression",
+            signal="uncertainty (larger is worse)",
+            native_action=self.action,
+            abstained=self.abstained,
+            auto_commit=(self.auto_commit
+                         and action == "commit"),
+            signal_verdict=self.signal_verdict)
+
+    @property
+    def decision(self):
+        return self.as_decision()
+
 
 def _as_case(c):
     if isinstance(c, RegressionCase):
@@ -181,8 +204,11 @@ class RegressionGate:
         if not rows:
             raise ValueError("no calibration cases with actuals")
         rho = _spearman([r[0] for r in rows], [r[1] for r in rows])
-        earned = rho is not None and rho >= self.min_spearman
+        from .spine import EarnedBar
+        bar = EarnedBar("spearman", self.min_spearman, min_each=0)
+        earned = bar.verdict(rho)["verdict"] == "earned"
         self.signal_validity = {
+            "bar": bar.verdict(rho)["bar"],
             "spearman_signal_loss": rho,
             "min_spearman": self.min_spearman,
             "n_calibration": len(rows),

@@ -463,7 +463,8 @@ def from_pred_sigma(rows, tau, direction="above"):
     return out
 
 
-def sigma_validity_check(rows, tau, direction="above", n_bins=5):
+def sigma_validity_check(rows, tau, direction="above", n_bins=5,
+                         min_auroc=0.55, max_ece=0.10):
     """Does sigma earn its place? Calibration of p_pass vs truth.
 
     Rows need pred, sigma and ``outcome`` (measured property) or
@@ -520,10 +521,14 @@ def sigma_validity_check(rows, tau, direction="above", n_bins=5):
     if len(numeric) >= 10:
         spearman_sigma = _spearman([x for x, _ in numeric],
                                    [y for _, y in numeric])
-    earned = (auroc_value is not None and auroc_value >= 0.55
-              and ece <= 0.10)
+    from .spine import EarnedBar
+    bar = EarnedBar("auroc", min_auroc, min_each=0,
+                    max_ece=max_ece)
+    earned = bar.verdict(auroc_value, ece=ece)["verdict"] \
+        == "earned" 
     return {
         "verdict": "earned" if earned else "abstain",
+        "bar": bar.verdict(auroc_value, ece=ece)["bar"],
         "n_labelled": len(labelled),
         "n_pass": len(pos), "n_fail": len(neg),
         "auroc_p_pass": auroc_value,
@@ -627,6 +632,10 @@ class QueuePolicy:
                                         review_reliability)
 
     def select(self, rows):
+        """Select via the one spine queue (expected loss per
+        reviewer minute, random-prefix audit slice reserved);
+        output shape unchanged from the teams door."""
+        from .spine import review_queue as _spine_queue
         rows = _rows(rows)
         prepared = []
         for i, row in enumerate(rows):
@@ -654,49 +663,38 @@ class QueuePolicy:
                 "id": row.get("id", i),
                 "expected_loss": expected,
                 "review_minutes": minutes,
-                "loss_per_minute": expected / minutes,
                 "kind": row.get("kind", "active"),
             })
-        ids = [p["id"] for p in prepared]
-        if len(set(map(repr, ids))) != len(ids):
-            raise ValueError("row ids must be unique; duplicates "
-                             "would vanish from selection")
-        audit_budget = self.budget_minutes * self.audit_share
-        active_budget = self.budget_minutes - audit_budget
-        rng = random.Random(self.seed)
-        audit_pool = list(prepared)
-        rng.shuffle(audit_pool)
-        # Random-order prefix: stop at the first item that does
-        # not fit rather than skipping to smaller ones, which
-        # would bias the audit toward short reviews. With
-        # heterogeneous minutes the realised audit share still
-        # varies; audit_minutes reports what was spent.
-        audit, audit_minutes = [], 0.0
-        for item in audit_pool:
-            if audit_minutes + item["review_minutes"] > audit_budget:
-                break
-            audit.append(dict(item, selection="audit"))
-            audit_minutes += item["review_minutes"]
-        audit_ids = {a["id"] for a in audit}
-        active_pool = [p for p in prepared
-                       if p["id"] not in audit_ids]
-        active_pool.sort(key=lambda p: -p["loss_per_minute"])
-        active, active_minutes = [], 0.0
-        for item in active_pool:
-            if (active_minutes + item["review_minutes"]
-                    <= active_budget):
-                active.append(dict(item, selection="active"))
-                active_minutes += item["review_minutes"]
-        selected_ids = audit_ids | {a["id"] for a in active}
-        deferred = [p["id"] for p in prepared
-                    if p["id"] not in selected_ids]
+        result = _spine_queue(
+            prepared, capacity_minutes=self.budget_minutes,
+            audit_share=self.audit_share, seed=self.seed,
+            review_reliability=self.review_reliability,
+            return_unused_audit=False)
+        original_kind = {r["id"]: r["kind"] for r in prepared}
+        active, audit = [], []
+        for row in result["queue"]:
+            item = {
+                "id": row["id"],
+                "expected_loss": row["expected_loss"],
+                "review_minutes": row["review_minutes"],
+                "loss_per_minute": (row["expected_loss"]
+                                    / row["review_minutes"]),
+                "kind": original_kind.get(row["id"],
+                                          row["kind"]),
+                "selection": row["kind"],
+            }
+            (audit if row["kind"] == "audit" else active).append(item)
+        selected_ids = {r["id"] for r in active + audit}
+        deferred = [r["id"] for r in prepared
+                    if r["id"] not in selected_ids]
         return {
             "active": active,
             "audit": audit,
             "deferred_ids": deferred,
-            "minutes_used": active_minutes + audit_minutes,
+            "minutes_used": result["minutes_used"],
             "budget_minutes": self.budget_minutes,
-            "audit_minutes": audit_minutes,
+            "audit_minutes": sum(r["review_minutes"]
+                                 for r in audit),
             "expected_loss_covered_active": (
                 self.review_reliability * sum(
                     a["expected_loss"] for a in active)),

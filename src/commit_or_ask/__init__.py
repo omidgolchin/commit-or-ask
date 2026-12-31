@@ -195,6 +195,17 @@ _LAZY = {
     "threshold_semantics_table": "teams",
     "translate_threshold": "teams",
     "write_candidate_log": "teams",
+    # spine.py -- one case / decision / queue underneath the doors
+    "DECISION_ACTIONS": "spine", "Case": "spine",
+    "EarnedBar": "spine", "as_decision": "spine",
+    "best_threshold": "spine", "calibration_race": "spine",
+    "case_from_row": "spine", "cases_from_adapter_result": "spine",
+    "cases_from_candidate_log": "spine",
+    "cases_from_rows": "spine", "cases_to_arrays": "spine",
+    "earned_verdict": "spine", "gate_from_dict": "spine",
+    "gate_from_json": "spine", "gate_to_dict": "spine",
+    "gate_to_json": "spine", "priced_queue": "spine",
+    "threshold_sweep": "spine",
 }
 
 _SUBMODULES = frozenset(_LAZY.values()) | {"cli"}
@@ -402,4 +413,13 @@ if TYPE_CHECKING:
         ASSURANCE_CAVEAT, apply_recalibrator, aurc_report,
         break_even_prices, certified_threshold, crc_threshold,
         recalibrate, sensitivity_curves,
+    )
+
+    from .spine import (
+        DECISION_ACTIONS, Case, EarnedBar, as_decision,
+        best_threshold, calibration_race, case_from_row,
+        cases_from_adapter_result, cases_from_candidate_log,
+        cases_from_rows, cases_to_arrays, earned_verdict,
+        gate_from_dict, gate_from_json, gate_to_dict,
+        gate_to_json, priced_queue, threshold_sweep,
     )

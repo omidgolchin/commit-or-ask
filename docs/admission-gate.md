@@ -453,3 +453,19 @@ overconfident abstains on ECE; queue heterogeneous-cost win,
 uniform tie kept from audit); tau-bench accounting only, live
 write gate untested; crepes live-tested locally, MAPIE/netcal
 still unproven (`experiments/teams-2026-12-30/`).
+
+
+**AC. Coherent spine (2026-12-31) -- admitted.** Source: full
+audit (one core tool plus a catalogue; doors duplicate case
+shapes, decision records, sweeps, queues, earned bars).
+Stranger: anyone joining two doors (audit log -> priced gate
+-> review queue -> overturn tracking) or serving a fitted
+threshold. No-study-numbers: their cases and prices only.
+Removal: each door keeps its island; per-case costs and
+persistence stay missing from the core Gate. Complexity: one
+module underneath existing APIs, doors re-pointed behind
+their signatures, no door removed (fresh-context check
+rejected subtraction). Validation: contract tests pin schema
+adapters, Decision wrapping, sweep equivalence, queue
+capacity/audit separation, persistence round-trip and
+per-case Gate pricing; full suite green.

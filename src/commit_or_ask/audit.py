@@ -626,11 +626,24 @@ def expected_loss_queue(rows, calibration_rows=None, limit=50,
             ordering="expected_loss",
             caveat=("expected loss avoided at stated prices; "
                     "p_error_est basis: " + basis)))
-    queue.sort(key=lambda r: (-r["expected_loss_avoided"],
-                              r["score"], r["index"]))
+    # One queue underneath: spine priced_queue with this
+    # door's ask_loss model carried per row, so ordering is
+    # exact under audit's unresolved-wrong pricing. Ties keep
+    # score/index order via pre-sort.
+    queue.sort(key=lambda r: (r["score"], r["index"]))
+    from .spine import review_queue as _spine_queue
+    by_pos = {pos: row for pos, row in enumerate(queue)}
+    queued = _spine_queue(
+        [{"id": pos,
+          "expected_loss": row["p_error_est"]
+          * row["error_cost"],
+          "ask_loss": row["ask_loss"]}
+         for pos, row in enumerate(queue)],
+        capacity_cases=limit, audit_share=0.0)
+    queue = [by_pos[i] for i in queued["selected_ids"]]
     for rank, row in enumerate(queue, start=1):
         row["rank"] = rank
-    return queue[:limit] if limit is not None else queue
+    return queue
 
 
 def assurance_sample(rows, threshold, n=50, seed=0):

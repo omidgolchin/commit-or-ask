@@ -719,6 +719,26 @@ class SetDecision:
     question: str = None    # what to ask, naming the boundary
     signals: dict = field(default_factory=dict)
 
+    def as_decision(self):
+        """Spine Decision; committed set in provenance."""
+        from .spine import as_decision
+        return as_decision(
+            self.action,
+            choice=self.committed[0] if self.committed else None,
+            confidence=self.confidence,
+            threshold=self.threshold,
+            label=(self.committed_labels[0]
+                   if self.committed_labels else None),
+            reason=self.question,
+            guarantee="point_estimate", door="setvalued",
+            committed=list(self.committed),
+            committed_labels=self.committed_labels,
+            signal=self.signal, loss=self.loss)
+
+    @property
+    def decision(self):
+        return self.as_decision()
+
 
 def _question(sig, labels):
     def name(index):

@@ -437,14 +437,22 @@ def review_queue(cases, labels=None, groups=None, case_ids=None,
                 "expected-loss order with uncalibrated "
                 "p_error proxy 1 - top1_prob; prices stated, "
                 "not measured")
-        all_rows.sort(
-            key=lambda r: (-r["expected_loss_avoided"],
-                           r["confidence"], r["index"]))
         keep = limit
         if share is not None:
             share = _validate_unit_interval(share, "share")
             keep = math.ceil(share * n)
-        rows = all_rows[:keep] if keep is not None else all_rows
+        # One queue underneath: spine priced_queue orders by
+        # expected loss avoided per reviewer minute (minutes
+        # unrecorded here, so per case); ties keep triage
+        # (confidence) order, as before.
+        from .spine import review_queue as _spine_queue
+        by_index = {r["index"]: r for r in all_rows}
+        queued = _spine_queue(
+            [{"id": r["index"],
+              "expected_loss": r["p_error_est"] * r["error_cost"],
+              "ask_cost": ask_cost} for r in all_rows],
+            capacity_cases=keep, audit_share=0.0)
+        rows = [by_index[i] for i in queued["selected_ids"]]
         for rank, row in enumerate(rows, start=1):
             row["rank"] = rank
     else:

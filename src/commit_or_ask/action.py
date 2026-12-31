@@ -181,6 +181,24 @@ class ActionDecision:
     case_id: object = None
     context: object = None
 
+    def as_decision(self):
+        """This door's result as the one spine Decision."""
+        from .spine import as_decision
+        return as_decision(
+            self.action, choice=self.choice,
+            confidence=self.top1, label=self.choice_label,
+            reason=self.reason,
+            price=self.expected_losses.get(self.action),
+            guarantee="point_estimate", door="action",
+            case_id=self.case_id, tier=self.tier,
+            safety_blocked=self.safety_blocked,
+            calibration_blocked=self.calibration_blocked)
+
+    @property
+    def decision(self):
+        return self.as_decision()
+
+
 
 class ActionGate:
     """Choose commit / ask / stop / escalate by expected loss,

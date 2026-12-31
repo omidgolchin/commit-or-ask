@@ -53,6 +53,24 @@ class CascadeDecision:
     threshold: float
     caveat: str = CASCADE_CAVEAT
 
+    def as_decision(self):
+        """Spine Decision: defer maps to escalate (to the
+        expensive model), stated in provenance."""
+        from .spine import as_decision
+        return as_decision(
+            "escalate" if self.action == "defer" else self.action,
+            choice=self.choice, confidence=self.confidence,
+            threshold=self.threshold,
+            reason=("defer to expensive model" if
+                    self.action == "defer" else
+                    "cheap model commits"),
+            guarantee="point_estimate", door="cascade",
+            native_action=self.action)
+
+    @property
+    def decision(self):
+        return self.as_decision()
+
 
 def _choice(scores):
     vals = list(scores)

@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+- Coherent spine (`spine.py`, guide `docs/spine.md`): one
+  `Case` schema (id/candidates/scores/gold/group/per-case
+  costs/route/score_type/metadata) with adapters from scalar
+  logs, top-k, AdapterResult and candidate logs; one
+  `Decision` type (commit/ask/stop/escalate, reason, price,
+  guarantee, provenance) returned by `Gate.decide` and wrapped
+  by action/cascade/regression/set-valued decisions
+  (`.as_decision()`); one priced `threshold_sweep`/
+  `best_threshold` with per-case costs (core Gate fit/evaluate
+  accept `error_costs`/`ask_costs`, caller units flagged);
+  one `calibration_race`; one `EarnedBar` vocabulary for
+  earned-or-abstain verdicts (door defaults unchanged); one
+  `priced_queue` (expected loss per reviewer minute, minute/
+  case capacity, random-prefix audit slice) underneath the
+  partial/audit/teams queues behind existing signatures;
+  fitted-gate persistence (`Gate.to_json`/`from_json`,
+  thresholds/calibration/costs/version) with shadow-to-live
+  recipe. Existing door APIs unchanged; contract tests in
+  `tests/test_spine.py`.
+
 ## 0.7.0 — 2026-12-30
 - Fresh-context checker fixes (2026-12-30): shared bootstrap
   core (`_core.py`: validation + percentile bootstrap helpers;

@@ -6,6 +6,7 @@ point.
 
 ## Core
 
+- [spine.md](spine.md) — one case, one decision, one queue underneath the doors; persistence and shadow-to-live.
 - [usage.md](usage.md) — first run, partial use, doors, calibration
   discipline, deployment path.
 - [audit.md](audit.md) — audit the incumbent constant on a scalar

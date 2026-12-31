@@ -44,8 +44,11 @@ def test_name_access_loads_only_its_submodule():
         "from commit_or_ask import Gate\n"
         "print(sorted(m for m in sys.modules "
         "if m.startswith('commit_or_ask.')))")
-    # gate + shared _core only: no door submodule rides along.
-    assert out == "['commit_or_ask._core', 'commit_or_ask.gate']"
+    # gate + shared _core/spine only: no door submodule rides
+    # along (spine is core underneath the doors, 2026-12-31).
+    assert out == ("['commit_or_ask._core', "
+                   "'commit_or_ask.gate', "
+                   "'commit_or_ask.spine']")
 
 
 def test_submodule_attribute_access_is_lazy():

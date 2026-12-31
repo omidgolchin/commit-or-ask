@@ -542,3 +542,79 @@ Per-candidate log schema, CSV/JSONL roundtrip (rank order), detection grouping w
 
 ### `translate_threshold(value, semantics)` / `threshold_semantics_table()`
 Guarantee boundary per semantics; confidence cut returns implied max error:ask price ratio.
+
+## `spine`
+
+One case, one decision, one queue underneath the doors; see [spine.md](spine.md).
+
+### `Case(id: object = None, candidates: tuple = (), scores: tuple = (), gold: object = None, group: object = None, error_cost: object = None, ask_cost: object = None, route: object = None, score_type: object = None, metadata: dict = <factory>) -> None`
+
+One case in the one schema every door can read.
+
+### `Decision(action: str, choice: object = None, confidence: object = None, threshold: object = None, label: object = None, reason: object = None, price: object = None, guarantee: object = None, provenance: dict = <factory>, case_id: object = None) -> None`
+
+The one decision record every door returns or wraps.
+
+### `EarnedBar(statistic_name: str = 'auroc', min_statistic: float = 0.55, min_each: int = 30, max_ece: object = None) -> None`
+
+One earned-or-abstain bar, every knob named.
+
+### `as_decision(action, *, choice=None, confidence=None, threshold=None, label=None, reason=None, price=None, guarantee=None, door=None, case_id=None, **provenance)`
+
+Wrap a door's native result fields in the one Decision.
+
+### `best_threshold(confidences, correct, error_costs=None, ask_costs=None, answer_reliability=1.0)`
+
+Loss-minimising threshold from threshold_sweep.
+
+### `calibration_race(probs, gold, methods=None, n_folds=5, seed=0, min_improvement=0.0001)`
+
+The one recalibrator race: identity/Platt/beta/isotonic
+
+### `case_from_row(row, route=None)`
+
+One log row (dict) -> Case, across the existing shapes.
+
+### `cases_from_adapter_result(result, route=None)`
+
+AdapterResult (cases, gold, labels, groups, .case_ids)
+
+### `cases_from_candidate_log(source, route=None)`
+
+Candidate-log rows/path (teams schema) -> list[Case],
+
+### `cases_from_rows(rows, route=None)`
+
+Existing log rows -> list[Case] (see case_from_row).
+
+### `cases_to_arrays(cases)`
+
+list[Case] -> (score lists, gold, labels, groups, ids),
+
+### `earned_verdict(statistic, bar=None, n_correct=None, n_wrong=None, ece=None)`
+
+Earned or abstain, with the reason named.
+
+### `gate_from_dict(data)`
+
+gate_to_dict output (or its JSON) -> fitted Gate.
+
+### `gate_from_json(text)`
+
+
+
+### `gate_to_dict(gate)`
+
+Fitted Gate -> plain JSON-able dict.
+
+### `gate_to_json(gate, **kwargs)`
+
+
+
+### `priced_queue(rows, capacity_minutes=None, capacity_cases=None, audit_share=0.1, seed=0, review_reliability=1.0, default_minutes=1.0, return_unused_audit=True)`
+
+The one queue: expected loss avoided per reviewer minute.
+
+### `threshold_sweep(confidences, correct, error_costs=None, ask_costs=None, answer_reliability=1.0)`
+
+The one priced threshold sweep, per-case costs included.

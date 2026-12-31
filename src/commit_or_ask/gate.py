@@ -25,6 +25,8 @@ from dataclasses import dataclass
 
 # Shared validation/bootstrap core; re-exported here so existing
 # ``from .gate import _validate_n_boot`` imports keep working.
+from .spine import Decision  # noqa: F401  (canonical, re-exported)
+from .spine import best_threshold as _spine_best_threshold
 from ._core import (  # noqa: F401
     _AGGREGATED_BOOTSTRAP_MIN_UNITS,
     _aggregated_bootstrap_cis,
@@ -525,14 +527,12 @@ def confidence(scores, signal="margin", score_type="logits"):
     return _confidence_from_signals(signals(scores, score_type), signal)
 
 
-@dataclass
-class Decision:
-    """Result of Gate.decide: action, top choice, confidence, threshold."""
-    action: str        # "commit" or "ask"
-    choice: int        # index of the top candidate
-    confidence: float  # value of the gate signal for this case
-    threshold: float   # threshold it was compared against
-    label: object = None  # candidate label, if labels were passed
+# Decision lives in spine.py: the one decision record every
+# door returns or wraps (action commit/ask/stop/escalate,
+# reason, price, guarantee, provenance). Re-exported here so
+# ``from .gate import Decision`` and positional construction
+# Decision(action, choice, confidence, threshold, label)
+# keep working exactly as before.
 
 
 class Gate:
@@ -627,7 +627,7 @@ class Gate:
 
     def fit(self, cases, gold, cost_ratios=None, ask_budget=None,
             selective_risk_ceiling=None, wrong_commit_ceiling=None,
-            top_k=None):
+            top_k=None, error_costs=None, ask_costs=None):
         """Pick thresholds on calibration cases. Three doors in:
 
         price:  cost_ratios grid (primary cost_ratio always included);
@@ -676,6 +676,16 @@ class Gate:
         top pick's wrongness is recorded. Out-of-range or label-string
         gold is an error.
 
+        error_costs/ask_costs: per-case prices aligned with cases
+        (None entries fall back to cost_ratio / 1). The priced
+        door then minimises mean loss in the caller's units via
+        the shared spine sweep -- a confident case whose error
+        costs 100 moves the threshold more than a borderline
+        case whose error costs 2. Extra cost_ratios rescale
+        error_costs by ratio/primary. threshold_info loss fields
+        are in caller units and flagged per_case_costs=True;
+        budget/ceiling doors are unchanged (rate/risk targets).
+
         Refit replaces all thresholds: thresholds from a previous
         fit (including named ones not refitted this time) are
         cleared first, and a failed fit leaves the gate unfitted
@@ -689,6 +699,15 @@ class Gate:
         cases = list(cases)
         gold = list(gold)
         _check_aligned(("cases", cases), ("gold", gold))
+        per_case_costs = error_costs is not None or ask_costs is not None
+        if error_costs is not None:
+            error_costs = list(error_costs)
+            if len(error_costs) != len(cases):
+                raise ValueError("error_costs must align with cases")
+        if ask_costs is not None:
+            ask_costs = list(ask_costs)
+            if len(ask_costs) != len(cases):
+                raise ValueError("ask_costs must align with cases")
         ratios = {_validate_cost_ratio(r, "cost_ratios entry")
                   for r in (cost_ratios or [])}
         ratios.add(self.cost_ratio)
@@ -720,6 +739,7 @@ class Gate:
             "cost_ratio": self.cost_ratio,
             "answer_reliability": self.answer_reliability,
             "top_k": self.top_k,
+            "per_case_costs": per_case_costs,
         }
         error_rate = sum(1 for _, c in rows if not c) / len(rows)
         disc_auroc = _auroc_rows(rows)
@@ -733,13 +753,58 @@ class Gate:
         # One sorted-groups sweep shared by every door: each
         # ratio/budget/ceiling used to re-sort all rows.
         groups = _sorted_groups(rows)
+        known_costs = None
+        self._fit_known_costs = None
+        if per_case_costs:
+            known_idx = [i for i, (_, c) in enumerate(all_rows)
+                         if c is not None]
+            known_costs = (
+                [(error_costs[i] if error_costs is not None
+                  and error_costs[i] is not None
+                  else self.cost_ratio) for i in known_idx],
+                [(ask_costs[i] if ask_costs is not None
+                  and ask_costs[i] is not None else 1.0)
+                 for i in known_idx])
+            self._fit_known_costs = known_costs
         for ratio in sorted(ratios):
-            threshold = _best_threshold_rows(
-                rows, ratio, self.answer_reliability,
-                groups=groups)
+            sweep_row = None
+            if per_case_costs:
+                scale = ratio / self.cost_ratio
+                sweep_row = _spine_best_threshold(
+                    [c for c, _ in rows], [ok for _, ok in rows],
+                    error_costs=[e * scale
+                                 for e in known_costs[0]],
+                    ask_costs=known_costs[1],
+                    answer_reliability=self.answer_reliability)
+                threshold = sweep_row["threshold"]
+            else:
+                threshold = _best_threshold_rows(
+                    rows, ratio, self.answer_reliability,
+                    groups=groups)
             self.thresholds[ratio] = threshold
             info = _summarise(rows, threshold, ratio, error_rate,
                               self.answer_reliability)
+            if sweep_row is not None:
+                always = sum(e * scale for e, (_, ok) in
+                             zip(known_costs[0], rows)
+                             if not ok) / len(rows)
+                ask_all = sum(
+                    ask + (1.0 - self.answer_reliability)
+                    * e * scale
+                    for e, ask in zip(known_costs[0],
+                                      known_costs[1])
+                    ) / len(rows)
+                info.update({
+                    "per_case_costs": True,
+                    "gate_loss": sweep_row["loss"],
+                    "always_commit_loss": always,
+                    "always_ask_loss": ask_all,
+                    "random_gate_loss": (
+                        sweep_row["ask_rate"] * ask_all
+                        + (1 - sweep_row["ask_rate"]) * always),
+                    "delta_L": sweep_row["loss"] - always,
+                    "loss_units": "caller units (per-case costs)",
+                })
             info.update({
                 "kind": "price",
                 "cost_ratio": ratio,
@@ -788,6 +853,29 @@ class Gate:
         error_rate = sum(1 for _, c in rows if not c) / len(rows)
         info = _summarise(rows, threshold, self.cost_ratio, error_rate,
                           self.answer_reliability)
+        known_costs = getattr(self, "_fit_known_costs", None)
+        if known_costs is not None:
+            gate_loss = always = ask_all = 0.0
+            for (conf, correct), err, ask in zip(
+                    rows, known_costs[0], known_costs[1]):
+                ask_loss = ask + (1.0
+                                  - self.answer_reliability) * err
+                ask_all += ask_loss
+                always += 0.0 if correct else err
+                gate_loss += ask_loss if conf < threshold else (
+                    0.0 if correct else err)
+            n = len(rows)
+            info.update({
+                "per_case_costs": True,
+                "loss_units": "caller units (per-case costs)",
+                "gate_loss": gate_loss / n,
+                "always_commit_loss": always / n,
+                "always_ask_loss": ask_all / n,
+                "delta_L": (gate_loss - always) / n,
+                "random_gate_loss": (
+                    info["ask_rate"] * ask_all / n
+                    + (1 - info["ask_rate"]) * always / n),
+            })
         if kind == "ask_budget":
             feasible = info["ask_rate"] <= target + 1e-12
         elif kind == "selective_risk_ceiling":
@@ -828,7 +916,8 @@ class Gate:
     # -- deciding --------------------------------------------------------
 
     def decide(self, scores, labels=None, cost_ratio=None,
-               threshold_name=None):
+               threshold_name=None, case_id=None,
+               error_cost=None, ask_cost=None):
         """Commit or ask for one case; returns a Decision.
 
         By default uses the priced threshold for cost_ratio (the
@@ -871,7 +960,26 @@ class Gate:
             values, self.signal, self.score_type)
         action = "commit" if conf >= threshold else "ask"
         label = labels[choice] if labels is not None else None
-        return Decision(action, choice, conf, threshold, label)
+        ratio = (error_cost / ask_cost
+                 if error_cost is not None and ask_cost
+                 else self.cost_ratio)
+        return Decision(
+            action, choice, conf, threshold, label,
+            reason=("confidence %g >= threshold %g"
+                    % (conf, threshold) if action == "commit"
+                    else "confidence %g < threshold %g"
+                    % (conf, threshold)),
+            price=(ask_cost if action == "ask"
+                   and ask_cost is not None else
+                   1.0 if action == "ask" else None),
+            guarantee="point_estimate", signal=self.signal,
+            provenance={"door": "gate", "signal": self.signal,
+                        "score_type": self.score_type,
+                        "cost_ratio": ratio,
+                        "threshold_name": threshold_name,
+                        "per_case_costs": error_cost is not None
+                        or ask_cost is not None},
+            case_id=case_id)
 
     def decide_many(self, cases, labels=None, cost_ratio=None,
                     threshold_name=None):
@@ -887,6 +995,56 @@ class Gate:
                             cost_ratio=cost_ratio,
                             threshold_name=threshold_name)
                 for scores, case_labels in zip(cases, per_case)]
+
+    def fit_cases(self, cases, **kwargs):
+        """Fit from spine Cases: scores/gold/per-case costs in
+        one schema. Explicit error_costs/ask_costs kwargs win."""
+        from .spine import case_from_row
+        cases = [case_from_row(c) for c in cases]
+        kwargs.setdefault(
+            "error_costs",
+            [c.error_cost for c in cases]
+            if any(c.error_cost is not None for c in cases)
+            else None)
+        kwargs.setdefault(
+            "ask_costs",
+            [c.ask_cost for c in cases]
+            if any(c.ask_cost is not None for c in cases)
+            else None)
+        return self.fit([list(c.scores) for c in cases],
+                        [c.gold for c in cases], **kwargs)
+
+    def decide_case(self, case, **kwargs):
+        """Decide one spine Case; decision carries its id and
+        per-case prices."""
+        from .spine import case_from_row
+        case = case_from_row(case)
+        kwargs.setdefault("case_id", case.id)
+        kwargs.setdefault("error_cost", case.error_cost)
+        kwargs.setdefault("ask_cost", case.ask_cost)
+        labels = list(case.candidates) or None
+        return self.decide(list(case.scores), labels=labels,
+                           **kwargs)
+
+    def to_dict(self):
+        """Serialise fitted gate (see spine.gate_to_dict)."""
+        from .spine import gate_to_dict
+        return gate_to_dict(self)
+
+    def to_json(self, **kwargs):
+        from .spine import gate_to_json
+        return gate_to_json(self, **kwargs)
+
+    @classmethod
+    def from_dict(cls, data):
+        """Load a gate saved by to_dict/to_json."""
+        from .spine import gate_from_dict
+        return gate_from_dict(data)
+
+    @classmethod
+    def from_json(cls, text):
+        from .spine import gate_from_json
+        return gate_from_json(text)
 
     def clarify(self, scores, labels=None):
         """The question to ask for this case: top two candidates."""
@@ -984,34 +1142,19 @@ def _sorted_groups(rows):
 
 def _best_threshold_rows(rows, cost_ratio, answer_reliability=1.0,
                          groups=None):
-    """Loss-minimising threshold, O(n log n) prefix sweep.
+    """Loss-minimising threshold via the one spine sweep.
 
-    Candidates are every observed confidence (ask is conf <
-    threshold, so a tied group commits together), just below the
-    minimum (always commit) and inf (always ask). On ties the
-    lower threshold wins: fewer asks for the same loss.
+    Uniform prices are the per-case sweep's special case
+    (error_cost=cost_ratio, ask_cost=1); candidates and tie
+    rule (lower threshold / fewer asks) are the spine's.
+    ``groups`` accepted for call-site compatibility; the
+    sweep sorts once itself.
     """
-    ask = _ask_loss(cost_ratio, answer_reliability)
-    n = len(rows)
-    if groups is None:
-        groups = _sorted_groups(rows)
-    wrong_committed = sum(wrong for _, _, wrong in groups)
-    asked = 0
-    # Candidate below the minimum: nobody asks.
-    best_threshold = groups[0][0] - 1e-9
-    best_loss = cost_ratio * wrong_committed / n
-    for conf, count, wrong in groups:
-        # Candidate conf: groups below conf ask, this group commits.
-        loss = (ask * asked
-                + cost_ratio * wrong_committed) / n
-        if loss < best_loss - 1e-12:
-            best_threshold, best_loss = conf, loss
-        asked += count
-        wrong_committed -= wrong
-    # Candidate inf: everybody asks.
-    if ask < best_loss - 1e-12:
-        best_threshold = float("inf")
-    return best_threshold
+    return _spine_best_threshold(
+        [conf for conf, _ in rows],
+        [correct for _, correct in rows],
+        error_costs=cost_ratio, ask_costs=1.0,
+        answer_reliability=answer_reliability)["threshold"]
 
 
 def _budget_threshold(rows, ask_budget, groups=None):
@@ -1138,7 +1281,8 @@ def _add_degeneracy(info, label, where):
 def evaluate(gate, cases, gold, cost_ratios=None,
              groups=None, n_boot=1000, seed=0, answer_reliability=None,
              threshold_names=None,
-             reliability_sensitivity=(1.0, 0.9, 0.8)):
+             reliability_sensitivity=(1.0, 0.9, 0.8),
+             error_costs=None, ask_costs=None):
     """Evaluate a fitted gate on held-out test cases.
 
     Primary estimand, per cost ratio:
@@ -1192,6 +1336,19 @@ def evaluate(gate, cases, gold, cost_ratios=None,
     cases = list(cases)
     gold = list(gold)
     _check_aligned(("cases", cases), ("gold", gold))
+    per_case_costs = error_costs is not None or ask_costs is not None
+    if error_costs is not None:
+        error_costs = list(error_costs)
+    if ask_costs is not None:
+        ask_costs = list(ask_costs)
+    for name, costs in (("error_costs", error_costs),
+                        ("ask_costs", ask_costs)):
+        if costs is not None:
+            if len(costs) != len(cases):
+                raise ValueError("%s must align with cases" % name)
+            for value in costs:
+                if value is not None:
+                    _validate_price(value, name)
     if groups is not None:
         groups = list(groups)
         if len(groups) != len(cases):
@@ -1218,12 +1375,52 @@ def evaluate(gate, cases, gold, cost_ratios=None,
     if groups is not None:
         groups = [g for g, (_, correct) in zip(groups, all_rows)
                   if correct is not None]
+    known_costs = None
+    if per_case_costs:
+        known_idx = [i for i, (_, c) in enumerate(all_rows)
+                     if c is not None]
+        known_costs = (
+            [(error_costs[i]
+              if error_costs is not None
+              and error_costs[i] is not None
+              else gate.cost_ratio) for i in known_idx],
+            [(ask_costs[i]
+              if ask_costs is not None
+              and ask_costs[i] is not None else 1.0)
+             for i in known_idx])
     error_rate = sum(1 for _, correct in rows if not correct) / len(rows)
     n_groups = len(set(groups)) if groups is not None else None
     # One group cannot be resampled whole (degenerate interval), so
     # the bootstrap falls back to single cases; flag it in the
     # result rather than letting the interval look clustered.
     single_group_fallback = groups is not None and n_groups < 2
+
+    def _per_case_summary(summary, threshold, ratio):
+        if not per_case_costs:
+            return summary
+        scale = ratio / gate.cost_ratio
+        gate_loss = always = ask_all = 0.0
+        for (conf, correct), err, ask in zip(
+                rows, known_costs[0], known_costs[1]):
+            err = err * scale
+            ask_loss = ask + (1.0 - reliability) * err
+            ask_all += ask_loss
+            always += 0.0 if correct else err
+            gate_loss += ask_loss if conf < threshold else (
+                0.0 if correct else err)
+        n = len(rows)
+        summary.update({
+            "per_case_costs": True,
+            "loss_units": "caller units (per-case costs)",
+            "gate_loss": gate_loss / n,
+            "always_commit_loss": always / n,
+            "always_ask_loss": ask_all / n,
+            "delta_L": (gate_loss - always) / n,
+            "random_gate_loss": (
+                summary["ask_rate"] * ask_all / n
+                + (1 - summary["ask_rate"]) * always / n),
+        })
+        return summary
 
     results = {}
     bootstrap_jobs = []  # (summary, threshold, ratio)
@@ -1235,8 +1432,9 @@ def evaluate(gate, cases, gold, cost_ratios=None,
                 "fitted ratios: %s"
                 % (ratio, sorted(gate.thresholds) or "none"))
         threshold = gate.thresholds[ratio]
-        summary = _summarise(rows, threshold, ratio, error_rate,
-                             reliability)
+        summary = _per_case_summary(
+            _summarise(rows, threshold, ratio, error_rate,
+                       reliability), threshold, ratio)
         _add_degeneracy(summary, "cost ratio %g" % ratio, "test")
         bootstrap_jobs.append((summary, threshold, ratio))
         results[ratio] = summary
@@ -1249,8 +1447,10 @@ def evaluate(gate, cases, gold, cost_ratios=None,
                 "fitted names: %s"
                 % (name, sorted(gate.named_thresholds) or "none"))
         threshold = gate.named_thresholds[name]
-        summary = _summarise(rows, threshold, gate.cost_ratio,
-                             error_rate, reliability)
+        summary = _per_case_summary(
+            _summarise(rows, threshold, gate.cost_ratio,
+                       error_rate, reliability),
+            threshold, gate.cost_ratio)
         _add_degeneracy(summary, name, "test")
         bootstrap_jobs.append((summary, threshold,
                                gate.cost_ratio))
@@ -1266,7 +1466,9 @@ def evaluate(gate, cases, gold, cost_ratios=None,
     # did: same seed per row), drawn once in blocks instead of
     # once per row -- drawing dominated evaluate() at scale.
     cis = _bootstrap_deltas(rows, bootstrap_jobs, groups, n_boot,
-                            seed, reliability)
+                            seed, reliability,
+                            known_costs=known_costs,
+                            primary_ratio=gate.cost_ratio)
     for (summary, _threshold, _ratio), ci in zip(bootstrap_jobs,
                                                  cis):
         summary["delta_L_ci"] = ci
@@ -1284,6 +1486,23 @@ def evaluate(gate, cases, gold, cost_ratios=None,
             for value in seen:
                 row = _summarise(rows, primary_threshold,
                                  gate.cost_ratio, error_rate, value)
+                if per_case_costs:
+                    gate_loss = always = 0.0
+                    for (conf, correct), err, ask in zip(
+                            rows, known_costs[0],
+                            known_costs[1]):
+                        ask_loss = ask + (1.0 - value) * err
+                        always += 0.0 if correct else err
+                        gate_loss += ask_loss \
+                            if conf < primary_threshold else (
+                                0.0 if correct else err)
+                    row = dict(row,
+                               gate_loss=gate_loss / len(rows),
+                               always_commit_loss=always
+                               / len(rows),
+                               delta_L=(gate_loss - always)
+                               / len(rows),
+                               per_case_costs=True)
                 sensitivity.append({
                     "answer_reliability": value,
                     "cost_ratio": gate.cost_ratio,
@@ -1296,6 +1515,7 @@ def evaluate(gate, cases, gold, cost_ratios=None,
                     "asks_per_100": row["asks_per_100"],
                     "wrong_commits_per_100":
                         row["wrong_commits_per_100"],
+                    "per_case_costs": per_case_costs,
                 })
 
     return {
@@ -1377,10 +1597,22 @@ def _bootstrap_units(rows, groups):
     return list(by_group.values())
 
 
-def _case_deltas(rows, threshold, cost_ratio, answer_reliability):
+def _case_deltas(rows, threshold, cost_ratio, answer_reliability,
+                 known_costs=None, primary_ratio=None):
     """Per-case delta_L contribution: gate loss - always-commit."""
-    ask = _ask_loss(cost_ratio, answer_reliability)
     out = []
+    if known_costs is not None:
+        scale = cost_ratio / (primary_ratio or cost_ratio)
+        for (conf, correct), err, ask in zip(
+                rows, known_costs[0], known_costs[1]):
+            err = err * scale
+            ask_loss = ask + (1.0 - answer_reliability) * err
+            gate = ask_loss if conf < threshold else (
+                0.0 if correct else err)
+            always = 0.0 if correct else err
+            out.append(gate - always)
+        return out
+    ask = _ask_loss(cost_ratio, answer_reliability)
     for conf, correct in rows:
         gate = ask if conf < threshold else (
             0.0 if correct else cost_ratio)
@@ -1401,7 +1633,8 @@ def _bootstrap_delta(rows, threshold, cost_ratio, groups, n_boot, seed,
 
 
 def _bootstrap_deltas(rows, jobs, groups, n_boot, seed,
-                      answer_reliability=1.0):
+                      answer_reliability=1.0, known_costs=None,
+                      primary_ratio=None):
     """delta_L CIs for several (summary, threshold, ratio) jobs.
 
     One shared resample sequence for every job, drawn in
@@ -1418,7 +1651,9 @@ def _bootstrap_deltas(rows, jobs, groups, n_boot, seed,
     counts = None
     for _summary, threshold, ratio in jobs:
         deltas = _case_deltas(rows, threshold, ratio,
-                              answer_reliability)
+                              answer_reliability,
+                              known_costs=known_costs,
+                              primary_ratio=primary_ratio)
         sums, job_counts = _unit_aggregates(deltas, groups)
         aggregates.append(sums)
         counts = job_counts
@@ -1573,8 +1808,11 @@ def score_discrimination_check(cases, gold, signal="margin",
         k = max(1, len(ordered) // 4)
         confident_error = (sum(1 for _, c in ordered[:k] if not c)
                            / k)
+    from .spine import EarnedBar
     return {
         "verdict": "earned" if earned else "abstain",
+        "bar": EarnedBar("auroc", min_auroc, min_each).verdict(
+            value, n_correct=n_right, n_wrong=n_wrong)["bar"],
         "auroc": value,
         "min_auroc": min_auroc,
         "n_known": len(rows),
