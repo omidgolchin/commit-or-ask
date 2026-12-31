@@ -151,9 +151,12 @@ before choosing; full condition map, results and limits in
 
 ## Limits
 Ceilings and budgets are calibration point estimates with no
-finite-sample guarantee held-out (contrast Geifman & El-Yaniv's
-SGR, conformal risk control, Learn-then-Test, and KnowNo's
-conditions — README "Honest limits and the guarantee boundary").
+finite-sample guarantee held-out. For a certified ceiling on
+a named error metric use `certified_threshold` /
+`crc_threshold` (docs/assurance.md; total priced loss is
+non-monotone and refused, assumptions stated on the result).
+Contrast Geifman & El-Yaniv's SGR and KnowNo's conditions —
+README "Honest limits and the guarantee boundary".
 See that section before believing a number:
 the gate is only as good as the signal's ranking of errors,
 thresholds do not transfer under shift, asking resolves a

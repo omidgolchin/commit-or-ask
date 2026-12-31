@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+- Assurance bundle (2026-12-30, lit-review first bundle,
+  `experiments/assurance-2026-12-30/`, guide
+  `docs/assurance.md`): `certified_threshold`
+  (Learn-then-Test style: pre-specified grid, exact binomial
+  p-values, fixed-sequence/Holm, cheapest-ask certified
+  threshold, named high-probability guarantee, insurance
+  extra ask rate vs point-estimate ceiling, nothing-certified
+  fallback); `crc_threshold` (conformal-risk-control
+  expectation ceiling, wrong-commit loss only; selective
+  risk and total priced loss refused as ratio/non-monotone);
+  `recalibrate`/`apply_recalibrator` (Platt/beta/isotonic
+  raced against identity, do-no-harm cross-validated
+  log-loss); `aurc_report` (AURC/excess-AURC, tie-averaged);
+  `sensitivity_curves` (refit delta_L over cost ratio x
+  answer reliability, interpolated break-evens) and
+  `break_even_prices` (exact frozen-threshold crossings).
+  Validation: guarantee coverage simulation (LTT violation
+  3.2% at delta=10%, point ceiling 60.2%; CRC mean true
+  rate 0.0096 <= alpha 0.01; selective n=500 certified
+  nothing, n=5000 amendment 0 violations) and BANKING77/
+  AG News/FEVER (selective alpha=0.02 certified nothing on
+  all three -- negative kept; wrong-commit alpha=0.01
+  certified all three, held-out inside alpha; recalibrator
+  held-out wins AG News/FEVER, BANKING77 CV winner slightly
+  worse than identity held-out).
+
 ## 0.6.0 — 2026-12-30
 - Weak-section narrowings (2026-12-30,
   `experiments/narrowing-2026-12-30/`): sequential damage term

@@ -1,0 +1,264 @@
+{
+  "coverage_simulation": {
+    "wrong_commit_rate": {
+      "alpha": 0.01,
+      "delta": 0.1,
+      "reps": 2000,
+      "n": 500,
+      "violations": 64,
+      "violation_rate": 0.032,
+      "violation_rate_mc_se": 0.0039354796403996304,
+      "none_certified": 0,
+      "mean_ask_rate_chosen": 0.881497,
+      "mean_insurance_extra_ask_rate": 0.1046,
+      "point_estimate_violation_rate": 0.6015
+    },
+    "selective_risk": {
+      "alpha": 0.05,
+      "delta": 0.1,
+      "reps": 2000,
+      "n": 500,
+      "violations": 0,
+      "violation_rate": 0.0,
+      "violation_rate_mc_se": 0.0,
+      "none_certified": 2000,
+      "mean_ask_rate_chosen": null,
+      "mean_insurance_extra_ask_rate": null,
+      "point_estimate_violation_rate": 0.5755
+    },
+    "selective_risk_n5000_amendment": {
+      "alpha": 0.05,
+      "delta": 0.1,
+      "reps": 500,
+      "n": 5000,
+      "violations": 0,
+      "violation_rate": 0.0,
+      "none_certified": 101,
+      "mean_ask_rate_chosen": 0.8902796992481203
+    },
+    "crc_wrong_commit_rate": {
+      "alpha": 0.01,
+      "reps": 2000,
+      "n": 500,
+      "mean_true_rate": 0.009580747499999999,
+      "mean_true_rate_mc_se": 0.00010056650652610096,
+      "mean_ask_rate_chosen": 0.801625
+    }
+  },
+  "real_sources": [
+    {
+      "dataset": "BANKING77",
+      "n_calibration": 1540,
+      "n_test": 1540,
+      "certified_selective_risk": {
+        "alpha": 0.02,
+        "chosen_threshold": null,
+        "only_always_ask": true,
+        "insurance_extra_ask_rate": null,
+        "point_estimate_threshold": 0.9132637981539378
+      },
+      "certified_wrong_commit_rate": {
+        "alpha": 0.01,
+        "chosen_threshold": 0.95,
+        "only_always_ask": false,
+        "insurance_extra_ask_rate": 0.06493506493506496,
+        "point_estimate_threshold": 0.9088637238163989,
+        "calibration": {
+          "ask_rate": 0.5902597402597403,
+          "wrong_commit_rate": 0.005844155844155844,
+          "selective_risk": 0.014263074484944533
+        },
+        "held_out": {
+          "ask_rate": 0.5902597402597403,
+          "wrong_commit_rate": 0.003896103896103896,
+          "selective_risk": 0.009508716323296355,
+          "committed": 631
+        }
+      },
+      "crc_wrong_commit_rate": {
+        "alpha": 0.01,
+        "chosen_threshold": 0.92,
+        "only_always_ask": false,
+        "held_out": {
+          "ask_rate": 0.5376623376623377,
+          "wrong_commit_rate": 0.004545454545454545,
+          "selective_risk": 0.009831460674157303,
+          "committed": 712
+        }
+      },
+      "recalibrate": {
+        "chosen": "beta",
+        "cv_logloss": {
+          "identity": 0.33054763511671276,
+          "platt": 0.32956131156288226,
+          "beta": 0.32924412747965803,
+          "isotonic": 0.37683796451723045
+        },
+        "held_out_logloss_identity": 0.3262523718869201,
+        "held_out_logloss_chosen": 0.3269558559914251
+      },
+      "aurc": {
+        "aurc": 0.04793704217974925,
+        "oracle_aurc": 0.02126091341283027,
+        "excess_aurc": 0.02667612876691898,
+        "aurc_random": 0.1987012987012987,
+        "error_rate": 0.1987012987012987,
+        "auroc": 0.8816498236247498,
+        "n": 1540,
+        "signal": "margin",
+        "definition": "mean selective risk over coverage i/n, most-confident first, ties averaged over random tie-breaking; excess over oracle ordering"
+      },
+      "sensitivity": {
+        "break_even_cost_ratios_at_reliability_1": [
+          1.0218971486541166
+        ],
+        "break_even_reliabilities_at_cost_ratio_20": [],
+        "delta_L_cost20_rel1": -3.3155844155844156
+      }
+    },
+    {
+      "dataset": "AG News",
+      "n_calibration": 3800,
+      "n_test": 3800,
+      "certified_selective_risk": {
+        "alpha": 0.02,
+        "chosen_threshold": null,
+        "only_always_ask": true,
+        "insurance_extra_ask_rate": null,
+        "point_estimate_threshold": "inf"
+      },
+      "certified_wrong_commit_rate": {
+        "alpha": 0.01,
+        "chosen_threshold": 1.0,
+        "only_always_ask": false,
+        "insurance_extra_ask_rate": 0.21631578947368413,
+        "point_estimate_threshold": 0.9999999999628689,
+        "calibration": {
+          "ask_rate": 0.876578947368421,
+          "wrong_commit_rate": 0.0044736842105263155,
+          "selective_risk": 0.03624733475479744
+        },
+        "held_out": {
+          "ask_rate": 0.8752631578947369,
+          "wrong_commit_rate": 0.002105263157894737,
+          "selective_risk": 0.016877637130801686,
+          "committed": 474
+        }
+      },
+      "crc_wrong_commit_rate": {
+        "alpha": 0.01,
+        "chosen_threshold": 1.0,
+        "only_always_ask": false,
+        "held_out": {
+          "ask_rate": 0.8752631578947369,
+          "wrong_commit_rate": 0.002105263157894737,
+          "selective_risk": 0.016877637130801686,
+          "committed": 474
+        }
+      },
+      "recalibrate": {
+        "chosen": "beta",
+        "cv_logloss": {
+          "identity": 1.1017431131809945,
+          "platt": 0.3009012787384055,
+          "beta": 0.3007907555655073,
+          "isotonic": 0.30760381052589003
+        },
+        "held_out_logloss_identity": 0.9088361920913315,
+        "held_out_logloss_chosen": 0.28527276613935
+      },
+      "aurc": {
+        "aurc": 0.03529321487677572,
+        "oracle_aurc": 0.006928997227491479,
+        "excess_aurc": 0.028364217649284238,
+        "aurc_random": 0.11526315789473685,
+        "error_rate": 0.11526315789473685,
+        "auroc": 0.8295120864673398,
+        "n": 3800,
+        "signal": "margin",
+        "definition": "mean selective risk over coverage i/n, most-confident first, ties averaged over random tie-breaking; excess over oracle ordering"
+      },
+      "sensitivity": {
+        "break_even_cost_ratios_at_reliability_1": [
+          2.030419820433353
+        ],
+        "break_even_reliabilities_at_cost_ratio_20": [
+          0.6106274731486715
+        ],
+        "delta_L_cost20_rel1": -1.5557894736842106
+      }
+    },
+    {
+      "dataset": "FEVER claim-only",
+      "n_calibration": 500,
+      "n_test": 500,
+      "certified_selective_risk": {
+        "alpha": 0.02,
+        "chosen_threshold": null,
+        "only_always_ask": true,
+        "insurance_extra_ask_rate": null,
+        "point_estimate_threshold": 0.9797355316717818
+      },
+      "certified_wrong_commit_rate": {
+        "alpha": 0.01,
+        "chosen_threshold": 0.97,
+        "only_always_ask": false,
+        "insurance_extra_ask_rate": 0.04200000000000004,
+        "point_estimate_threshold": 0.9120522358039025,
+        "calibration": {
+          "ask_rate": 0.988,
+          "wrong_commit_rate": 0.002,
+          "selective_risk": 0.16666666666666666
+        },
+        "held_out": {
+          "ask_rate": 0.984,
+          "wrong_commit_rate": 0.004,
+          "selective_risk": 0.25,
+          "committed": 8
+        }
+      },
+      "crc_wrong_commit_rate": {
+        "alpha": 0.01,
+        "chosen_threshold": 0.93,
+        "only_always_ask": false,
+        "held_out": {
+          "ask_rate": 0.968,
+          "wrong_commit_rate": 0.008,
+          "selective_risk": 0.25,
+          "committed": 16
+        }
+      },
+      "recalibrate": {
+        "chosen": "platt",
+        "cv_logloss": {
+          "identity": 0.8099806238646783,
+          "platt": 0.6712461185189651,
+          "beta": 0.6716604086388238,
+          "isotonic": 0.8039104067695237
+        },
+        "held_out_logloss_identity": 0.9159242508661082,
+        "held_out_logloss_chosen": 0.6792783977285813
+      },
+      "aurc": {
+        "aurc": 0.5255359224490197,
+        "oracle_aurc": 0.22325377326506055,
+        "excess_aurc": 0.3022821491839591,
+        "aurc_random": 0.588,
+        "error_rate": 0.588,
+        "auroc": 0.5434911828809194,
+        "n": 500,
+        "signal": "margin",
+        "definition": "mean selective risk over coverage i/n, most-confident first, ties averaged over random tie-breaking; excess over oracle ordering"
+      },
+      "sensitivity": {
+        "break_even_cost_ratios_at_reliability_1": [
+          1.0081880126197191
+        ],
+        "break_even_reliabilities_at_cost_ratio_20": [
+          0.4103190767141888
+        ],
+        "delta_L_cost20_rel1": -10.692
+      }
+    }
+  ]
+}

@@ -159,6 +159,15 @@ _LAZY = {
     "PACING_CAVEAT": "pacing", "PACING_STRATEGIES": "pacing",
     "PacingCase": "pacing", "evaluate_pacing": "pacing",
     "pacing_plan": "pacing",
+    # assurance.py
+    "ASSURANCE_CAVEAT": "assurance",
+    "apply_recalibrator": "assurance",
+    "aurc_report": "assurance",
+    "break_even_prices": "assurance",
+    "certified_threshold": "assurance",
+    "crc_threshold": "assurance",
+    "recalibrate": "assurance",
+    "sensitivity_curves": "assurance",
 }
 
 _SUBMODULES = frozenset(_LAZY.values()) | {"cli"}
@@ -240,6 +249,9 @@ __all__ = [
     "REGRESSION_MIN_SPEARMAN",
     "PACING_CAVEAT", "PACING_STRATEGIES", "PacingCase",
     "evaluate_pacing", "pacing_plan",
+    "ASSURANCE_CAVEAT", "apply_recalibrator", "aurc_report",
+    "break_even_prices", "certified_threshold", "crc_threshold",
+    "recalibrate", "sensitivity_curves",
 ]
 
 # For type checkers and editors only; never imported at runtime,
@@ -337,4 +349,9 @@ if TYPE_CHECKING:
         from_conformal_pvalues, from_evaluation_scores,
         from_prediction_intervals, from_prediction_sets,
         from_rejection_mask, modal_query_strategy,
+    )
+    from .assurance import (
+        ASSURANCE_CAVEAT, apply_recalibrator, aurc_report,
+        break_even_prices, certified_threshold, crc_threshold,
+        recalibrate, sensitivity_curves,
     )

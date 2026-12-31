@@ -33,6 +33,7 @@ point.
 - [multisource.md](multisource.md) — two sources disagree.
 - [staleness.md](staleness.md) — aging context, drift diagnosis.
 - [cascade-regression-pacing.md](cascade-regression-pacing.md) — defer-to-model cascade, selective regression, budget pacing.
+- [assurance.md](assurance.md) — certified ceilings (Learn-then-Test / CRC), recalibrator race, AURC, break-even sensitivity.
 - [anomaly.md](anomaly.md) — gamed/suspicious score patterns.
 
 ## Design records (dated snapshots, not current guides)

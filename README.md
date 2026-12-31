@@ -216,8 +216,13 @@ Synthetic numbers showing the measurement, not a promise about any real system.
   conformal coverage for its prediction sets and converts it to a task-completion statement only under its
   conditions (i.i.d. calibration scenarios from the deployment distribution, accurate human help when the
   correct option is in the set, grounded execution succeeding). If you need a certified ceiling, use those
-  methods (MAPIE, incerto, and the conformal literature own that space); this library prices and measures,
-  it does not certify. `shift_check` is how you find out a threshold has gone stale.
+  methods (MAPIE, incerto, and the conformal literature own that space). Since the assurance bundle
+  (unreleased), `certified_threshold` (Learn-then-Test style, high-probability) and `crc_threshold`
+  (conformal-risk-control style, expectation) certify a named error metric -- selective risk or
+  wrong-commit rate -- under stated assumptions, and refuse total priced loss / ΔL, which is
+  non-monotone in the threshold and cannot be certified this way. The budget/target doors above remain
+  point estimates. Guide: [docs/assurance.md](docs/assurance.md). `shift_check` is how you find out a
+  threshold has gone stale.
 - **The curve on your scores is unknown until you run it.** The gate
   is only as good as the signal's ranking of errors. If margin does not predict mistakes, the honest result
   is a flat curve — check the AUROC and the random-gate control before believing ΔL.
@@ -453,6 +458,12 @@ detection-only suspicion, never a security claim, with candidate-count-aware def
   score rows (Ragas/TruLens). Guarantees stay with the producing library; a judge score or
   p-value is not P(correct) until calibrated on human labels. Guide: [docs/interop.md](docs/interop.md);
   example: `examples/interop.py`.
+- **Assurance** — certified ceilings (`certified_threshold`, `crc_threshold`; named guarantee type,
+  insurance ask rate over the point-estimate ceiling, refusals where no certificate exists),
+  recalibrators raced against identity (`recalibrate` / `apply_recalibrator`: Platt/beta/isotonic,
+  do-no-harm cross-validation), threshold-free ranking quality (`aurc_report`, excess AURC), and
+  break-even sensitivity over ask cost and expert accuracy (`sensitivity_curves`,
+  `break_even_prices`). Guide: [docs/assurance.md](docs/assurance.md); example: `examples/assurance.py`.
 - **Cascade / selective regression / pacing** — defer to an expensive model instead of a human
   (compute-priced, expensive error priced, learning-to-defer score adapter); numeric commits
   with asymmetric over/under loss gated on interval width; fixed review budget paced across

@@ -473,3 +473,20 @@ Learning-to-defer score adapter; scores outside [0,1] error.
 Asymmetric loss vs always-commit/ask/random-matched, selective MAE.
 ### `pacing_plan(arrivals, budget, strategy="proportional")` (equal|proportional; reserve removed 2026-12-30, worse than proportional on both real sources) / `evaluate_pacing(cases, budget, cost_ratio=20.0, ...)`
 Offline budget allocation; comparison vs front-loaded and oracle-global.
+
+## `assurance`
+
+Guide: `docs/assurance.md`.
+
+### `certified_threshold(cases, gold, alpha=0.02, delta=0.10, metric='selective_risk', signal='margin', score_type='logits', thresholds=None, correction='auto')`
+Learn-then-Test style certified ceiling: pre-specified grid, exact binomial p-values, fixed-sequence (wrong-commit) / Holm (selective risk), cheapest-ask certified threshold, named high-probability guarantee, insurance extra ask rate; nothing-certified fallback. Total priced loss refused (non-monotone).
+### `crc_threshold(cases, gold, alpha=0.01, metric='wrong_commit_rate', signal='margin', score_type='logits', thresholds=None)`
+Conformal-risk-control expectation ceiling for the monotone wrong-commit loss only; selective risk refused (ratio).
+### `recalibrate(probs, gold, methods=('identity', 'platt', 'beta', 'isotonic'), n_folds=5, seed=0, min_improvement=1e-4)` / `apply_recalibrator(probs, recalibrator)`
+Do-no-harm recalibrator race against identity by cross-validated log-loss; winner refit on all cases.
+### `aurc_report(gate, cases, gold)`
+AURC, oracle AURC, excess AURC, random reference, AUROC; tie-averaged.
+### `sensitivity_curves(calibration_cases, calibration_gold, test_cases, test_gold, signal='margin', score_type='logits', cost_ratios=(...), reliabilities=(...))`
+Refit delta_L grid over cost ratio x answer reliability with interpolated break-even crossings.
+### `break_even_prices(gate, cases, gold, cost_ratio=None, threshold_name=None)`
+Exact analytic break-even cost ratio / reliability for a frozen threshold.

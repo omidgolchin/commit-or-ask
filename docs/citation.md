@@ -32,15 +32,17 @@ the result is reproducible.
 | What you used | Cite this (in addition to the software) |
 |---|---|
 | Core priced gate, budget/target doors, risk–coverage | Chow (1970); El-Yaniv & Wiener (2010); Geifman & El-Yaniv (2017) |
-| Certified selective-risk ceiling (not provided here; contrast) | Geifman & El-Yaniv (2017), SGR |
-| Conformal coverage / risk guarantees (not provided here; contrast) | Vovk, Gammerman & Shafer (2005); Angelopoulos & Bates (2023); Angelopoulos et al. (2024), conformal risk control; Angelopoulos et al. (2025), Learn then Test |
+| Certified selective-risk ceiling (SGR contrast) | Geifman & El-Yaniv (2017), SGR |
+| Certified threshold / CRC expectation ceiling (assurance bundle) | Angelopoulos et al. (2025), Learn then Test; Angelopoulos et al. (2024), conformal risk control |
+| Conformal coverage / risk guarantees beyond the named error metric (contrast) | Vovk, Gammerman & Shafer (2005); Angelopoulos & Bates (2023); Angelopoulos et al. (2024), conformal risk control; Angelopoulos et al. (2025), Learn then Test |
 | Ask-for-help planning with conformal sets | Ren et al. (2023), KnowNo |
 | Clarification as a cost-sensitive robot decision | Ogbadu, Lukin & Matuszek (2026), Ask-to-Act |
 | Ask-to-Act task/benchmark, RL fine-tuning to ask | Ramrakhya et al. (2025) — paper title "Grounding Multimodal LLMs to Embodied Agents that Ask for Help with Reinforcement Learning"; Ask-to-Act is the task name |
 | Learning to defer (trained deferral; contrast) | Madras, Pitassi & Zemel (2018); Mozannar & Sontag (2020) |
 | Score-free agreement / self-consistency | Wang et al. (2023) |
 | Temperature scaling, ECE | Guo, Pleiss, Sun & Weinberger (2017) |
-| Platt scaling | Platt (1999) |
+| Platt / beta / isotonic recalibration | Platt (1999); Kull, Silva Filho & Flach (2017), beta calibration; Zadrozny & Elkan (2002), isotonic |
+| AURC / excess AURC | Geifman & El-Yaniv (2017), risk-coverage |
 | Screening EVPI/EVSI, value of information | Raiffa & Schlaifer (1961); Howard (1966) |
 | Bayesian-optimisation bridge (BoTorch / Ax posteriors) | Balandat et al. (2020), BoTorch; Olson et al. (2025), Ax |
 | AUROC intervals at large n (DeLong variance) | DeLong, DeLong & Clarke-Pearson (1988) |
@@ -92,6 +94,13 @@ the result is reproducible.
   Instructions. *IEEE RO-MAN 2026*.
 - Olson, M. et al. (2025). Ax: A Platform for Adaptive
   Experimentation. *AutoML 2025*.
+- Kull, M., Silva Filho, T. M. & Flach, P. (2017). Beta
+  calibration: a well-founded and easily implemented
+  improvement on logistic calibration for binary classifiers.
+  AISTATS 2017.
+- Zadrozny, B. & Elkan, C. (2002). Transforming classifier
+  scores into accurate multiclass probability estimates.
+  KDD 2002.
 - Platt, J. C. (1999). Probabilistic outputs for support vector
   machines and comparisons to regularized likelihood methods. In
   *Advances in Large Margin Classifiers*.

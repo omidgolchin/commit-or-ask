@@ -368,3 +368,38 @@ regression: signal-validity prerequisite (Spearman >= 0.10) or
 abstain. Reserve pacing: removed. Referral floor: insurance
 price reported. Each removal/narrowing follows its measured
 negative; knowing overrides kept where comparison arms need them.
+
+**V. Certified threshold + CRC ceiling (`assurance.py`, 2026-12-30)
+-- admitted.** Source: lit-review ranked improvement 1;
+ceilings were point estimates with no finite-sample statement,
+the library's named guarantee boundary. Stranger: anyone who
+must state "wrong commits <= 1%" to a reviewer/regulator.
+No-study-numbers: calibration cases + gold + alpha/delta.
+Removal: certified ceilings stay neighbours-only (MAPIE/
+incerto) and the point-estimate door gets over-read.
+Complexity: one module shared with W/X; exact binomial
+p-values, fixed-sequence/Holm; total-loss and CRC-selective
+refused with reasons. Validation: coverage simulation
+violation 3.2% at delta=10% (point ceiling 60.2%), CRC mean
+true rate 0.0096 <= alpha=0.01; selective alpha=0.02
+certified nothing on BANKING77/AG News/FEVER -- negative
+kept (`experiments/assurance-2026-12-30/`).
+
+**W. Recalibrators + AURC (`assurance.py`, 2026-12-30) --
+admitted.** Source: lit-review item 7. Stranger: anyone whose
+top1 probabilities feed a threshold or a report. Identity in
+the race, do-no-harm CV log-loss; AURC/excess-AURC threshold-
+free ranking summary. Removal: temperature-only calibration,
+no citable curve summary. Validation: beta/Platt held-out
+log-loss 0.91->0.29 AG News, 0.92->0.68 FEVER; BANKING77 CV
+winner slightly worse held-out than identity -- documented;
+isotonic never won.
+
+**X. Break-even / sensitivity curves (`assurance.py`,
+2026-12-30) -- admitted.** Source: lit-review item 12.
+Stranger: anyone defending a price/reliability assumption.
+Refit curves over cost ratio x reliability with interpolated
+crossings; exact analytic crossing for a frozen threshold.
+Removal: sensitivity rows at three reliabilities only, no
+break-even statement. Validation: break-evens on three real
+sources; exact crossing unit-tested against evaluate().
