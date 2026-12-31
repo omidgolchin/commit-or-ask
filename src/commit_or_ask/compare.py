@@ -23,9 +23,15 @@ import bisect
 import math
 import random
 
-from .gate import (
+from ._core import (
     _AGGREGATED_BOOTSTRAP_MIN_UNITS,
     _aggregated_bootstrap_cis,
+    _binomial,
+    _bootstrap_mean_ci as _core_bootstrap_mean_ci,
+    _bootstrap_mean_cis,
+    _percentile_ci as _core_percentile_ci,
+)
+from .gate import (
     _as_list,
     _signals_and_probs,
     _auroc_rows,
@@ -101,19 +107,8 @@ def _auroc(rows):
 
 
 def _bootstrap_mean_ci(values, n_boot, seed):
-    n_boot = _validate_n_boot(n_boot)
-    if n_boot == 0 or not values:
-        return None
-    rng = random.Random(seed)
-    n = len(values)
-    # One batched draw, chunked: same sequence as per-resample
-    # choices(), less overhead.
-    draws = rng.choices(values, k=n * n_boot)
-    means = [sum(draws[start:start + n]) / n
-             for start in range(0, len(draws), n)]
-    means.sort()
-    return (means[int(0.025 * n_boot)],
-            means[min(n_boot - 1, int(0.975 * n_boot))])
+    """Shared-core mean CI (aggregated at large n)."""
+    return _core_bootstrap_mean_ci(values, n_boot, seed)
 
 
 def _bootstrap_auroc_ci(rows, n_boot, seed):
@@ -143,12 +138,67 @@ def _bootstrap_auroc_ci(rows, n_boot, seed):
         groups.append((i, j))
         i = j
     rng = random.Random(seed)
-    # Batched index draws (same sequence as per-resample draws).
-    draws = rng.choices(range(n), k=n * n_boot)
     values = []
-    for start in range(0, len(draws), n):
+    if n >= _AGGREGATED_BOOTSTRAP_MIN_UNITS and len(groups) <= 256:
+        # Aggregated exact bootstrap: resample counts per
+        # (tie group, wrong/right) category are multinomial,
+        # drawn as sequential binomials -- same distribution,
+        # O(groups) per resample instead of O(n), different
+        # random stream (seeded endpoints may move within
+        # Monte Carlo error). Continuous confidences have
+        # ~n tie groups and keep the sweep below;
+        # compare_signals switches those to DeLong at large n.
+        categories = []  # (group_index, is_wrong, freq)
+        for gi, (gs, ge) in enumerate(groups):
+            wrong = sum(wrong_flag[gs:ge])
+            if wrong:
+                categories.append((gi, True, wrong))
+            if ge - gs - wrong:
+                categories.append((gi, False, ge - gs - wrong))
+        for _ in range(n_boot):
+            remaining, remaining_freq = n, n
+            per_group = [[0, 0] for _ in groups]
+            for ci, (gi, is_wrong, freq) in enumerate(categories):
+                if ci == len(categories) - 1:
+                    count = remaining
+                else:
+                    count = _binomial(rng, remaining,
+                                      freq / remaining_freq)
+                remaining -= count
+                remaining_freq -= freq
+                per_group[gi][0 if is_wrong else 1] += count
+            score_below = right_below = 0.0
+            total_wrong = total_right = 0
+            for wrong_in_group, right_in_group in per_group:
+                score_below += wrong_in_group * (
+                    right_below + 0.5 * right_in_group)
+                right_below += right_in_group
+                total_wrong += wrong_in_group
+                total_right += right_in_group
+            if total_wrong and total_right:
+                values.append(
+                    1.0 - score_below
+                    / (total_wrong * total_right))
+        if len(values) < 20:
+            return None
+        values.sort()
+        m = len(values)
+        return (values[int(0.025 * m)],
+                values[min(m - 1, int(0.975 * m))])
+    # Batched index draws in bounded blocks (same sequence as
+    # per-resample draws, without materialising n * n_boot).
+    chunks = []
+    block = max(1, 200000 // n)
+    done = 0
+    while done < n_boot:
+        take = min(block, n_boot - done)
+        draws = rng.choices(range(n), k=n * take)
+        chunks.extend(draws[start:start + n]
+                      for start in range(0, len(draws), n))
+        done += take
+    for chunk in chunks:
         counts = {}
-        for index in draws[start:start + n]:
+        for index in chunk:
             counts[index] = counts.get(index, 0) + 1
         # Sweep ascending accumulating pairs (wrong, right) with
         # wrong conf > right conf, ties half; AUROC is one
@@ -236,45 +286,14 @@ def _delong_auroc_ci(rows, auroc):
 
 
 def _percentile_ci(values, n_boot):
-    if not values:
-        return None
-    values = sorted(values)
-    return (values[int(0.025 * n_boot)],
-            values[min(n_boot - 1, int(0.975 * n_boot))])
+    return _core_percentile_ci(values, n_boot)
 
 
 def _mean_cis_multi(value_lists, n_boot, seed):
-    """Mean CIs for several value lists, one shared draw sequence.
-
-    Identical to bootstrapping each list separately with the
-    same seed (the index sequence is the same); drawing once
-    instead of per list removes the dominant cost at scale.
-    """
-    n_boot = _validate_n_boot(n_boot)
-    if n_boot == 0 or not value_lists:
-        return [None] * len(value_lists)
-    n = len(value_lists[0])
-    if n >= _AGGREGATED_BOOTSTRAP_MIN_UNITS:
-        cis = _aggregated_bootstrap_cis(value_lists, [1] * n,
-                                        n_boot, seed)
-        if cis is not None:
-            return cis
-    means = [[] for _ in value_lists]
-    rng = random.Random(seed)
-    block = max(1, 200000 // n)
-    done = 0
-    while done < n_boot:
-        take = min(block, n_boot - done)
-        indices = rng.choices(range(n), k=n * take)
-        chunks = [indices[start:start + n]
-                  for start in range(0, len(indices), n)]
-        for list_index, values in enumerate(value_lists):
-            get = values.__getitem__
-            means[list_index].extend(
-                sum(map(get, chunk)) / n for chunk in chunks)
-        done += take
-    return [_percentile_ci(job_means, n_boot)
-            for job_means in means]
+    """Mean CIs for several value lists, one shared draw sequence
+    (shared core: aggregated type counts at large n, blocked
+    choices() below; same bootstrap distribution)."""
+    return _bootstrap_mean_cis(value_lists, n_boot, seed)
 
 
 def _signal_bootstraps(data, n_boot, seed):

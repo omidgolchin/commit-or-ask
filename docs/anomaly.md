@@ -1,4 +1,8 @@
-# Anomaly flags: gamed / templated score patterns (detection only)
+# Anomaly flags: gamed / templated score patterns (experimental, detection only)
+
+**Tier: experimental.** Kept and tested, but not router-prominent:
+suspicion for human review is all it earns today. It may change
+in a minor release (see README API tiers).
 
 The gate prices uncertainty: low margin means ask. This module
 looks at the opposite tail — cases that look *too* certain, or

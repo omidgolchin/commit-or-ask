@@ -38,6 +38,8 @@ Output-only text signals (answer length, hedging markers) are
 included as weak auxiliaries, labelled weak everywhere they
 appear: they rank suspicion at best and are never a substitute
 for agreement or scores.
+
+Ask loss model: priced resampling (omitting call_cost_in_asks warns free resampling); the gate on top is unresolved-wrong. Unified table: docs/reliability.md.
 """
 
 import math
@@ -347,8 +349,11 @@ class BlackBoxSampler:
     human clarification, call_cost_in_asks=0.1, and each case's
     resampling costs (n_samples - 1) * 0.1 asks, charged
     whether the gate then commits or asks. net_delta_l()
-    subtracts that from a gross delta_L. Leaving it at 0
-    reports gross numbers only -- the summary says so.
+    subtracts that from a gross delta_L. Omitting it warns
+    loudly (free resampling is an assumption to declare:
+    pass call_cost_in_asks=0 explicitly for gross-only
+    numbers); the summary says so either way. Loss model:
+    docs/reliability.md.
 
     Caching: identical inputs (by cache_key(x), default the
     input itself when hashable, else repr) reuse stored samples
@@ -366,7 +371,7 @@ class BlackBoxSampler:
 
     def __init__(self, predict, n_samples=5, perturb=None,
                  seed=0, cache=True, cache_key=None,
-                 call_cost_in_asks=0.0):
+                 call_cost_in_asks=None):
         if not callable(predict):
             raise ValueError("predict must be callable")
         if perturb is not None and not callable(perturb):
@@ -378,6 +383,15 @@ class BlackBoxSampler:
         self._rng = random.Random(seed)
         self.cache_enabled = bool(cache)
         self.cache_key = cache_key
+        if call_cost_in_asks is None:
+            warnings.warn(
+                "BlackBoxSampler defaults assumed: "
+                "call_cost_in_asks=0 (free resampling: every "
+                "extra call priced at zero, delta_L figures "
+                "gross). Pass call_cost_in_asks explicitly "
+                "(0 declares the assumption).",
+                UserWarning, stacklevel=2)
+            call_cost_in_asks = 0.0
         cost = _as_finite_float(call_cost_in_asks,
                                 "call_cost_in_asks")
         if cost < 0:

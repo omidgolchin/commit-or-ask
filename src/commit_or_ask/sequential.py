@@ -124,6 +124,8 @@ wrong commits literally contaminate later steps: each wrong commit
 shrinks the correct candidate's score advantage for the rest of the
 episode. Policies run interactively on paired latent episodes, so
 the comparison is not an artefact of pre-generated scores.
+
+Ask loss model: unresolved-wrong, as Gate (see loss table below). Unified table: docs/reliability.md.
 """
 
 import operator

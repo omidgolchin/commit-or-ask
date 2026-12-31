@@ -381,7 +381,7 @@ def calibrate_perturbation(predict, inputs, gold,
                            strengths=STRENGTH_LADDER,
                            kind="mixed", n_samples=5, seed=0,
                            ask_budget=0.10, cost_ratio=20,
-                           call_cost_in_asks=0.0,
+                           call_cost_in_asks=None,
                            max_unanimous=0.90, min_auroc=0.60,
                            max_flip_rate=0.50,
                            max_accuracy_drop=0.20,
@@ -443,6 +443,14 @@ def calibrate_perturbation(predict, inputs, gold,
         raise ValueError(
             "kind must be one of %s, got %r"
             % (", ".join(PERTURBATION_KINDS), kind))
+    if call_cost_in_asks is None:
+        warnings.warn(
+            "calibrate_perturbation defaults assumed: "
+            "call_cost_in_asks=0 (free resampling, delta_L "
+            "gross). Pass call_cost_in_asks explicitly (0 "
+            "declares the assumption).",
+            UserWarning, stacklevel=2)
+        call_cost_in_asks = 0.0
     cost = _as_finite_float(call_cost_in_asks, "call_cost_in_asks")
     if cost < 0:
         raise ValueError("call_cost_in_asks must be >= 0")

@@ -13,6 +13,8 @@ Every function takes plain dict rows (the log shape teams already
 have) and returns plain dicts. Prices are always the caller's: no
 cost is invented here, because a default scrap/escape/minute price
 would be a claim about someone else's line.
+
+Ask loss models: inspection = residual expected commit loss (review_reliability); QueuePolicy = covered fraction; intervention = uplift fraction (default 1.0, reported back); materials test = perfect test, declared. Unified table: docs/reliability.md.
 """
 
 import csv
@@ -20,6 +22,8 @@ import json
 import math
 import random
 from pathlib import Path
+
+from ._core import _bootstrap_mean_ci, _validate_n_boot
 
 TEAMS_CAVEAT = (
     "Expected losses are only as good as the probabilities and "
@@ -391,16 +395,12 @@ def evaluate_inspection(rows, scrap_cost, escape_cost, review_minutes,
             totals[key] += value
         deltas.append(losses["priced"] - losses["incumbent"])
     n = len(rows)
-    rng = random.Random(seed)
-    boot = []
-    for _ in range(max(0, int(n_boot))):
-        boot.append(sum(deltas[rng.randrange(n)]
-                        for _ in range(n)) / n)
-    boot.sort()
-    ci = None
-    if boot:
-        ci = [boot[int(0.025 * len(boot))],
-              boot[min(len(boot) - 1, int(0.975 * len(boot)))]]
+    # Shared-core paired bootstrap (aggregated at large n;
+    # seeded endpoints may move within Monte Carlo error vs
+    # the old per-draw loop, point estimates never do).
+    _ci = _bootstrap_mean_ci(deltas, _validate_n_boot(n_boot),
+                             seed)
+    ci = list(_ci) if _ci is not None else None
     return {
         "n": n,
         "loss_per_part": {k: v / n for k, v in totals.items()},

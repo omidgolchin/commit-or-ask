@@ -49,6 +49,8 @@ near-duplicate candidate pairs come from sorted neighbourhoods
 than first-come bucket representatives, which missed appended
 copies in dense buckets (11.5-18% recall where copies were
 directly cosine-near their originals).
+
+Tier: experimental (detection-only suspicion; no ask loss of its own -- a gate fed by these flags prices the ask). Unified reliability table: docs/reliability.md.
 """
 
 import bisect

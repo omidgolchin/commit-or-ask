@@ -18,6 +18,11 @@ retrain the model behind the scores.
 
 ## Start here: which one are you?
 
+No data yet, just want to see the shape? `commit-or-ask demo`
+(alias `sample`) runs the full report on synthetic data — no file
+needed (`--cost-ratio`, `--seed`, `--n-boot` options). It is a
+demonstration, not a measurement of your system.
+
 | Your situation | Start with | Guide |
 |---|---|---|
 | A constant already decides commit/review (0.75, 0.8…) | `commit-or-ask audit log.csv --incumbent 0.75` | [audit](docs/audit.md) |
@@ -32,9 +37,18 @@ retrain the model behind the scores.
 | Binary screening, missed positives dear | `ScreeningGate` referral | [referral](docs/referral.md) |
 | Sites/groups must not carry the harm | per-group thresholds | [groups](docs/groups.md) |
 | Requirement types / stakeholder needs | `RequirementGate` | [requirements](docs/requirements.md) |
-| Two sources disagree / stale / gamed scores | multisource, staleness, anomaly doors | [multisource](docs/multisource.md), [staleness](docs/staleness.md), [anomaly](docs/anomaly.md) |
+| Two sources disagree / stale scores | multisource, staleness doors | [multisource](docs/multisource.md), [staleness](docs/staleness.md) |
+| Cheap model, expensive model for the hard cases | `CascadeGate` defer-to-model | [cascade/regression/pacing](docs/cascade-regression-pacing.md) |
+| Numeric prediction, over/under cost differently | `RegressionGate` selective regression | [cascade/regression/pacing](docs/cascade-regression-pacing.md) |
+| Fixed review budget, uneven arrivals | pacing plan (offline) | [cascade/regression/pacing](docs/cascade-regression-pacing.md) |
+| Need a certified ceiling, not a point estimate | assurance: `certified_threshold` / `crc_threshold` | [assurance](docs/assurance.md) |
+| Inspection / materials / annotation queue / intervention minutes | teams doors | [teams](docs/teams.md) |
+| Already have conformal/calibrator/drift/judge outputs | interop adapters (wrap, don't rebuild) | [interop](docs/interop.md) |
+| Suspicious/gamed score patterns | anomaly flags (**experimental**, detection-only) | [anomaly](docs/anomaly.md) |
 
-Full index of guides: [docs/index.md](docs/index.md). API reference: [docs/api.md](docs/api.md). How to
+Full index of guides: [docs/index.md](docs/index.md). API reference: [docs/api.md](docs/api.md).
+What each door assumes asking does (reliability/loss models, not
+interchangeable): [docs/reliability.md](docs/reliability.md). How to
 cite: [docs/citation.md](docs/citation.md).
 
 ## Contents
@@ -50,6 +64,7 @@ cite: [docs/citation.md](docs/citation.md).
 - [Start partial: no gold, no threshold](#start-partial-no-gold-no-threshold-no-pipeline-change)
 - [Expansion modes](#expansion-modes)
 - [Around the gate](#around-the-gate)
+- [API tiers: core, doors, experimental](#api-tiers-core-doors-experimental)
 - [Prior art](#prior-art)
 - [Citation](#citation) · [Tests](#tests)
 
@@ -59,7 +74,7 @@ cite: [docs/citation.md](docs/citation.md).
 pip install commit-or-ask
 ```
 
-That installs the current release (0.6.0) from PyPI. To run the latest
+That installs the current release (0.7.0) from PyPI. To run the latest
 development code instead — behaviour can change between installs — use
 `pip install git+https://github.com/omidgolchin/commit-or-ask`, or pin the
 exact commit you tested for a reproducible install:
@@ -73,6 +88,16 @@ works too. If the `commit-or-ask` command is not found afterwards (the scripts d
 on Windows), `python -m commit_or_ask` runs the same CLI.
 
 ## Quickstart: logged scores to report, no code
+
+First, the demo (synthetic data, no file, nothing to prepare):
+
+```bash
+commit-or-ask demo                  # full report on synthetic scores
+commit-or-ask demo --cost-ratio 5   # price a wrong commit at 5 asks
+commit-or-ask sample --seed 1 --n-boot 200   # alias, reproducible
+```
+
+Then your own log:
 
 Export logged candidate scores to CSV — one row per candidate, header exactly
 `case_id,candidate,score,gold,group` (`gold` is the correct candidate, blank if unknown, `!wrong` if the top
@@ -217,8 +242,8 @@ Synthetic numbers showing the measurement, not a promise about any real system.
   conformal coverage for its prediction sets and converts it to a task-completion statement only under its
   conditions (i.i.d. calibration scenarios from the deployment distribution, accurate human help when the
   correct option is in the set, grounded execution succeeding). If you need a certified ceiling, use those
-  methods (MAPIE, incerto, and the conformal literature own that space). Since the assurance bundle
-  (unreleased), `certified_threshold` (Learn-then-Test style, high-probability) and `crc_threshold`
+  methods (MAPIE, incerto, and the conformal literature own that space). Since the assurance bundle,
+  `certified_threshold` (Learn-then-Test style, high-probability) and `crc_threshold`
   (conformal-risk-control style, expectation) certify a named error metric -- selective risk or
   wrong-commit rate -- under stated assumptions, and refuse total priced loss / ΔL, which is
   non-monotone in the threshold and cannot be certified this way. The budget/target doors above remain
@@ -439,13 +464,14 @@ kept: disagreement's default job is triage ranking (`earned_penalty` defaults to
 `triage_only`; the gate penalty is an opt-in that must earn it on calibration;
 [docs/multisource.md](docs/multisource.md)); age weighting is deprecated — diagnose
 level shift and recalibrate (`drift_diagnosis`; [docs/staleness.md](docs/staleness.md)); anomaly flags are
-detection-only suspicion, never a security claim, with candidate-count-aware defaults
-([docs/anomaly.md](docs/anomaly.md)). Examples: `examples/multisource.py`, `examples/staleness.py`,
+**experimental**: detection-only suspicion, never a security claim, with candidate-count-aware defaults
+([docs/anomaly.md](docs/anomaly.md)) — kept out of the main router's
+prominence until they earn more than suspicion. Examples: `examples/multisource.py`, `examples/staleness.py`,
 `examples/anomaly.py`.
 
 ## Around the gate
 
-- **Audit the incumbent constant** (unreleased; git install until the next PyPI release) — `commit-or-ask audit log.csv --incumbent 0.75` on the scalar log
+- **Audit the incumbent constant** — `commit-or-ask audit log.csv --incumbent 0.75` on the scalar log
   systems already produce (`id,score,correct[,route,error_cost,ask_cost]`, 0–1 or 0–100 verbalised
   confidence): discrimination verdict with refusal when the score cannot earn a gate, priced threshold
   vs your constant held-out with bootstrap interval, expected-loss-ordered review queue, random
@@ -456,7 +482,7 @@ detection-only suspicion, never a security claim, with candidate-count-aware def
   under uniform costs and beats it 12.9 vs 3.7 saving/review under heterogeneous costs. Guide:
   [docs/audit.md](docs/audit.md); recipes for LangGraph/FastAPI/Label Studio/Argilla/MAPIE/LLMRouter:
   [docs/recipes.md](docs/recipes.md); example: `examples/audit.py`.
-- **Research-team pipelines** (unreleased) — priced PASS/REVIEW/REJECT inspection band
+- **Research-team pipelines** — priced PASS/REVIEW/REJECT inspection band
   (scrap vs escape vs inspector minute, per-category costs, capacity cap), materials
   pred+sigma commit/test/reject with sigma validity check, embeddable queue policy
   (expected loss per reviewer minute, audit slice separated), intervention-minute
@@ -517,6 +543,38 @@ detection-only suspicion, never a security claim, with candidate-count-aware def
   cases (about 890 total). Here `coverage` is the share of cases committed (selective- prediction coverage),
   again not conformal coverage.
 
+## API tiers: core, doors, experimental
+
+Not every name carries the same promise. Three tiers:
+
+- **Core** — the priced gate and its measurement: `Gate`,
+  `EscalationGate`, `evaluate`, `compare_signals`, `check_scores`,
+  `score_discrimination_check`, adapters (`from_label_scores`,
+  `from_proba`, `from_topk`, `from_jsonl`, `from_dataframe`, …),
+  partial use (`triage`, `review_queue`, `quick_report`,
+  `wrap_predict`), `ShadowGate`, audit (`audit_scalar_log`,
+  `expected_loss_queue`, `assurance_sample`), assurance
+  (`certified_threshold`, `crc_threshold`, `recalibrate`,
+  `sensitivity_curves`), and the CLI (`demo`, `evaluate`,
+  `report`, `triage`, `curve`, `audit`). Start here; these are
+  the surfaces the router above leads with.
+- **Doors** — the same commit point in another shape, each with
+  its own declared loss model ([docs/reliability.md](docs/reliability.md)):
+  sequential, set-valued, action, screening/referral,
+  requirements, groups, score-free/perturbation, multisource,
+  staleness, cascade, selective regression, pacing (offline
+  planning, folded into the cascade/regression guide), teams,
+  interop adapters. Supported and tested; pick by shape, not by
+  novelty, and read the door's measured negatives in its guide.
+- **Experimental** — kept, labelled, not router-prominent:
+  anomaly flags (detection-only suspicion, never a security
+  claim). Age weighting (`age_weighted_cases`,
+  `gated_age_weighted_cases`) is deprecated — diagnose drift and
+  recalibrate instead; removal is planned for 0.8. Experimental
+  and deprecated surfaces may change or go in a minor release;
+  core and doors change only with a changelog entry naming the
+  break.
+
 ## Prior art
 
 Asking instead of acting is established territory; this library is a small, priced, drop-in version of the
@@ -563,7 +621,7 @@ idea, not the idea itself. Per-method citation guidance: [docs/citation.md](docs
 
 Paste-ready BibTeX and a per-method citation table (cite the method you used, not only this package):
 [docs/citation.md](docs/citation.md). See also `CITATION.cff`, or cite: Omid Golchin, *commit-or-ask*,
-version 0.6.0, 2026. https://github.com/omidgolchin/commit-or-ask
+version 0.7.0, 2026. https://github.com/omidgolchin/commit-or-ask
 
 ## Tests
 

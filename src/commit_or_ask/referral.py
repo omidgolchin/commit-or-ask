@@ -57,11 +57,15 @@ This prices thresholds on logged scores. It is not a medical
 device, clears nothing, and must not be used for clinical
 deployment decisions without the caller's own validation and
 governance.
+
+Ask loss model: perfect resolution, flat ask_cost (asked cases resolved; no reliability parameter -- inflate ask_cost for a noisy grader). Unified table: docs/reliability.md.
 """
 
 import bisect
 import math
 import warnings
+
+from ._core import _apply_platt_ab, _logit_clipped, _sigmoid
 
 REFERRAL_CAVEAT = (
     "Threshold pricing on logged scores only; not a medical "
@@ -214,9 +218,7 @@ def fit_platt(probs, gold):
     if npos == 0 or nneg == 0:
         raise ValueError("fit_platt needs both classes present")
     eps = 1e-6
-    xs = [math.log(min(max(p, eps), 1.0 - eps)
-                   / (1.0 - min(max(p, eps), 1.0 - eps)))
-          for p in probs]
+    xs = [_logit_clipped(p, eps) for p in probs]
     t_pos = (npos + 1.0) / (npos + 2.0)
     t_neg = 1.0 / (nneg + 2.0)
     targets = [t_pos if g else t_neg for g in gold]
@@ -235,8 +237,7 @@ def fit_platt(probs, gold):
         ga = gb = haa = hab = hbb = 0.0
         for x, t in zip(xs, targets):
             z = a * x + b
-            p = 1.0 / (1.0 + math.exp(-z)) if z >= 0 else \
-                math.exp(z) / (1.0 + math.exp(z))
+            p = _sigmoid(z)
             r = p - t
             w = max(p * (1.0 - p), 1e-12)
             ga += r * x
@@ -270,21 +271,21 @@ def fit_platt(probs, gold):
 
 
 def apply_platt(probs, platt):
-    """Apply a fit_platt result (dict with a/b) to probabilities."""
+    """Apply a fit_platt result (dict with a/b) to probabilities.
+
+    Shared apply transform with assurance recalibrate's Platt
+    (``_core._apply_platt_ab``); the fits differ on purpose
+    (smoothed targets here, ridge + monotone clamp there).
+    """
     a, b = float(platt["a"]), float(platt["b"])
-    eps = 1e-6
-    out = []
+    probs = list(probs)
     for p in probs:
         p = float(p)
         if not math.isfinite(p) or not 0.0 <= p <= 1.0:
             raise ValueError(
                 "probabilities must be finite and in [0, 1], "
                 "got %r" % (p,))
-        clipped = min(max(p, eps), 1.0 - eps)
-        z = a * math.log(clipped / (1.0 - clipped)) + b
-        out.append(1.0 / (1.0 + math.exp(-z)) if z >= 0
-                   else math.exp(z) / (1.0 + math.exp(z)))
-    return out
+    return _apply_platt_ab(probs, a, b)
 
 
 class ScreeningGate:

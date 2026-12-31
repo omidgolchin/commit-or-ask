@@ -1,6 +1,44 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 — 2026-12-30
+- Fresh-context checker fixes (2026-12-30): shared bootstrap
+  core (`_core.py`: validation + percentile bootstrap helpers;
+  `gate` re-exports the names). The per-draw `randrange`
+  bootstrap islands in audit/cascade/regression/teams/compare
+  now use the shared aggregated/fast bootstrap (multinomial
+  type counts at large n, blocked `choices()` below; compare
+  AUROC aggregates tie groups at large n). Same bootstrap
+  distribution and identical point estimates; seeded CI
+  endpoints may move within Monte Carlo error. Duplicate
+  Platt apply internals unified in `_core` (the two fits stay
+  separate on purpose: smoothed targets vs ridge + monotone
+  clamp -- unifying them would change fitted numbers).
+- Reliability semantics unified (`docs/reliability.md`): one
+  table naming every door's ask loss model (unresolved-wrong,
+  residual expected commit loss, flip, perfect-resolution flat
+  ask cost, measured-error deferral, information-creating
+  test, priced resampling, covered/uplift fractions); module
+  docstrings name their model. Screening perfect/free test
+  and score-free free resampling are now sentinel defaults:
+  omitting `test_sd`/test cost/`expert_reliability`/
+  `call_cost_in_asks` warns loudly and keeps the old value
+  (non-breaking; requiring them was rejected as breaking for
+  a documentation-grade hazard), passing `0`/`1.0` explicitly
+  declares the assumption.
+- Selective regression abstain hazard: when the signal does
+  not earn the gate, `decide()` returns
+  `action="abstain_commit"` with `abstained=True`,
+  `auto_commit=False`, `signal_verdict` and `reason`
+  (semantics unchanged: nothing asked, prediction stands) so
+  no caller silently auto-commits on an unearned signal.
+  Breaking for code asserting `action == "commit"` on an
+  abstained gate -- that assertion was the hazard.
+  `evaluate_regression` reports `abstained`.
+- README router completeness: cascade / selective regression
+  / pacing, assurance, teams and interop rows; `commit-or-ask
+  demo` documented; API tiers (core / doors / experimental)
+  stated, anomaly demoted to experimental (kept, not deleted;
+  age weighting stays deprecated until 0.8).
 - Research-team wedges (2026-12-30, field study 2,
   `experiments/teams-2026-12-30/`, guide `docs/teams.md`):
   `teams.py` -- ask-rate metric; inspection PASS/REVIEW/REJECT

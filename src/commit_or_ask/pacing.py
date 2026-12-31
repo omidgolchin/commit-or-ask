@@ -8,6 +8,8 @@ period the least-confident cases are asked first; unused
 allocation rolls forward. Compared against front-loaded greedy
 (spend as cases arrive) and the oracle-global allocation (all
 cases seen at once -- an upper bound no online policy reaches).
+
+Ask loss model: perfect resolution, flat ask cost (ask=1, wrong=cost_ratio, asked cases resolved; no reliability parameter). Unified table: docs/reliability.md.
 """
 import math
 from dataclasses import dataclass

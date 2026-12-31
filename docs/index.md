@@ -18,6 +18,7 @@ point.
   (LangGraph, FastAPI, HF pipelines, Label Studio/Argilla, MAPIE,
   LLMRouter, Inspect approver), zero framework dependencies.
 - [api.md](api.md) — API reference generated from source signatures.
+- [reliability.md](reliability.md) — what each door assumes asking does: the unified reliability/loss-model table (models are not interchangeable between doors).
 - [sequential.md](sequential.md) — multi-step agents, ask-budget
   allocation, damage estimation, condition map both ways.
 - [citation.md](citation.md) — paste-ready BibTeX and per-method
@@ -43,7 +44,7 @@ point.
 - [staleness.md](staleness.md) — aging context, drift diagnosis.
 - [cascade-regression-pacing.md](cascade-regression-pacing.md) — defer-to-model cascade, selective regression, budget pacing.
 - [assurance.md](assurance.md) — certified ceilings (Learn-then-Test / CRC), recalibrator race, AURC, break-even sensitivity.
-- [anomaly.md](anomaly.md) — gamed/suspicious score patterns.
+- [anomaly.md](anomaly.md) — **experimental**: gamed/suspicious score patterns, detection-only.
 
 ## Design records (dated snapshots, not current guides)
 

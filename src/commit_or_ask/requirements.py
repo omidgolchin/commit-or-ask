@@ -41,6 +41,8 @@ floors are caller-declared. Vagueness flags are a deterministic
 lexicon scan in the INCOSE tradition; they miss pragmatic
 ambiguity (same words, different stakeholder readings) by
 construction.
+
+Ask loss model: perfect resolution, flat ask_cost (stakeholder answer resolves; no reliability parameter). Unified table: docs/reliability.md.
 """
 
 import math

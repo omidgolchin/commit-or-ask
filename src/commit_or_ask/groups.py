@@ -26,6 +26,8 @@ may require legal/ethical review, and this module is an audit and
 pricing tool, not a fairness certification. Constraints fitted on
 calibration do not guarantee held-out rates; evaluate_group_gate
 reports the gap, including when the constraint fails held-out.
+
+Ask loss model: perfect resolution, flat ask cost in mean-loss reporting (ask=1, wrong=cost_ratio). Unified table: docs/reliability.md.
 """
 
 import warnings

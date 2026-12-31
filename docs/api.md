@@ -257,7 +257,9 @@ gates the original answer (binary match share; use
 `Gate(score_type='scores', signal='margin')`). Warns when every
 case is unanimous.
 
-### `BlackBoxSampler(predict, n_samples=5, perturb=None, seed=0, cache=True, cache_key=None, call_cost_in_asks=0.0)`
+### `BlackBoxSampler(predict, n_samples=5, perturb=None, seed=0, cache=True, cache_key=None, call_cost_in_asks=None)`
+
+Omitting `call_cost_in_asks` warns (free resampling assumed); pass `0` explicitly to declare gross-only figures. See `docs/reliability.md`.
 
 Resample a label-only predict function; price the extra calls.
 
@@ -295,7 +297,7 @@ Kinds: `mixed` (staged ladder), `surface`, `stopword_drop`,
 `perturbation_levels()`). Never returns empty text for non-empty
 input; non-string input raises TypeError with non-text guidance.
 
-### `calibrate_perturbation(predict, inputs, gold, strengths=STRENGTH_LADDER, kind='mixed', n_samples=5, seed=0, ask_budget=0.10, cost_ratio=20, call_cost_in_asks=0.0, max_unanimous=0.90, min_auroc=0.60, max_flip_rate=0.50, max_accuracy_drop=0.20, perturb_for_strength=None)`
+### `calibrate_perturbation(predict, inputs, gold, strengths=STRENGTH_LADDER, kind='mixed', n_samples=5, seed=0, ask_budget=0.10, cost_ratio=20, call_cost_in_asks=None, max_unanimous=0.90, min_auroc=0.60, max_flip_rate=0.50, max_accuracy_drop=0.20, perturb_for_strength=None)`
 
 Run the strength ladder on labelled cases through a deterministic
 label-only `predict`. Per strength: agreement distribution,
@@ -402,7 +404,9 @@ CI), always-ask, random matched intervention, per-tier
 breakdown. Not safety-rated; certifies nothing. Guide:
 `docs/action.md`.
 
-### `value_of_test(candidate, tau, test_sd=0.0, test_cost_payoff=0.0)` / `compare_ask_vs_test(...)` / `select_batch(candidates, tau, budget, ...)` / `evaluate_screening(...)`
+### `value_of_test(candidate, tau, test_sd=None, test_cost_payoff=None)` / `compare_ask_vs_test(...)` / `select_batch(candidates, tau, budget, ...)` / `evaluate_screening(...)`
+
+Omitting `test_sd`/cost/`expert_reliability` across screening entry points warns (perfect/free assumed, old values kept); pass `0`/`1.0` explicitly to declare the assumption. See `docs/reliability.md`.
 EVSI of an information-creating test under the declared linear
 payoff (accept pays `v-tau`, reject pays 0; `max(v-tau,0)` is
 only the oracle-choice payoff whose expectation EVSI prices);

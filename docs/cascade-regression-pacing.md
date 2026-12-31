@@ -37,7 +37,13 @@ asks on an unranked signal. Validation
 (`experiments/narrowing-2026-12-30/`): concrete rho 0.25 earned,
 delta -0.12; superconductivity rho -0.21 abstained (ungated
 +0.03 harmful); AI4I rho -0.02 abstained (ungated null).
-`require_valid_signal=False` runs the arm knowingly.
+`require_valid_signal=False` runs the arm knowingly. When the
+gate abstains, `decide()` returns `action="abstain_commit"` with
+`abstained=True` and `auto_commit=False` (semantics unchanged:
+nothing asked, prediction stands) — a caller branching on
+`action == "commit"` cannot silently auto-commit on an unearned
+signal. Ask loss model: perfect resolution at flat `ask_cost`;
+see [reliability.md](reliability.md).
 Price door degenerates when ask_cost is cheap vs scaled loss:
 declare ask_cost in loss units deliberately.
 

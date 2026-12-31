@@ -50,6 +50,8 @@ fixed in advance for signals on [0, 1].
 import math
 import random
 
+from ._core import _apply_platt_ab, _logit_clipped
+from ._core import _sigmoid as _core_sigmoid
 from .gate import (
     KNOWN_WRONG, _as_list, _auroc_rows, _best_threshold_rows,
     _ceiling_threshold, _check_aligned, _confidence_and_choice,
@@ -466,10 +468,7 @@ def _clip(p, eps=1e-6):
 
 
 def _sigmoid(z):
-    if z >= 0:
-        return 1.0 / (1.0 + math.exp(-z))
-    e = math.exp(z)
-    return e / (1.0 + e)
+    return _core_sigmoid(z)
 
 
 def _solve(matrix, vector):
@@ -523,8 +522,7 @@ def _fit_recalibrator(method, probs, gold):
     if method == "identity":
         return {}
     if method == "platt":
-        feats = [[math.log(_clip(p) / (1.0 - _clip(p))), 1.0]
-                 for p in probs]
+        feats = [[_logit_clipped(p), 1.0] for p in probs]
         a, b = _fit_logistic(feats, gold)
         if a < 0.0:  # monotone constraint: constant recalibration
             a, b = _fit_logistic([[0.0, 1.0]] * len(probs), gold)
@@ -590,9 +588,8 @@ def apply_recalibrator(probs, recalibrator):
         if method == "identity":
             out.append(p)
         elif method == "platt":
-            z = params["a"] * math.log(_clip(p) / (1.0 - _clip(p))) \
-                + params["b"]
-            out.append(_sigmoid(z))
+            out.append(_apply_platt_ab(
+                [p], params["a"], params["b"])[0])
         elif method == "beta":
             z = (params["a"] * math.log(_clip(p))
                  - params["b"] * math.log(1.0 - _clip(p))

@@ -32,6 +32,8 @@ ranking orders cases by a signal; it does not estimate error
 probability, and whether the signal predicts errors on your system
 is unknown until some cases are labelled. A share-based flag is a
 workload dial, not a risk statement.
+
+Ask loss model: none priced here (ranking/flagging only). Unified table: docs/reliability.md.
 """
 
 import csv

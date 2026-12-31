@@ -92,7 +92,9 @@ def test_regression_signal_validity_abstains_and_earns():
         gate.fit(_reg_cases(widths, anti), ask_budget=0.10)
     assert gate.signal_validity["verdict"] == "abstain"
     assert gate.threshold == math.inf
-    assert gate.decide(_reg_cases([2.0], [0.0])[0]).action == "commit"
+    decision = gate.decide(_reg_cases([2.0], [0.0])[0])
+    assert decision.action == "abstain_commit"
+    assert decision.abstained and not decision.auto_commit
     pro = [w + rng.uniform(0, 0.1) for w in widths]
     gate2 = RegressionGate(ask_cost=1.0).fit(
         _reg_cases(widths, pro), ask_budget=0.10)

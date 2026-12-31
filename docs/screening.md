@@ -17,6 +17,11 @@ search — that is Bayesian optimisation (BoTorch: Balandat et al.,
 NeurIPS 2020; Ax: Olson et al., AutoML 2025), which fits a
 surrogate and updates a model of the whole space.
 
+Omitting `test_sd`, the test cost, or `expert_reliability` warns
+loudly: perfect/free is an assumption to declare (pass `0`/`1.0`
+explicitly), not a silent default. Loss models (expert = flip,
+test = information-creating): [reliability.md](reliability.md).
+
 ```python
 from commit_or_ask.screening import (
     ScreenCandidate, ScreeningSession, select_batch,

@@ -43,6 +43,8 @@ loss in the queue uses an error-rate estimate binned from
 calibration rows; it orders the queue, it is not a per-case
 probability guarantee. Nothing here changes serving behaviour:
 audit first, offline, zero risk -- then decide.
+
+Ask loss model: unresolved-wrong, per row -- ask_loss = ask_cost + (1 - answer_reliability) * error_cost. Unified table: docs/reliability.md.
 """
 
 import csv
@@ -51,6 +53,7 @@ import math
 import os
 import random
 
+from ._core import _bootstrap_mean_ci
 from .gate import (
     DISCRIMINATION_MIN_AUROC,
     _as_finite_float,
@@ -401,17 +404,11 @@ def _row_loss(row, threshold):
 
 
 def _paired_bootstrap_ci(deltas, n_boot, seed):
-    if not deltas or n_boot <= 0:
-        return None
-    rng = random.Random(seed)
-    n = len(deltas)
-    means = []
-    for _ in range(n_boot):
-        means.append(sum(deltas[rng.randrange(n)]
-                         for _ in range(n)) / n)
-    means.sort()
-    return [means[int(0.025 * (n_boot - 1))],
-            means[int(0.975 * (n_boot - 1))]]
+    """Paired bootstrap CI via the shared core (aggregated at
+    large n; seeded endpoints may move within Monte Carlo error
+    vs the old per-draw loop, point estimates never do)."""
+    ci = _bootstrap_mean_ci(deltas, n_boot, seed)
+    return list(ci) if ci is not None else None
 
 
 def _threshold_text(threshold):

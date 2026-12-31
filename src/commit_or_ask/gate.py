@@ -6,6 +6,10 @@ or ask (clarify / escalate / fall back) when the scores look unreliable.
 
 The gate needs only the candidate scores. It does not need the model,
 the features, or the rest of the stack that produced them.
+
+Ask loss model: unresolved-wrong -- ask = 1 + (1 - answer_reliability)
+* cost_ratio; unresolved answers book the case wrong even if the top
+pick was right. Unified table: docs/reliability.md.
 """
 
 import bisect
@@ -18,6 +22,27 @@ import random
 import sys
 import warnings
 from dataclasses import dataclass
+
+# Shared validation/bootstrap core; re-exported here so existing
+# ``from .gate import _validate_n_boot`` imports keep working.
+from ._core import (  # noqa: F401
+    _AGGREGATED_BOOTSTRAP_MIN_UNITS,
+    _aggregated_bootstrap_cis,
+    _as_finite_float,
+    _binomial,
+    _bootstrap_mean_ci,
+    _bootstrap_mean_ci_from_units,
+    _bootstrap_mean_cis,
+    _is_missing,
+    _percentile_ci,
+    _unit_aggregates,
+    _validate_cost_ratio,
+    _validate_n_boot,
+    _validate_price,
+    _validate_reliability,
+    _validate_top_k,
+    _validate_unit_interval,
+)
 
 
 SIGNALS = ("margin", "top1", "entropy")
@@ -68,61 +93,11 @@ def _append_warning(notes, note):
 
 # -- validation helpers ----------------------------------------------------
 #
-# Prices, ratios and reliabilities must be finite numbers in range:
-# a NaN cost ratio or an infinite price would otherwise sail through
+# Finite/range validation lives in _core (imported above): a NaN
+# cost ratio or an infinite price would otherwise sail through
 # comparisons (every comparison with NaN is False) and produce a
 # threshold that means nothing. Gold is normalised in one place so
 # every entry point treats missing/integral/duck-typed gold the same.
-
-
-def _is_missing(value):
-    """None, blank string, or NaN-like (float NaN, pandas NaT/NA)."""
-    if value is None:
-        return True
-    if isinstance(value, str):
-        return value.strip() == ""
-    if type(value).__name__ in ("NaTType", "NAType"):
-        return True
-    try:
-        return bool(value != value)  # NaN is unequal to itself
-    except Exception:
-        return False
-
-
-def _as_finite_float(value, name):
-    if isinstance(value, bool) or type(value).__name__ == "bool_":
-        raise ValueError("%s must be a finite number, got %r"
-                         % (name, value))
-    try:
-        out = float(value)
-    except (TypeError, ValueError):
-        raise ValueError("%s must be a finite number, got %r"
-                         % (name, value))
-    if not math.isfinite(out):
-        raise ValueError("%s must be finite, got %r" % (name, value))
-    return out
-
-
-def _validate_cost_ratio(value, name="cost_ratio"):
-    out = _as_finite_float(value, name)
-    if out <= 0:
-        raise ValueError("%s must be positive, got %r" % (name, value))
-    return out
-
-
-def _validate_price(value, name):
-    out = _as_finite_float(value, name)
-    if out < 0:
-        raise ValueError("%s must be non-negative, got %r"
-                         % (name, value))
-    return out
-
-
-def _validate_reliability(value, name="answer_reliability"):
-    out = _as_finite_float(value, name)
-    if not 0.0 <= out <= 1.0:
-        raise ValueError("%s must be in [0, 1], got %r" % (name, value))
-    return out
 
 
 def _validate_signal(signal):
@@ -137,48 +112,6 @@ def _validate_score_type(score_type):
         raise ValueError("score_type must be one of %s, got %r"
                          % (SCORE_TYPES, score_type))
     return score_type
-
-
-def _validate_n_boot(n_boot):
-    """n_boot=0 means 'no bootstrap interval'; negative is an error."""
-    if isinstance(n_boot, bool) or type(n_boot).__name__ == "bool_":
-        raise ValueError("n_boot must be a non-negative integer")
-    try:
-        out = operator.index(n_boot)
-    except TypeError:
-        as_float = _as_finite_float(n_boot, "n_boot")
-        if as_float != int(as_float):
-            raise ValueError("n_boot must be a non-negative integer")
-        out = int(as_float)
-    if out < 0:
-        raise ValueError(
-            "n_boot must be >= 0 (0 means no bootstrap interval), "
-            "got %r" % (n_boot,))
-    return out
-
-
-def _validate_top_k(top_k):
-    if top_k is None:
-        return None
-    if isinstance(top_k, bool) or type(top_k).__name__ == "bool_":
-        raise ValueError("top_k must be a positive integer or None")
-    try:
-        out = operator.index(top_k)
-    except TypeError:
-        as_float = _as_finite_float(top_k, "top_k")
-        if as_float != int(as_float):
-            raise ValueError("top_k must be a positive integer or None")
-        out = int(as_float)
-    if out < 1:
-        raise ValueError("top_k must be a positive integer or None")
-    return out
-
-
-def _validate_unit_interval(value, name):
-    out = _as_finite_float(value, name)
-    if not 0.0 <= out <= 1.0:
-        raise ValueError("%s must be in [0, 1], got %r" % (name, value))
-    return out
 
 
 def _normalise_gold(gold, n_candidates=None):
@@ -1454,177 +1387,6 @@ def _case_deltas(rows, threshold, cost_ratio, answer_reliability):
         always = 0.0 if correct else cost_ratio
         out.append(gate - always)
     return out
-
-
-def _binomial(rng, n, p):
-    """Binomial(n, p) draw by inversion from the mode (chop-down).
-
-    Intervals of length pmf(k) partition [0, 1] in decreasing-pmf
-    order starting at the mode; a uniform draw lands in one.
-    Expected steps O(sqrt(n p q)) instead of O(n) Bernoulli
-    trials, exact distribution (no normal approximation), and
-    available on every supported Python -- random.binomialvariate
-    is 3.12+. Used only by the aggregated bootstrap below.
-    """
-    if n <= 0 or p <= 0.0:
-        return 0
-    if p >= 1.0:
-        return n
-    if p > 0.5:
-        return n - _binomial(rng, n, 1.0 - p)
-    q = 1.0 - p
-    mode = int((n + 1) * p)
-    if mode > n:
-        mode = n
-    log_pmf_mode = (math.lgamma(n + 1) - math.lgamma(mode + 1)
-                    - math.lgamma(n - mode + 1)
-                    + mode * math.log(p)
-                    + (n - mode) * math.log(q))
-    pmf_mode = math.exp(log_pmf_mode)
-    u = rng.random()
-    if u <= pmf_mode:
-        return mode
-    cumulative = pmf_mode
-    down = up = mode
-    pmf_down = pmf_up = pmf_mode
-    ratio_down = q / p
-    ratio_up = p / q
-    while down > 0 or up < n:
-        next_down = (pmf_down * (down / (n - down + 1))
-                     * ratio_down) if down > 0 else -1.0
-        next_up = (pmf_up * ((n - up) / (up + 1))
-                   * ratio_up) if up < n else -1.0
-        if next_down >= next_up:
-            down -= 1
-            pmf_down = next_down
-            cumulative += pmf_down
-            if u <= cumulative:
-                return down
-        else:
-            up += 1
-            pmf_up = next_up
-            cumulative += pmf_up
-            if u <= cumulative:
-                return up
-    return up  # cumulative rounding at the far tail
-
-
-# Above this many resampling units, bootstrap means are drawn
-# from aggregated type counts instead of per-unit indices (see
-# _aggregated_bootstrap_cis). Below it the original index-draw
-# sequence is kept, so seeded intervals at ordinary sizes are
-# unchanged.
-_AGGREGATED_BOOTSTRAP_MIN_UNITS = 2000
-
-
-def _aggregated_bootstrap_cis(value_lists, unit_counts, n_boot,
-                              seed):
-    """Bootstrap percentile CIs from aggregated unit types.
-
-    value_lists: per-job per-unit sums; unit_counts: per-unit
-    case counts (all 1 for case resampling). Units sharing the
-    same (values..., count) tuple are one type; a bootstrap
-    resample's type counts are multinomial, drawn as sequential
-    binomials. This is the *same* bootstrap distribution as
-    resampling units one by one -- per-case delta_L takes only
-    a handful of distinct values, so at 100k cases a resample
-    is ~8 binomial draws instead of 100k index draws -- but the
-    random stream differs, so seeded endpoints at large n move
-    within Monte Carlo error. Returns None when there are too
-    many distinct types for aggregation to pay (caller falls
-    back to index resampling).
-    """
-    n_units = len(unit_counts)
-    types = {}
-    for unit in zip(*(list(values) for values in value_lists),
-                    unit_counts):
-        types[unit] = types.get(unit, 0) + 1
-    if len(types) > 128:
-        return None
-    type_list = list(types.items())  # ((values..., count), freq)
-    n_jobs = len(value_lists)
-    rng = random.Random(seed)
-    means = [[] for _ in range(n_jobs)]
-    for _ in range(n_boot):
-        remaining = n_units
-        remaining_freq = n_units
-        totals = [0.0] * n_jobs
-        total_count = 0
-        for index, (unit, freq) in enumerate(type_list):
-            if index == len(type_list) - 1:
-                count = remaining
-            else:
-                count = _binomial(rng, remaining,
-                                  freq / remaining_freq)
-            remaining -= count
-            remaining_freq -= freq
-            if count:
-                for job in range(n_jobs):
-                    totals[job] += count * unit[job]
-                total_count += count * unit[-1]
-        for job in range(n_jobs):
-            means[job].append(totals[job] / total_count)
-    cis = []
-    for job_means in means:
-        job_means.sort()
-        cis.append((job_means[int(0.025 * n_boot)],
-                    job_means[min(n_boot - 1,
-                                  int(0.975 * n_boot))]))
-    return cis
-
-
-def _bootstrap_mean_ci_from_units(unit_sums, unit_counts, n_boot,
-                                  seed):
-    """Percentile CI for a mean, resampling whole units.
-
-    unit_sums/unit_counts are per-unit aggregates (a unit is one
-    case, or one whole group). At >= _AGGREGATED_BOOTSTRAP_MIN_
-    UNITS units with few distinct unit types, resamples come
-    from aggregated multinomial type counts (same bootstrap
-    distribution, different random stream; see
-    _aggregated_bootstrap_cis) -- index resampling at
-    n_boot=1000, n=100k is 100M draws and dominated evaluate().
-    Below that, all resamples are drawn in one choices() call
-    and chunked: same random sequence as drawing per resample.
-    """
-    if len(unit_counts) >= _AGGREGATED_BOOTSTRAP_MIN_UNITS:
-        cis = _aggregated_bootstrap_cis([unit_sums], unit_counts,
-                                        n_boot, seed)
-        if cis is not None:
-            return cis[0]
-    rng = random.Random(seed)
-    n_units = len(unit_sums)
-    if all(count == 1 for count in unit_counts):
-        draws = rng.choices(unit_sums, k=n_units * n_boot)
-        means = [sum(draws[start:start + n_units]) / n_units
-                 for start in range(0, len(draws), n_units)]
-    else:
-        indices = rng.choices(range(n_units),
-                              k=n_units * n_boot)
-        sum_of = unit_sums.__getitem__
-        count_of = unit_counts.__getitem__
-        means = []
-        for start in range(0, len(indices), n_units):
-            chunk = indices[start:start + n_units]
-            means.append(sum(map(sum_of, chunk))
-                         / sum(map(count_of, chunk)))
-    means.sort()
-    return (means[int(0.025 * n_boot)],
-            means[min(n_boot - 1, int(0.975 * n_boot))])
-
-
-def _unit_aggregates(values, groups):
-    if groups is None:
-        return list(values), [1] * len(values)
-    by_group = {}
-    for value, group in zip(values, groups):
-        total, count = by_group.get(group, (0.0, 0))
-        by_group[group] = (total + value, count + 1)
-    if len(by_group) < 2:
-        return list(values), [1] * len(values)
-    sums = [total for total, _ in by_group.values()]
-    counts = [count for _, count in by_group.values()]
-    return sums, counts
 
 
 def _bootstrap_delta(rows, threshold, cost_ratio, groups, n_boot, seed,

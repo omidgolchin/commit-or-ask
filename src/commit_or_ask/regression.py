@@ -12,11 +12,10 @@ threshold-crossing shape). Interval width is not P(correct);
 it is ranked against realised asymmetric loss on calibration.
 """
 import math
-import random
 import warnings
 from dataclasses import dataclass
 
-from .cascade import _boot_ci
+from ._core import _bootstrap_mean_ci
 
 REGRESSION_CAVEAT = ("Interval width ranks realised loss on "
                      "calibration; it is not a probability the "
@@ -78,11 +77,24 @@ class RegressionCase:
 
 @dataclass
 class RegressionDecision:
-    action: str  # "commit" or "ask"
+    # "commit" / "ask" normally. When the signal-validity
+    # prerequisite abstains (see RegressionGate), action is
+    # "abstain_commit" -- NOT "commit": the gate asks nothing
+    # and the prediction stands (always-commit baseline), but a
+    # caller branching on action == "commit" must not silently
+    # auto-commit on a signal that did not earn the gate.
+    # Check ``abstained`` / ``auto_commit`` before acting.
+    action: str
     prediction: float
     uncertainty: float
     threshold: float
     caveat: str = REGRESSION_CAVEAT
+    abstained: bool = False
+    # False exactly when abstained: committing is the caller's
+    # explicit choice then, never this gate's recommendation.
+    auto_commit: bool = True
+    signal_verdict: str = None  # "earned" / "abstain" / None
+    reason: str = None
 
 
 def _as_case(c):
@@ -101,6 +113,14 @@ class RegressionGate:
                 + under_cost*max(actual-pred,0), in caller units.
     Ask loss = ask_cost in the same units (declare it; e.g. set
     ask_cost = cost of expert review converted to loss units).
+    Ask loss model: ask_cost flat, ask assumed to resolve the
+    case (no reliability parameter -- if your expert/test is
+    noisy, inflate ask_cost or use screening; see
+    docs/reliability.md). If the uncertainty signal does not
+    rank realised loss on calibration, the gate abstains:
+    decide() returns action="abstain_commit", abstained=True,
+    auto_commit=False (prediction stands, nothing asked) so
+    no caller auto-commits silently on an unearned signal.
     signal: width = upper-lower; relative_width divides by
     |prediction|+eps; tail_risk = expected asymmetric loss if
     actual were uniform on [lower,upper] (a ranking device, not
@@ -122,6 +142,7 @@ class RegressionGate:
         self.min_spearman = float(min_spearman)
         self.threshold = None
         self.signal_validity = None
+        self.abstained = False
         self.warnings = []
 
     def uncertainty(self, case):
@@ -154,6 +175,7 @@ class RegressionGate:
         budget door (ask the most uncertain fraction)."""
         cases = [_as_case(c) for c in cases]
         actuals = actual if actual is not None else [c.actual for c in cases]
+        self.abstained = False
         rows = [(self.uncertainty(c), self._loss(c.prediction, a))
                 for c, a in zip(cases, actuals) if a is not None]
         if not rows:
@@ -173,6 +195,7 @@ class RegressionGate:
                       "abstains instead of asking at random"),
         }
         if not earned and self.require_valid_signal:
+            self.abstained = True
             self.threshold = math.inf
             note = ("regression signal %r does not rank realised "
                     "loss on calibration (Spearman %s vs "
@@ -214,9 +237,20 @@ class RegressionGate:
             raise RuntimeError("gate is not fitted; call fit() first")
         case = _as_case(case)
         u = self.uncertainty(case)
+        verdict = (self.signal_validity or {}).get("verdict")
+        if getattr(self, "abstained", False):
+            return RegressionDecision(
+                "abstain_commit", float(case.prediction), u,
+                self.threshold, abstained=True,
+                auto_commit=False, signal_verdict=verdict,
+                reason=("signal did not earn the gate on "
+                        "calibration; gate abstains (asks "
+                        "nothing, prediction stands) -- do not "
+                        "auto-commit on this decision"))
         return RegressionDecision(
             "commit" if u <= self.threshold else "ask",
-            float(case.prediction), u, self.threshold)
+            float(case.prediction), u, self.threshold,
+            signal_verdict=verdict)
 
     def decide_many(self, cases):
         return [self.decide(c) for c in cases]
@@ -249,10 +283,12 @@ def evaluate_regression(gate, cases, actual=None, n_boot=1000, seed=0):
         "loss_always_ask": gate.ask_cost,
         "loss_random_matched": rand,
         "delta_vs_commit": sum(d) / n,
-        "delta_vs_commit_ci": _boot_ci(d, n_boot, seed),
+        "delta_vs_commit_ci": (_bootstrap_mean_ci(d, n_boot, seed)
+                               or (None, None)),
         "selective_mae": (sum(r[3] for r in committed) / len(committed)
                           if committed else None),
         "mae_always_commit": sum(r[3] for r in rows) / n,
         "signal_validity": getattr(gate, "signal_validity", None),
+        "abstained": bool(getattr(gate, "abstained", False)),
         "caveat": REGRESSION_CAVEAT,
     }

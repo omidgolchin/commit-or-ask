@@ -30,7 +30,7 @@ def test_cli_version(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--version"])
     assert exc.value.code == 0
-    assert "commit-or-ask 0.6.0" in capsys.readouterr().out
+    assert "commit-or-ask 0.7.0" in capsys.readouterr().out
 
 
 def test_evaluate_unfitted_gate_says_not_fitted():

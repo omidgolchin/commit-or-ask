@@ -80,6 +80,8 @@ overshoot: a fixed candidate list, predictive mean/sd already in
 hand, a test budget, and the question "which tests are worth
 paying for, in what order, and when is testing no longer worth
 it versus committing on the prediction?"
+
+Ask loss models: expert = flip; test = information-creating noisy test (omitting test_sd/cost/expert_reliability warns perfect/free). Unified table: docs/reliability.md.
 """
 
 import math
@@ -97,6 +99,37 @@ SCREENING_CAVEAT = (
     "Bellman-optimal. This is not Bayesian optimisation: no "
     "surrogate is fitted and no design space is searched."
 )
+
+
+def _resolve_test_params(test_sd, cost, cost_name="cost_in_payoff",
+                         expert_reliability="declared"):
+    """Sentinel defaults for perfect/free assumptions.
+
+    Omitting test_sd / cost / expert_reliability used to mean
+    silently: a perfect test (test_sd=0, EVPI not EVSI), a free
+    test (cost 0), a perfect expert (reliability 1). Now the
+    omitted form warns loudly and keeps the old value
+    (non-breaking); passing 0 / 0.0 / 1.0 explicitly declares
+    the assumption and does not warn. See docs/reliability.md.
+    """
+    assumed = []
+    if test_sd is None:
+        assumed.append("test_sd=0 (perfect test: EVPI ceiling, "
+                       "not EVSI of a real noisy test)")
+        test_sd = 0.0
+    if cost is None:
+        assumed.append("%s=0 (free test)" % cost_name)
+        cost = 0.0
+    if expert_reliability is None:
+        assumed.append("expert_reliability=1.0 (perfect expert)")
+        expert_reliability = 1.0
+    if assumed:
+        warnings.warn(
+            "screening defaults assumed: " + "; ".join(assumed)
+            + ". Pass them explicitly (0 declares the "
+              "assumption) if that is really your test/expert.",
+            UserWarning, stacklevel=3)
+    return test_sd, cost, expert_reliability
 
 
 def _phi(z):
@@ -155,7 +188,8 @@ class ScreenCandidate:
             raise ValueError("cost must be > 0")
 
 
-def value_of_test(candidate, tau, test_sd=0.0, test_cost_payoff=0.0):
+def value_of_test(candidate, tau, test_sd=None,
+                  test_cost_payoff=None):
     """EVSI of one noisy test of this candidate, alone.
 
     Prior v ~ N(mean, sd^2). A test observes y = v + noise,
@@ -176,8 +210,13 @@ def value_of_test(candidate, tau, test_sd=0.0, test_cost_payoff=0.0):
 
     Returns dict with evsi, evpi (test_sd=0 ceiling), net
     (evsi - test_cost_payoff), prior_payoff, and accept_now
-    (whether committing without testing accepts).
+    (whether committing without testing accepts). Omitting
+    test_sd/test_cost_payoff warns: perfect/free is an
+    assumption to declare (pass 0 explicitly), not a default.
+    Loss model: docs/reliability.md.
     """
+    test_sd, test_cost_payoff, _ = _resolve_test_params(
+        test_sd, test_cost_payoff, "test_cost_payoff")
     if test_sd < 0:
         raise ValueError("test_sd must be >= 0")
     mu, sd = float(candidate.mean), float(candidate.sd)
@@ -207,9 +246,10 @@ def value_of_test(candidate, tau, test_sd=0.0, test_cost_payoff=0.0):
     }
 
 
-def compare_ask_vs_test(candidate, tau, test_sd=0.0,
-                        test_cost_payoff=0.0, expert_cost_payoff=0.0,
-                        expert_reliability=1.0):
+def compare_ask_vs_test(candidate, tau, test_sd=None,
+                        test_cost_payoff=None,
+                        expert_cost_payoff=None,
+                        expert_reliability=None):
     """Price label-revealing ask vs information-creating test.
 
     Expert ask: reveals whether v >= tau (the label) with
@@ -220,7 +260,21 @@ def compare_ask_vs_test(candidate, tau, test_sd=0.0,
     E[max(tau-v,0)] when accepting on a wrong "yes" below tau is
     booked at v-tau (negative). Test: value_of_test EVSI.
     Both net of their declared costs in payoff units.
+    Omitting test_sd/costs/expert_reliability warns (perfect
+    test, free test/expert, perfect expert); pass explicit
+    values -- 0/1.0 declares the assumption. Loss models for
+    the two asks differ: docs/reliability.md.
     """
+    test_sd, test_cost_payoff, expert_reliability = \
+        _resolve_test_params(test_sd, test_cost_payoff,
+                             "test_cost_payoff",
+                             expert_reliability)
+    if expert_cost_payoff is None:
+        warnings.warn(
+            "screening defaults assumed: expert_cost_payoff=0 "
+            "(free expert). Pass it explicitly (0 declares "
+            "the assumption).", UserWarning, stacklevel=2)
+        expert_cost_payoff = 0.0
     if not 0.0 <= expert_reliability <= 1.0:
         raise ValueError("expert_reliability must be in [0, 1]")
     mu, sd = float(candidate.mean), float(candidate.sd)
@@ -304,8 +358,10 @@ class ScreeningSession:
 
     FAMILY_WARN_SIZE = 500
 
-    def __init__(self, candidates, tau, test_sd=0.0,
-                 cost_in_payoff=0.0, max_family_size=10000):
+    def __init__(self, candidates, tau, test_sd=None,
+                 cost_in_payoff=None, max_family_size=10000):
+        test_sd, cost_in_payoff, _ = _resolve_test_params(
+            test_sd, cost_in_payoff)
         if test_sd < 0:
             raise ValueError("test_sd must be >= 0")
         self.candidates = list(candidates)
@@ -647,8 +703,8 @@ class ScreeningSession:
         return out
 
 
-def marginal_value_of_test(candidates, index, tau, test_sd=0.0,
-                           selected=(), cost_in_payoff=0.0):
+def marginal_value_of_test(candidates, index, tau, test_sd=None,
+                           selected=(), cost_in_payoff=None):
     """Conditional EVSI of testing ``index`` given the tests in
     ``selected`` are already in the batch (outcomes unknown).
     Own + spillover split included; see ScreeningSession."""
@@ -662,12 +718,14 @@ def marginal_value_of_test(candidates, index, tau, test_sd=0.0,
     return out
 
 
-def batch_evsi(candidates, selected, tau, test_sd=0.0,
-               cost_in_payoff=0.0):
+def batch_evsi(candidates, selected, tau, test_sd=None,
+               cost_in_payoff=None):
     """Exact expected value of a test set as a set (batch chosen
     before outcomes): total EVSI, per-pick marginal contributions
     in the given order (the diminishing-returns curve), net of
     cost, and expected decision payoff after the batch."""
+    test_sd, cost_in_payoff, _ = _resolve_test_params(
+        test_sd, cost_in_payoff)
     session = ScreeningSession(candidates, tau, test_sd=test_sd,
                                cost_in_payoff=cost_in_payoff)
     baseline = session.expected_payoff()
@@ -686,8 +744,8 @@ def batch_evsi(candidates, selected, tau, test_sd=0.0,
     }
 
 
-def should_stop(candidates, tau, selected=(), test_sd=0.0,
-                cost_in_payoff=0.0, budget_remaining=None,
+def should_stop(candidates, tau, selected=(), test_sd=None,
+                cost_in_payoff=None, budget_remaining=None,
                 max_per_group=None, min_net=0.0):
     """VoI stopping check for a batch already containing
     ``selected``: True when no remaining test's conditional EVSI
@@ -704,8 +762,8 @@ def should_stop(candidates, tau, selected=(), test_sd=0.0,
             "next": nxt, "caveat": SCREENING_CAVEAT}
 
 
-def select_batch(candidates, tau, budget, test_sd=0.0,
-                 cost_in_payoff=0.0, strategy="voi",
+def select_batch(candidates, tau, budget, test_sd=None,
+                 cost_in_payoff=None, strategy="voi",
                  max_per_group=None):
     """Greedy batch selection under a test budget.
 
@@ -724,6 +782,8 @@ def select_batch(candidates, tau, budget, test_sd=0.0,
     stop_reason, caveat. ``expected_evsi_sum`` is the batch EVSI
     as a set, spillover included.
     """
+    test_sd, cost_in_payoff, _ = _resolve_test_params(
+        test_sd, cost_in_payoff)
     if strategy not in ("voi", "mean", "ucb", "uncertainty"):
         raise ValueError("unknown strategy %r" % (strategy,))
     if strategy == "voi":
@@ -806,7 +866,7 @@ def _select_batch_voi(candidates, tau, budget, test_sd,
 
 
 def sequential_screen(candidates, tau, observe, budget=None,
-                      test_sd=0.0, cost_in_payoff=0.0,
+                      test_sd=None, cost_in_payoff=None,
                       max_per_group=None, min_net=0.0,
                       max_tests=None):
     """Sequential test-then-commit policy.
@@ -872,8 +932,8 @@ def _adaptive_n_random(n_candidates):
     return max(20, min(500, 1000000 // max(1, n_candidates)))
 
 
-def evaluate_screening(candidates, tau, budget, test_sd=0.0,
-                       cost_in_payoff=0.0, strategies=("voi", "mean",
+def evaluate_screening(candidates, tau, budget, test_sd=None,
+                       cost_in_payoff=None, strategies=("voi", "mean",
                        "ucb", "uncertainty"), n_random=None, seed=0,
                        max_per_group=None):
     """Realised payoff of batch strategies on candidates whose
@@ -907,6 +967,8 @@ def evaluate_screening(candidates, tau, budget, test_sd=0.0,
     neither changes the payoff distribution, and the seeded
     noise draws keep their order.
     """
+    test_sd, cost_in_payoff, _ = _resolve_test_params(
+        test_sd, cost_in_payoff)
     candidates = list(candidates)
     if any(c.true_value is None for c in candidates):
         raise ValueError("evaluate_screening needs true_value on "
@@ -1225,7 +1287,7 @@ def candidates_from_ax_predictions(means, sems=None,
 
 
 def compare_acquisition_to_voi(candidates, acquisition, tau,
-                               test_sd=0.0, cost_in_payoff=0.0,
+                               test_sd=None, cost_in_payoff=None,
                                budget=None):
     """Price a BO acquisition ranking against VoI pricing.
 
@@ -1242,6 +1304,8 @@ def compare_acquisition_to_voi(candidates, acquisition, tau,
     to stop. They answer different questions; disagreement is
     information, not an error in either.
     """
+    test_sd, cost_in_payoff, _ = _resolve_test_params(
+        test_sd, cost_in_payoff)
     acq = _float_list(acquisition)
     if len(acq) != len(candidates):
         raise ValueError("acquisition length %d != candidates %d"

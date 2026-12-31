@@ -318,15 +318,18 @@ def test_screening_family_guard():
     big = [ScreenCandidate(mean=10.0, sd=2.0, group="g",
                            shared_sd=1.0) for _ in range(501)]
     with pytest.warns(UserWarning, match="501 members"):
-        ScreeningSession(big, tau=10.0)
+        ScreeningSession(big, tau=10.0, test_sd=0.0,
+                         cost_in_payoff=0.0)
     with pytest.raises(ValueError, match="dense covariance"):
-        ScreeningSession(big, tau=10.0, max_family_size=100)
+        ScreeningSession(big, tau=10.0, test_sd=0.0,
+                         cost_in_payoff=0.0, max_family_size=100)
     # Independent pool: no matrix, no warning, marginals work.
     pool = [ScreenCandidate(mean=10.0, sd=1.0)
             for _ in range(2000)]
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        session = ScreeningSession(pool, tau=10.0)
+        session = ScreeningSession(pool, tau=10.0, test_sd=0.0,
+                                   cost_in_payoff=0.0)
     assert session.marginal(0)["evsi"] > 0
     session.record(0, 11.0)
     assert session.posterior_sd(0) == 0.0

@@ -43,7 +43,8 @@ declared input, never inferred:
 Operator/escalation reliability below 1 leaves a residual expected
 loss, modelled as (1 - reliability) x expected commit loss: the
 human sometimes confirms the wrong action. That is an approximation
-declared in every result, not a model of human error.
+declared in every result, not a model of human error. (Residual-
+expected-commit-loss model; unified table: docs/reliability.md.)
 
 Probabilities come from the caller's scores via the usual
 ``score_type`` handling; they are only as calibrated as the caller

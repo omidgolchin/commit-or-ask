@@ -82,6 +82,8 @@ signals() in gate.py. Duplicate members in a committed plan are
 allowed (a repeated step); set signals and set losses read the
 distinct members, exact_ordered reads the list as given, and
 the decision preserves the original order.
+
+Ask loss model: unresolved-wrong, as Gate. Unified table: docs/reliability.md.
 """
 
 import heapq

@@ -8,6 +8,11 @@ fitted on calibration cases carrying both models' scores;
 evaluated held-out against always-cheap, always-expensive and
 random deferral at the matched rate.
 
+Ask loss model: measured-error deferral -- defer = cheap + defer_cost
++ latency price + cost_ratio if the expensive pick is wrong (no human;
+supply expensive outputs or deferral is priced always-correct, warned).
+Unified table: docs/reliability.md.
+
 Learning-to-defer adapter: models trained to defer (Madras et al.;
 Mozannar & Sontag) emit a deferral score; ``from_deferral_scores``
 turns that score into cascade cases (confidence = 1 - deferral
@@ -16,9 +21,9 @@ deferral threshold is ours. Adapter tested on documented shapes,
 not live installs.
 """
 import math
-import random
 from dataclasses import dataclass, field
 
+from ._core import _bootstrap_mean_ci
 from .gate import confidence as _confidence
 
 CASCADE_CAVEAT = ("Deferral is priced compute, not a human answer: "
@@ -175,14 +180,11 @@ class CascadeGate:
 
 
 def _boot_ci(diffs, n_boot, seed):
-    if not diffs or n_boot <= 0:
-        return (None, None)
-    rng, n, means = random.Random(seed), len(diffs), []
-    for _ in range(n_boot):
-        means.append(sum(diffs[rng.randrange(n)] for _ in range(n)) / n)
-    means.sort()
-    return (means[int(0.025 * n_boot)], means[min(n_boot - 1,
-                                                  int(0.975 * n_boot))])
+    """Paired bootstrap CI via the shared core (aggregated at
+    large n; seeded endpoints may move within Monte Carlo error
+    vs the old per-draw loop, point estimates never do)."""
+    ci = _bootstrap_mean_ci(diffs, n_boot, seed)
+    return ci if ci is not None else (None, None)
 
 
 def evaluate_cascade(gate, cases, gold=None, n_boot=1000, seed=0):

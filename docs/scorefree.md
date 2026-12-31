@@ -63,8 +63,9 @@ call_cost_in_asks)` subtracts the resampling bill from a gross
 delta_L; `sampler.cost_summary()` totals it. At n=5 and a call
 costing a tenth of an ask, resampling costs 0.4 asks per case —
 enough to eat a large share of a typical budget-door saving.
-At call cost equal to an ask, score-free gating almost never
-pays. Cheap calls or expensive wrong commits are the regime
+Omitting `call_cost_in_asks` warns loudly (free resampling
+gross figures); pass `0` explicitly to declare that. At call
+cost equal to an ask, score-free gating almost never pays. Cheap calls or expensive wrong commits are the regime
 where it works.
 
 ## When it helps, when it cannot
