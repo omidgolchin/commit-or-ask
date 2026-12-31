@@ -456,6 +456,13 @@ detection-only suspicion, never a security claim, with candidate-count-aware def
   under uniform costs and beats it 12.9 vs 3.7 saving/review under heterogeneous costs. Guide:
   [docs/audit.md](docs/audit.md); recipes for LangGraph/FastAPI/Label Studio/Argilla/MAPIE/LLMRouter:
   [docs/recipes.md](docs/recipes.md); example: `examples/audit.py`.
+- **Research-team pipelines** (unreleased) — priced PASS/REVIEW/REJECT inspection band
+  (scrap vs escape vs inspector minute, per-category costs, capacity cap), materials
+  pred+sigma commit/test/reject with sigma validity check, embeddable queue policy
+  (expected loss per reviewer minute, audit slice separated), intervention-minute
+  budgeting, per-candidate logging schema, threshold-semantics translation (a 0.75
+  confidence cut silently prices a wrong commit at most 4 asks), ask-rate metric.
+  Guide: [docs/teams.md](docs/teams.md); example: `examples/teams.py`.
 - **Adapters** bring messy logs as they are: `from_label_scores` (Hugging Face pipeline shapes —
   label/score dicts, dataclasses, `{labels, scores}`; bare vectors need `classes=`, collapsed
   `(label, confidence)` warns that only top1 is honest), `from_proba` (class order required),

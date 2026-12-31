@@ -46,6 +46,8 @@ rest on the recorded protocols/reports in `experiments/`.
 
 | Audit: incumbent 0.75/0.80 beaten held-out BANKING77 diff -0.41/-0.29, AG News -1.29/-1.20, FEVER -3.32/-2.56 at cost 20, CIs exclude zero (priced asks 54-99/100); queue ties uncertainty uniform costs, heterogeneous 12.88 vs 3.71 vs 1.61 saving/review; no-discrimination abstains; Wilson coverage 0.966 | `experiments/repo-field-2026-12-30/REPORT.md` + results.json | Protocol frozen pre-run in run_validation.py docstring; heterogeneous queue arm labelled amendment after uniform-cost tie; weak NB scalar top1 logs; simulated incumbent logs labelled synthetic |
 
+| Teams wedges: inspection priced 1.94 vs symmetric incumbent 15.22/part (review 92% at cheap-review prices), sigma overconfident abstains ECE 0.123, materials realised 3.61/candidate, queue 4482 vs 1113 expected loss covered heterogeneous costs; tau-bench accounting only, no allocation advantage | `experiments/teams-2026-12-30/REPORT.md` + results.json | Known-truth simulation, calibrated inputs; not deployment evidence; Inspect recipe not live-tested; crepes 0.9.1 live local, MAPIE/netcal unproven |
+
 Unverified / not claimed: any effect on a real deployed system;
 downstream-damage weighting benefit on real data (ablated
 2026-12-22/23 under both estimators: none demonstrated on

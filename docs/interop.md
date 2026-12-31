@@ -84,7 +84,12 @@ it here would duplicate them and weaken the zero-dependency
 positioning.
 
 Validation: `tests/test_interop.py` exercises every adapter
-against fake outputs in the documented shapes above. No
-wrapped library is installed in CI; live-install checks
-against MAPIE/crepes/netcal remain unproven and are stated
+against fake outputs in the documented shapes above.
+`tests/test_live_interop.py` runs real crepes end to end when
+installed (`pip install "commit-or-ask[interop]"`); verified
+locally 2026-12-30 with crepes 0.9.1 / scikit-learn 1.10.0
+(prediction sets singleton/empty priced, p-values recovered).
+It skips when crepes is absent, and a skip is unverified, not
+verified. No wrapped library is installed in CI; live-install
+checks against MAPIE/netcal remain unproven and are stated
 as such.

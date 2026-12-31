@@ -32,6 +32,7 @@ commit-or-ask = "commit_or_ask.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest"]
+interop = ["crepes"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

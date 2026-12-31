@@ -1,0 +1,124 @@
+{
+  "inspection_calibrated": {
+    "n": 4000,
+    "loss_per_part": {
+      "priced": 1.944,
+      "incumbent": 15.22,
+      "always_pass": 16.325,
+      "always_reject": 8.3675,
+      "always_review": 2.0
+    },
+    "priced_minus_incumbent": -13.276,
+    "priced_minus_incumbent_ci": [
+      -14.3355,
+      -12.16
+    ],
+    "counts": {
+      "pass": 312,
+      "review": 3688,
+      "reject": 0
+    },
+    "review_minutes_total": 7376.0,
+    "n_capacity_downgraded": 0,
+    "incumbent": [
+      0.5,
+      0.5
+    ],
+    "caveat": "Expected losses are only as good as the probabilities and prices fed in. p_defect / p_pass / p_failure must be calibrated probabilities, not raw scores; run the audit or discrimination check first when unsure. Human reliability and intervention uplift are caller-stated assumptions, reported back in every result, never measured here."
+  },
+  "inspection_miscalibrated": {
+    "n": 4000,
+    "loss_per_part": {
+      "priced": 1.8845,
+      "incumbent": 16.325,
+      "always_pass": 16.325,
+      "always_reject": 8.3675,
+      "always_review": 2.0
+    },
+    "priced_minus_incumbent": -14.4405,
+    "priced_minus_incumbent_ci": [
+      -15.534,
+      -13.245
+    ],
+    "counts": {
+      "pass": 631,
+      "review": 3369,
+      "reject": 0
+    },
+    "review_minutes_total": 6738.0,
+    "n_capacity_downgraded": 0,
+    "incumbent": [
+      0.5,
+      0.5
+    ],
+    "caveat": "Expected losses are only as good as the probabilities and prices fed in. p_defect / p_pass / p_failure must be calibrated probabilities, not raw scores; run the audit or discrimination check first when unsure. Human reliability and intervention uplift are caller-stated assumptions, reported back in every result, never measured here."
+  },
+  "sigma_check_calibrated": {
+    "verdict": "earned",
+    "n_labelled": 2000,
+    "n_pass": 993,
+    "n_fail": 1007,
+    "auroc_p_pass": 0.9239082715053037,
+    "ece": 0.016819289416158435,
+    "spearman_sigma_abs_error": 0.3891592302898076,
+    "reason": null,
+    "caveat": "Expected losses are only as good as the probabilities and prices fed in. p_defect / p_pass / p_failure must be calibrated probabilities, not raw scores; run the audit or discrimination check first when unsure. Human reliability and intervention uplift are caller-stated assumptions, reported back in every result, never measured here."
+  },
+  "sigma_check_overconfident": {
+    "verdict": "abstain",
+    "n_labelled": 2000,
+    "n_pass": 993,
+    "n_fail": 1007,
+    "auroc_p_pass": 0.9235382533744153,
+    "ece": 0.1233011550192629,
+    "spearman_sigma_abs_error": 0.3891592302898076,
+    "reason": "p_pass does not earn a test band (AUROC 0.924, ECE 0.123; need AUROC >= 0.55 and ECE <= 0.10) -- recalibrate sigma or price from pred alone",
+    "caveat": "Expected losses are only as good as the probabilities and prices fed in. p_defect / p_pass / p_failure must be calibrated probabilities, not raw scores; run the audit or discrimination check first when unsure. Human reliability and intervention uplift are caller-stated assumptions, reported back in every result, never measured here."
+  },
+  "materials": {
+    "counts": {
+      "commit": 429,
+      "test": 1163,
+      "reject": 408
+    },
+    "realised_loss_per_candidate": 3.6075,
+    "topk200_false_commit_rate": 0.01
+  },
+  "queue": {
+    "minutes_used": 99.0,
+    "expected_loss_covered_priced": 4481.798598742031,
+    "expected_loss_covered_uncertainty_order": 1113.124674592497,
+    "audit_minutes": 9.0
+  },
+  "intervention": {
+    "intervention_rate": 0.17333333333333334,
+    "minutes_used": 60.0,
+    "expected_net_benefit": 1519.2365039887623,
+    "expected_failures_avoided": 15.792365039887624
+  },
+  "ask_rate_simulated": {
+    "n": 1000,
+    "counts": {
+      "commit": 774,
+      "ask": 226
+    },
+    "rates": {
+      "ask": 0.226,
+      "commit": 0.774
+    },
+    "ask_rate": 0.226,
+    "asks_per_100": 22.6,
+    "errors_avoided_per_100_labelled_asks": 17.256637168141594,
+    "n_labelled_asks": 226,
+    "wrong_commit_rate": 0.1434108527131783,
+    "gold_coverage": 1.0,
+    "caveat": "Expected losses are only as good as the probabilities and prices fed in. p_defect / p_pass / p_failure must be calibrated probabilities, not raw scores; run the audit or discrimination check first when unsure. Human reliability and intervention uplift are caller-stated assumptions, reported back in every result, never measured here."
+  },
+  "taubench_write_gate_accounting": {
+    "source": "stored Exp2 observational results; no live ask counterfactual (infeasible $0/CPU)",
+    "n_episodes": 1542,
+    "step_correct_rate": 0.6437364228819696,
+    "signal_auroc": 0.7073770885346649,
+    "note": "constructed confidence AUROC 0.707; estimated-vs-independent allocation +0.205 [-0.051,+0.599] at budget 0.15 -- no demonstrated advantage; a priced write gate needs per-step scores the trajectories do not carry"
+  }
+}

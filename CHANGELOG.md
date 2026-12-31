@@ -1,6 +1,24 @@
 # Changelog
 
 ## Unreleased
+- Research-team wedges (2026-12-30, field study 2,
+  `experiments/teams-2026-12-30/`, guide `docs/teams.md`):
+  `teams.py` -- ask-rate metric; inspection PASS/REVIEW/REJECT
+  priced band (scrap vs escape vs inspector minute,
+  per-category costs, capacity cap, incumbent evaluation);
+  materials pred+sigma commit/test/reject with sigma validity
+  earned/abstain (AUROC + ECE); embeddable QueuePolicy
+  (expected loss per reviewer minute, audit slice separated,
+  hard minute cap); intervention-minute budgeting (greedy
+  labelled, safety stops unpriced); per-candidate logging
+  schema + detection-log adapter; threshold-semantics
+  translation (confidence cut -> implied max error:ask price).
+  Inspect approver recipe in docs/recipes.md (not live-tested).
+  Live crepes adapter test (`tests/test_live_interop.py`,
+  optional extra `commit-or-ask[interop]`; verified locally
+  crepes 0.9.1, skips unverified when absent; MAPIE/netcal
+  live checks still unproven). Validation known-truth
+  simulation; tau-bench write-gate accounting only.
 - Repo-field-study improvements (2026-12-30,
   `experiments/repo-field-study-2026-12-30/` field study,
   `experiments/repo-field-2026-12-30/` validation, guides

@@ -437,3 +437,19 @@ anyone defending a threshold to a reviewer. Removal: hand-rolled
 shape wrangling, magic constant with no governance artefact.
 Recipes are docs only, zero framework dependencies; no live
 framework installs tested, stated in the guide.
+
+**AB. Research-team wedges (`teams.py`, 2026-12-30) -- admitted.**
+Source: repo field study 2 (research-team pipelines): scores
+in-frame, candidate sets unlogged, constants/F1/argmax cuts,
+human help unpriced, ask-rate unreported. Stranger: inspection,
+materials, annotation, HIL and agent-eval teams pricing a
+decision they already make. No-study-numbers: their rows +
+stated prices; no cost invented. Removal: priced layer around
+their pipeline disappears; core gate remains. Complexity: one
+module, dict rows in/out, reuses no planner/trainer/platform.
+Validation: known-truth simulation (inspection 1.94 vs 15.22
+symmetric incumbent, review 92% at cheap-review prices; sigma
+overconfident abstains on ECE; queue heterogeneous-cost win,
+uniform tie kept from audit); tau-bench accounting only, live
+write gate untested; crepes live-tested locally, MAPIE/netcal
+still unproven (`experiments/teams-2026-12-30/`).

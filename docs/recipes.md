@@ -160,3 +160,38 @@ incumbent calibrators, reimplemented conformal/confident-
 learning/router training, fabricated scores where a framework
 returns none (a selector that returns index+reason has no score
 to gate on — log one, or use score-free agreement).
+
+## Inspect custom approver (agent evaluation)
+
+Inspect ships human/auto approvers; a custom approver is an
+extension point with no priced approval. Price it: fit a gate on
+logged tool-call candidate scores (or audit a scalar confidence
+log first), approve commits, escalate asks, and report the
+ask-rate metric beside pass^k. Snippet follows Inspect's
+documented approver shape at writing time; not live-tested
+against inspect_ai.
+
+```python
+from commit_or_ask import Gate, ask_rate_report
+
+gate = Gate(signal="margin", score_type="probabilities",
+            cost_ratio=20)
+gate.fit(calibration_cases, calibration_gold)
+decisions = []
+
+def priced_approver(candidate_scores, labels):
+    decision = gate.decide(candidate_scores, labels=labels)
+    action = "ask" if decision.action == "ask" else "commit"
+    decisions.append({"action": action})
+    return action  # map to your approver's approve/escalate return
+
+# After the run: asks per 100 tool calls, and with gold labels
+# attached to decisions, errors avoided per 100 asks.
+print(ask_rate_report(decisions))
+```
+
+Write tools are the commit point: gate irreversible writes,
+never price the safety stop itself. Tau-bench trajectories carry
+no per-step scores, so this needs your own candidate logging
+(`candidate_log_rows`, see teams.md) before it can be priced
+offline.

@@ -507,3 +507,34 @@ Seeded random sample of the committed band; overturn rate with Wilson interval, 
 Audit one-pager; governance decision record from an audit result or a fitted Gate.
 ### `from_label_scores(output, gold=None, groups=None, case_ids=None, classes=None, warn_truncation=True, complete=False)` / `from_proba(proba, classes=None, gold=None, groups=None, case_ids=None)` (adapters)
 Hugging Face label/score shapes duck-typed: label/score dicts, dataclass-like objects, `{labels, scores}`, `{label: score}`, pair lists; single-case pipeline output detected. Bare vectors require `classes=`; collapsed `(label, confidence)` warns only top1 is honest; top-1-only refused.
+
+## `teams`
+
+Guide: `docs/teams.md`; validation `experiments/teams-2026-12-30/`.
+
+### `ask_rate_report(decisions, ask_actions=('ask','review','escalate','intervene'), gold_key='correct')`
+Ask rate, asks/100, errors avoided per 100 asks and wrong-commit rate when gold present (None without).
+
+### `inspection_band(scrap_cost, escape_cost, review_minutes, inspector_minute_cost, review_reliability=1.0)`
+p_defect pass/review and review/reject crossings; `band_exists` False when review cannot pay.
+
+### `inspection_decisions(rows, scrap_cost, escape_cost, review_minutes, inspector_minute_cost, category_costs=None, review_reliability=1.0, capacity_minutes=None)`
+PASS/REVIEW/REJECT per row (`p_defect`, optional `category`, per-row minutes); capacity cap downgrades lowest saving/minute reviews, flagged.
+
+### `evaluate_inspection(rows, ..., incumbent=(0.5, 0.5), n_boot=1000, seed=0)`
+Realised loss/part priced vs incumbent/always arms, paired bootstrap CI.
+
+### `from_pred_sigma(rows, tau, direction='above')` / `sigma_validity_check(rows, tau, direction='above', n_bins=5)` / `materials_decisions(rows, tau, false_commit_cost, missed_cost, test_cost, direction='above', test_budget=None)`
+pred+sigma -> p_pass (normal predictive, stated); validity earned/abstain (AUROC >= 0.55 and ECE <= 0.10); commit/test/reject priced, test assumed exact.
+
+### `QueuePolicy(budget_minutes, audit_share=0.1, seed=0).select(rows)`
+Expected loss per reviewer minute under a hard minute cap; audit slice reserved and separated.
+
+### `intervention_budget(rows, minute_budget, minute_cost, failure_cost, uplift=1.0)`
+Greedy net-benefit-per-minute selection under cap; unpaid interventions refused; safety stops unpriced.
+
+### `candidate_log_rows(cases, labels=None, case_ids=None, gold=None, groups=None)` / `write_candidate_log(rows, path, format=None)` / `from_candidate_log(source)` / `from_detection_log(rows, score_key='confidence')`
+Per-candidate log schema, CSV/JSONL roundtrip (rank order), detection grouping with non-exclusivity caveat.
+
+### `translate_threshold(value, semantics)` / `threshold_semantics_table()`
+Guarantee boundary per semantics; confidence cut returns implied max error:ask price ratio.

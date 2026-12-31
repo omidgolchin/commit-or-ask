@@ -178,6 +178,23 @@ _LAZY = {
     "markdown_audit_report": "audit",
     "threshold_decision_record": "audit",
     "track_overturns": "audit",
+    # teams.py
+    "TEAMS_CAVEAT": "teams",
+    "QueuePolicy": "teams",
+    "ask_rate_report": "teams",
+    "candidate_log_rows": "teams",
+    "evaluate_inspection": "teams",
+    "from_candidate_log": "teams",
+    "from_detection_log": "teams",
+    "from_pred_sigma": "teams",
+    "inspection_band": "teams",
+    "inspection_decisions": "teams",
+    "intervention_budget": "teams",
+    "materials_decisions": "teams",
+    "sigma_validity_check": "teams",
+    "threshold_semantics_table": "teams",
+    "translate_threshold": "teams",
+    "write_candidate_log": "teams",
 }
 
 _SUBMODULES = frozenset(_LAZY.values()) | {"cli"}
@@ -266,6 +283,7 @@ __all__ = [
     "expected_loss_queue", "from_scalar_log",
     "markdown_audit_report", "threshold_decision_record",
     "track_overturns", "from_label_scores", "from_proba",
+    "TEAMS_CAVEAT", "QueuePolicy", "ask_rate_report", "candidate_log_rows", "evaluate_inspection", "from_candidate_log", "from_detection_log", "from_pred_sigma", "inspection_band", "inspection_decisions", "intervention_budget", "materials_decisions", "sigma_validity_check", "threshold_semantics_table", "translate_threshold", "write_candidate_log",
 ]
 
 # For type checkers and editors only; never imported at runtime,
@@ -370,6 +388,15 @@ if TYPE_CHECKING:
         from_conformal_pvalues, from_evaluation_scores,
         from_prediction_intervals, from_prediction_sets,
         from_rejection_mask, modal_query_strategy,
+    )
+    from .teams import (
+        TEAMS_CAVEAT, QueuePolicy, ask_rate_report,
+        candidate_log_rows, evaluate_inspection, from_candidate_log,
+        from_detection_log, from_pred_sigma, inspection_band,
+        inspection_decisions, intervention_budget,
+        materials_decisions, sigma_validity_check,
+        threshold_semantics_table, translate_threshold,
+        write_candidate_log,
     )
     from .assurance import (
         ASSURANCE_CAVEAT, apply_recalibrator, aurc_report,
