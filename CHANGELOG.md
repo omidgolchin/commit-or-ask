@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased (0.11.0)
+- **Side modules moved to `commit-or-ask-labs` (breaking).** The main
+  package keeps the gate, evaluation, audit, report, shadow mode,
+  adapters, signal comparison and certified limits: 76 public names
+  instead of 238. The other 18 modules live in `labs/`. With that
+  package installed, old imports from `commit_or_ask` still work with
+  a DeprecationWarning until 1.0; submodule imports such as
+  `commit_or_ask.sequential` become `commit_or_ask_labs.sequential`.
+- **Removed (breaking):** `age_weighted_cases` and
+  `gated_age_weighted_cases`, whose removal was announced for 0.8.
+  Use `drift_diagnosis` and `recalibration_plan` in labs.
+- Release, scope and evidence rules in `AGENTS.md`.
+- `evaluate(incumbent_threshold=0.80)`, `build_report(...)` and CLI
+  `evaluate`/`report --incumbent 0.80` compare the fitted gate with
+  the cutoff you run today: paired difference with an interval.
+- `Gate.fit()` warns (`small_calibration_sample`) below 200 labelled
+  cases or 20 wrong top picks; `fit_info` gains `n_wrong_top` and
+  `small_sample`. No threshold changes.
+- New guide `docs/decision-models.md` and `examples/decision_model.py`.
+- README cut to one job; the previous README is `docs/full-guide.md`.
+
 ## 0.10.0 — 2026-12-31
 - **Outer ring** (`outer.py`, guide `docs/outer-ring.md`): the
   five moments before/after the decision, on the spine

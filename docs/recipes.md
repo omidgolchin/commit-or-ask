@@ -123,7 +123,7 @@ gate answers "commit, or ask, at what price". Feed set outputs
 through the interop adapter, then price singleton commits:
 
 ```python
-from commit_or_ask import from_prediction_sets
+from commit_or_ask_labs import from_prediction_sets
 
 result = from_prediction_sets(prediction_sets, labels=classes,
                               gold=true_labels, cost_ratio=20,
@@ -140,7 +140,7 @@ Routers calibrate by traffic share; pricing is the missing
 layer. A plugin router can defer by priced loss instead:
 
 ```python
-from commit_or_ask import CascadeGate, evaluate_cascade
+from commit_or_ask_labs import CascadeGate, evaluate_cascade
 
 gate = CascadeGate(cost_ratio=20, defer_cost=1, cheap_cost=0, latency_price=0, cheap_latency=0, expensive_latency=0)  # cheap commits, expensive rest
 gate.fit([{"cheap_scores": c, "expensive_scores": e, "gold": g}
@@ -174,7 +174,8 @@ documented approver shape at writing time; not live-tested
 against inspect_ai.
 
 ```python
-from commit_or_ask import Gate, ask_rate_report
+from commit_or_ask import Gate
+from commit_or_ask_labs import ask_rate_report
 
 gate = Gate(signal="margin", score_type="probabilities",
             cost_ratio=20, answer_reliability=1.0)

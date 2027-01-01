@@ -248,6 +248,31 @@ def markdown_report(result, curve=None, groups=None, shift=None,
             lines.append("**Degenerate door:** %s"
                          % _escape_md(summary["degeneracy"]))
             lines.append("")
+    incumbent = result.get("incumbent")
+    if incumbent:
+        lines.append("## Against your current cutoff (%g)"
+                     % incumbent["threshold"])
+        lines.append("")
+        lines.append("Your cutoff acts when the top score is at least "
+                     "%g. On these test cases it asks %.1f and makes "
+                     "%.1f wrong commits per 100."
+                     % (incumbent["threshold"],
+                        incumbent["asks_per_100"],
+                        incumbent["wrong_commits_per_100"]))
+        lines.append("")
+        lines.append("| cost ratio | your cutoff's loss | gate loss | "
+                     "gate minus yours [95% CI] | reading |")
+        lines.append("|---|---|---|---|---|")
+        for ratio in sorted(incumbent["by_cost_ratio"]):
+            entry = incumbent["by_cost_ratio"][ratio]
+            ci = entry["gate_minus_incumbent_ci"]
+            lines.append("| %g | %s | %s | %s%s | %s |" % (
+                ratio, _fmt(entry["incumbent_loss"]),
+                _fmt(entry["gate_loss"]),
+                _fmt(entry["gate_minus_incumbent"]),
+                " [%s, %s]" % (_fmt(ci[0]), _fmt(ci[1])) if ci else "",
+                entry["verdict"]))
+        lines.append("")
     sensitivity = result.get("reliability_sensitivity") or []
     if len(sensitivity) > 1:
         lines.append("Answer-reliability sensitivity (primary "
@@ -371,8 +396,11 @@ def build_report(gate, test_cases, test_gold, cost_ratios=None,
                  title="Commit-or-ask report", n_boot=1000, seed=0,
                  context=None,
                  reliability_sensitivity=(1.0, 0.9, 0.8),
-                 illustrative_prices=False):
+                 illustrative_prices=False, incumbent_threshold=None):
     """Evaluate a fitted gate and render the markdown one-pager.
+
+    incumbent_threshold: the cutoff you run today (e.g. 0.80 on the
+    top score); adds a table comparing it with the fitted gate.
 
     Includes the risk-coverage curve, per-group table when groups
     are given, and shift status when a shift_check() result is
@@ -392,7 +420,8 @@ def build_report(gate, test_cases, test_gold, cost_ratios=None,
         cost_ratios=cost_ratios, groups=groups,
         threshold_names=threshold_names,
         n_boot=n_boot, seed=seed,
-        reliability_sensitivity=reliability_sensitivity)
+        reliability_sensitivity=reliability_sensitivity,
+        incumbent_threshold=incumbent_threshold)
     curve = risk_coverage(gate, test_cases, test_gold)
     group_table = None
     if groups is not None and any(g is not None for g in groups):

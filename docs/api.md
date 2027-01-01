@@ -1,8 +1,10 @@
 # API reference
 
+Sections marked **(labs)** are in the separate package `commit_or_ask_labs`; see [labs/README.md](../labs/README.md).
+
 **No silent prices (0.9.0, breaking):** price parameters below default to `None` and must be passed explicitly, or `illustrative_prices=True` fills the old defaults labelled `illustrative_prices`/`prices_assumed` in outputs. Reliability parameters likewise require declaration or illustrative mode where they price an ask.
 
-Generated from the source signatures and docstrings; see the README, `docs/usage.md` and `docs/sequential.md` for full contracts (validation, loss model, truncation and selection-bias caveats). Constructors are listed with their parameters.
+Generated from the source signatures and docstrings; see the README, `docs/usage.md` and `labs/docs/sequential.md` for full contracts (validation, loss model, truncation and selection-bias caveats). Constructors are listed with their parameters.
 
 ## `adapters`
 
@@ -153,7 +155,7 @@ Evaluate a fitted gate and render the markdown one-pager.
 
 Render an evaluate() result as a markdown one-pager. `context`: string (one block) or list of strings (lines). States bootstrap unit/n_groups, degenerate doors, reliability sensitivity, per-group price; adaptive threshold precision.
 
-## `sequential`
+## `sequential` (labs)
 
 ### `Episode(steps: list, episode_id: object = None) -> None`
 
@@ -244,7 +246,7 @@ Wrap a predict function: log scores, change nothing.
 
 Flag-only against a fitted threshold; no action taken.
 
-## `scorefree`
+## `scorefree` (labs)
 
 ### `agreement_signal(samples)`
 
@@ -287,7 +289,7 @@ Gross delta_L minus the resampling cost that bought it.
 Weak output-only signals (length/hedging), labelled weak;
 suspicion ranking only, measured near chance.
 
-## `perturb`
+## `perturb` (labs)
 
 ### `make_perturbation(strength, kind='mixed')`
 
@@ -309,13 +311,13 @@ delta_L gross and net. Recommendation = weakest strength meeting
 all criteria, or `no_signal_floor` classified
 all_too_weak / auroc_never_reaches / signal_only_destructive /
 insufficient_labels. `perturb_for_strength` (strength -> perturb)
-covers non-text modalities. Guide: `docs/perturbation.md`.
+covers non-text modalities. Guide: `labs/docs/perturbation.md`.
 
 ### `markdown_perturbation_report(report)`
 
 Markdown table + recommendation from `calibrate_perturbation`.
 
-## `setvalued`
+## `setvalued` (labs)
 
 ### `SetGate(signal='coverage', cost_ratio=None, loss='missing', score_type='logits', answer_reliability=None, k=None, illustrative_prices=False)`
 
@@ -369,30 +371,30 @@ Rank committed sets most-uncertain first, no gold; rows name the
 set, weakest member, strongest excluded and boundary question.
 Ranking only, not a wrong-set probability.
 
-## Conflicting, stale, gamed doors
+## Conflicting, stale, gamed doors (labs)
 
 ### `fuse_sources(sources, weights=None, fusion='mean_prob', score_types=None, calibration_gold=None)`
-Fuse >=2 sources over same cases/candidates (mean_prob/geometric/rank/primary) -> FusionResult(cases, disagreement, source_choices, warnings). `apply_disagreement(cases, disagreement, strength=1.0)` shrinks toward uniform for Gate/evaluate/triage. `disagreement_report(fused, gold=None, bins=5)` error by disagreement bin; warns when disagreement anti-predicts error on labelled data. `earned_penalty(calibration, gold=None, strength=1.0, mode='triage_only', min_auroc=0.55, min_subset=30)` -> EarnedPenalty: verdict apply only if calibration dissent predicts error (AUROC >= min_auroc, disagree error above agree, >= min_subset known-gold per subset), else abstain at effective strength 0 (`apply()` returns fused cases unchanged); `mode='triage_only'` forces strength 0. Also `FusionResult.earned_penalty(gold, ...)`. `disagreement_triage(fused, limit=None, share=None, min_disagreement=None, case_ids=None)` ranks conflict for review, changes no scores/decisions. `reliability_weights(calibration, gold=None)` -> ReliabilityWeights (Laplace-smoothed calibration-accuracy weights; or `fuse_sources(weights='reliability', calibration_gold=...)`, reuse `result.weights` on test). Measured: earned retained BANKING77, abstained FEVER, null AG News/HotpotQA; reliability not demonstrated. Guide: `docs/multisource.md`.
+Fuse >=2 sources over same cases/candidates (mean_prob/geometric/rank/primary) -> FusionResult(cases, disagreement, source_choices, warnings). `apply_disagreement(cases, disagreement, strength=1.0)` shrinks toward uniform for Gate/evaluate/triage. `disagreement_report(fused, gold=None, bins=5)` error by disagreement bin; warns when disagreement anti-predicts error on labelled data. `earned_penalty(calibration, gold=None, strength=1.0, mode='triage_only', min_auroc=0.55, min_subset=30)` -> EarnedPenalty: verdict apply only if calibration dissent predicts error (AUROC >= min_auroc, disagree error above agree, >= min_subset known-gold per subset), else abstain at effective strength 0 (`apply()` returns fused cases unchanged); `mode='triage_only'` forces strength 0. Also `FusionResult.earned_penalty(gold, ...)`. `disagreement_triage(fused, limit=None, share=None, min_disagreement=None, case_ids=None)` ranks conflict for review, changes no scores/decisions. `reliability_weights(calibration, gold=None)` -> ReliabilityWeights (Laplace-smoothed calibration-accuracy weights; or `fuse_sources(weights='reliability', calibration_gold=...)`, reuse `result.weights` on test). Measured: earned retained BANKING77, abstained FEVER, null AG News/HotpotQA; reliability not demonstrated. Guide: `labs/docs/multisource.md`.
 
-### `age_report(cases, gold, ages, bins=5, ...)` / `age_weighted_cases(cases, ages, half_life, score_type='probabilities')` / `stale_triage(...)` / `decay_weight(age, half_life)` / `markdown_age_report(report)`
-Age-binned error/margin/overconfidence + per-bin recalibration when gold suffices; age discount toward uniform; staleness x uncertainty ranking. Diagnostic-first: weighting hurts if no drift. Guide: `docs/staleness.md`.
+### `age_report(cases, gold, ages, bins=5, ...)` / `stale_triage(...)` / `decay_weight(age, half_life)` / `markdown_age_report(report)`
+Age-binned error/margin/overconfidence + per-bin recalibration when gold suffices; staleness x uncertainty ranking. Guide: `labs/docs/staleness.md`.
 
 ### `drift_diagnosis(reference_cases, reference_gold, recent_cases, recent_gold, ...)` / `recalibration_plan(...)`
-Labelled calibration period vs labelled recent audit window: error difference (Newcombe 95% CI), stale-threshold ask rate, cross-fitted recalibration benefit (reported, never a trigger); recommends recalibrate only on a material level shift or broken budget door, monitor otherwise, abstains below 200 recent known-gold. `recalibration_plan` adds a learning-curve + analytic-floor estimate of recent labels needed to refit (`sufficient_n`, schedule, shortfall). Measured: monitored on all three real time splits (conservative as frozen). Guide: `docs/staleness.md`.
+Labelled calibration period vs labelled recent audit window: error difference (Newcombe 95% CI), stale-threshold ask rate, cross-fitted recalibration benefit (reported, never a trigger); recommends recalibrate only on a material level shift or broken budget door, monitor otherwise, abstains below 200 recent known-gold. `recalibration_plan` adds a learning-curve + analytic-floor estimate of recent labels needed to refit (`sufficient_n`, schedule, shortfall). Measured: monitored on all three real time splits (conservative as frozen). Guide: `labs/docs/staleness.md`.
 
-### `age_gradient_test(cases, gold, ages, half_life, ...)` / `gated_age_weighted_cases(...)` — DEPRECATED 2026-12-30 (age weighting hurt/abstained on real splits; `drift_diagnosis`/`recalibration_plan` is the job now; both weighting functions emit DeprecationWarning, kept to reproduce old results)
-Age weighting gated on a within-window gradient: applies only with enough known-gold/errors, age spread, oldest-vs-youngest quartile error gradient >= 0.02, and permutation-significant matched-ask delta_L benefit at the caller-chosen half-life; otherwise abstains and returns unweighted probabilities with named failed conditions. Measured: abstained on all three real datasets, avoiding always-weighted harm; apply path synthetic-tested only.
+### `age_gradient_test(cases, gold, ages, half_life, ...)`
+Reports whether error rises with age inside one labelled window (enough known-gold/errors, age spread, gradient >= 0.02, permutation-tested benefit), with every failed condition named. Age weighting itself was removed in 0.11.
 
 ### `period_shift_alarm(reference_cases, current_cases, ...)`
 Unlabelled period-shift alarm from the score distribution (margin KS, ask-rate difference at the reference threshold; label-mix TV reported, never a trigger): alarm / watch / no_alarm, abstains below 100 cases a side. Measured: alarm arXiv/Reuters, watch-only miss on Amazon where error rose; no alarm never means no drift.
 
 ### `anomaly_flags(cases, labels=None, reference_cases=None, ..., small_candidate_policy='auto')` / `triage_anomalies(...)` / `markdown_anomaly_report(result, limit=50)`
-Perfect-margin (reference quantile, log space), exact/near-duplicate and repeated-pattern flags with reasons; bounded comparisons. By default near-duplicate/repeated-pattern checks do not run at <= 4 candidates (`SMALL_CANDIDATE_MAX`; per-case eligibility, disabled checks named in `summary["disabled_checks"]` with a warning); exact-duplicate and perfect checks run at every count. `small_candidate_policy='always'` forces them on, `'never'` turns them off everywhere. Detection-only suspicion, never a security claim. Guide: `docs/anomaly.md`.
+Perfect-margin (reference quantile, log space), exact/near-duplicate and repeated-pattern flags with reasons; bounded comparisons. By default near-duplicate/repeated-pattern checks do not run at <= 4 candidates (`SMALL_CANDIDATE_MAX`; per-case eligibility, disabled checks named in `summary["disabled_checks"]` with a warning); exact-duplicate and perfect checks run at every count. `small_candidate_policy='always'` forces them on, `'never'` turns them off everywhere. Detection-only suspicion, never a security claim. Guide: `labs/docs/anomaly.md`.
 
 ### `calibrate_anomaly_thresholds(clean_cases, labels=None, score_type='logits', target_rate=0.01, ...)`
 Choose near-duplicate cosine / pattern settings on a trusted clean sample so each kind fits half the target near+pattern union rate; returns `parameters` for `anomaly_flags`, measured rates with Wilson interval, and the exact-duplicate floor calibration cannot remove. Recommends re-enabling at <= 4 candidates only when the target is met overall and on >= 100 low-candidate cases; `meets_target=False` (strictest grid point) when no setting fits. In-sample for selection: check the held-out clean flag rate. Measured: held-out 1% target met 3/4 sources, refused on FEVER; controls workload, costs jitter recall where it tightens.
 
-## Action commits and screening
+## Action commits and screening (labs)
 
 ### `ActionGate(score_type='probabilities', safety_min_top1=None, tier_min_top1=None, cost_matrix=None, default_wrong_cost=None, illustrative_prices=False)` / `ActionCase(...)` / `evaluate_action(cases, gate, n_boot=1000, seed=0)` / `from_action_logs(rows)`
 Commit/ask/stop/escalate by expected loss with asymmetric
@@ -404,7 +406,7 @@ operator reliability residual, `decide_many(ask_capacity=...)`
 rationing. `evaluate_action`: gate vs always-commit (bootstrap
 CI), always-ask, random matched intervention, per-tier
 breakdown. Not safety-rated; certifies nothing. Guide:
-`docs/action.md`.
+`labs/docs/action.md`.
 
 ### `value_of_test(candidate, tau, test_sd=None, test_cost_payoff=None)` / `compare_ask_vs_test(...)` / `select_batch(candidates, tau, budget, ...)` / `evaluate_screening(...)`
 
@@ -416,25 +418,25 @@ expert label-revealing ask priced beside it;
 greedy batch selection by net VoI/cost with group caps and
 correlated `shared_sd` adjustment; realised-payoff evaluation
 on true-valued pools vs mean/ucb/uncertainty/random/no-test.
-Not Bayesian optimisation. Guide: `docs/screening.md`.
+Not Bayesian optimisation. Guide: `labs/docs/screening.md`.
 
 ### `fit_group_thresholds(cases, gold, groups, ceiling=0.02, signal='margin', score_type='logits', min_group=50)` / `evaluate_group_gate(fit, cases, gold, groups, cost_ratio=None, illustrative_prices=False)`
 Per-group least-asking threshold meeting a declared wrong-commit
 ceiling on calibration; small groups get overall threshold and
 are named. Evaluation: group vs single threshold overall/
 worst-group wrong and ask rates, loss, ceiling compliance
-held-out. Not a fairness certification. Guide: `docs/groups.md`.
+held-out. Not a fairness certification. Guide: `labs/docs/groups.md`.
 
 ### `ScreeningGate(fn_cost=None, fp_cost=None, ask_cost=None, sensitivity_floor=None, ask_capacity=None, quality_threshold=None, illustrative_prices=False)`
 Binary screening: fit two thresholds on calibration
 probabilities minimising declared loss subject to floor/capacity;
 commit_negative / commit_positive / ask, ungradable mandatory
 ask. Infeasibility reported, fitted ask-all. Not a medical
-device. Guide: `docs/referral.md`.
+device. Guide: `labs/docs/referral.md`.
 
-## `interop`
+## `interop` (labs)
 
-Thin duck-typed adapters for adjacent libraries' outputs; imports none of them. Guide: `docs/interop.md`.
+Thin duck-typed adapters for adjacent libraries' outputs; imports none of them. Guide: `labs/docs/interop.md`.
 
 ### `from_prediction_sets(sets, labels, scores=None, gold=None, alpha_index=0, cost_ratio=None, case_ids=None, groups=None, illustrative_prices=False)`
 Price acting on conformal prediction sets (MAPIE 3-D boolean or crepes binary/label lists): singleton commits, empty/multi asks.
@@ -463,9 +465,9 @@ Attach top SHAP/LIME-style (feature, value) pairs to review rows; never changes 
 ### `from_evaluation_scores(records, score, gold=None, case_id=None, provenance=None)`
 LLM-judge score rows (Ragas/TruLens) to accept/reject cases; judge score is not P(correct) until calibrated.
 
-## `cascade` / `regression` / `pacing`
+## `cascade` / `regression` / `pacing` (labs)
 
-Guide: `docs/cascade-regression-pacing.md`.
+Guide: `labs/docs/cascade-regression-pacing.md`.
 
 ### `CascadeGate(signal="margin", cost_ratio=None, defer_cost=None, cheap_cost=None, score_type="probabilities", cheap_latency=None, expensive_latency=None, latency_price=None, latency_budget=None, illustrative_prices=False)`
 `fit(cases)` / `decide(case)` / `decide_many(cases)`; cases are `CascadeCase(cheap_scores, expensive_scores, gold, ...)`.
@@ -514,9 +516,9 @@ Audit one-pager; governance decision record from an audit result or a fitted Gat
 ### `from_label_scores(output, gold=None, groups=None, case_ids=None, classes=None, warn_truncation=True, complete=False)` / `from_proba(proba, classes=None, gold=None, groups=None, case_ids=None)` (adapters)
 Hugging Face label/score shapes duck-typed: label/score dicts, dataclass-like objects, `{labels, scores}`, `{label: score}`, pair lists; single-case pipeline output detected. Bare vectors require `classes=`; collapsed `(label, confidence)` warns only top1 is honest; top-1-only refused.
 
-## `teams`
+## `teams` (labs)
 
-Guide: `docs/teams.md`; validation `experiments/teams-2026-12-30/`.
+Guide: `labs/docs/teams.md`; validation `experiments/teams-2026-12-30/`.
 
 ### `ask_rate_report(decisions, ask_actions=('ask', 'review', 'escalate', 'intervene', 'test'), gold_key='correct')`
 Ask rate, asks/100, errors avoided per 100 asks and wrong-commit rate when gold present (None without).
@@ -624,9 +626,9 @@ The one queue: expected loss avoided per reviewer minute.
 
 The one priced threshold sweep, per-case costs included.
 
-## `outer`
+## `outer` (labs)
 
-Before/after the decision moment; see [outer-ring.md](outer-ring.md).
+Before/after the decision moment; see [outer-ring.md](../labs/docs/outer-ring.md).
 
 ### `LiveMonitor(calibration_cases, threshold, alpha=0.01, min_batch=50, window=500, cusum_delta=0.05, cusum_threshold=5.0)`
 Watch ask rate, committed error, confidence KS and CUSUM vs calibration; `observe(batch)`, `recalibrate(recent, ...)`, `to_dict`/`from_dict`.

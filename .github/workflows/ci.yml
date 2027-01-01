@@ -38,5 +38,10 @@ jobs:
           pip install . pytest
       - name: Test
         run: python -m pytest -q
+      - name: Test labs
+        working-directory: labs
+        run: |
+          pip install .
+          python -m pytest -q
       - name: CLI smoke test
         run: commit-or-ask evaluate examples/logged_scores.csv --budget 0.10 --illustrative-prices
