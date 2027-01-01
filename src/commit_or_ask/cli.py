@@ -514,7 +514,8 @@ def _run(args):
         cost_ratios=report_ratios, groups=test_groups,
         threshold_names=threshold_names or None,
         title="Commit-or-ask report",
-        n_boot=args.n_boot, seed=args.seed, context=context)
+        n_boot=args.n_boot, seed=args.seed, context=context,
+        incumbent_threshold=getattr(args, "incumbent", None))
 
 
 def _run_triage(args):
@@ -799,6 +800,11 @@ def main(argv=None):
                          help="candidate lists are truncated to "
                               "the top k; warns that signals are "
                               "distorted by renormalisation")
+        cmd.add_argument("--incumbent", type=_finite_float,
+                         default=None,
+                         help="the cutoff you use today on the top "
+                              "score (e.g. 0.80); adds a comparison "
+                              "table")
         cmd.add_argument("--split", type=_finite_float, default=0.5,
                          help="calibration share (default 0.5)")
         cmd.add_argument("--seed", type=int, default=0)

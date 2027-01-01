@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+- `evaluate(incumbent_threshold=0.80)`, `build_report(...)` and CLI
+  `evaluate`/`report --incumbent 0.80` compare the fitted gate with
+  the cutoff you run today: paired difference with an interval.
+- `Gate.fit()` warns (`small_calibration_sample`) below 200 labelled
+  cases or 20 wrong top picks; `fit_info` gains `n_wrong_top` and
+  `small_sample`. No threshold changes.
+- New guide `docs/decision-models.md` and `examples/decision_model.py`.
+- README cut to one job; the previous README is `docs/full-guide.md`.
+
 ## 0.10.0 — 2026-12-31
 - **Outer ring** (`outer.py`, guide `docs/outer-ring.md`): the
   five moments before/after the decision, on the spine

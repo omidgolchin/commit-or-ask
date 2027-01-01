@@ -825,6 +825,27 @@ class Gate:
                         and disc_auroc >= DISCRIMINATION_MIN_AUROC
                         else "abstain"),
         }
+        # A cut fitted on a few cases is mostly noise, and what
+        # carries the information is the mistakes, not the row
+        # count: 500 cases with 3 errors locate a cut poorly.
+        n_wrong = sum(1 for _, ok in rows if not ok)
+        self.fit_info["n_wrong_top"] = n_wrong
+        self.fit_info["small_sample"] = (
+            len(rows) < SMALL_FIT_CASES or n_wrong < SMALL_FIT_ERRORS)
+        if self.fit_info["small_sample"]:
+            note = {
+                "level": "warning", "code": "small_calibration_sample",
+                "message":
+                    "threshold fitted on %d labelled cases containing "
+                    "%d wrong top picks; below about %d cases or %d "
+                    "mistakes the cut moves a lot from sample to "
+                    "sample and may do worse than a round-number "
+                    "cutoff. Compare it with your current cutoff "
+                    "(evaluate(incumbent_threshold=...)) before "
+                    "deploying." % (len(rows), n_wrong,
+                                    SMALL_FIT_CASES, SMALL_FIT_ERRORS)}
+            self.warnings.append(note)
+            warnings.warn(note["message"], UserWarning, stacklevel=2)
         # One sorted-groups sweep shared by every door: each
         # ratio/budget/ceiling used to re-sort all rows.
         groups = _sorted_groups(rows)
@@ -1403,7 +1424,7 @@ def evaluate(gate, cases, gold, cost_ratios=None,
              threshold_names=None,
              reliability_sensitivity=(1.0, 0.9, 0.8),
              error_costs=None, ask_costs=None,
-             illustrative_prices=False):
+             illustrative_prices=False, incumbent_threshold=None):
     """Evaluate a fitted gate on held-out test cases.
 
     Primary estimand, per cost ratio:
@@ -1466,6 +1487,15 @@ def evaluate(gate, cases, gold, cost_ratios=None,
     fills error=cost_ratio / ask=1, recorded in prices_assumed
     at top level and on every row (merged with any constructor
     / fit-time assumed prices).
+
+    incumbent_threshold: the cutoff you run today, e.g. 0.80,
+    applied to the top candidate's score on the gate's score_type
+    scale (act when top score >= cutoff). Adds "incumbent" to the
+    result: per cost ratio, the loss, ask rate and wrong commits of
+    your cutoff on the same test cases, and gate_minus_incumbent
+    with a paired bootstrap interval. Negative means the fitted
+    gate is cheaper; an interval spanning 0 means this test set
+    does not show a difference.
     """
     cases = list(cases)
     gold = list(gold)
@@ -1623,6 +1653,12 @@ def evaluate(gate, cases, gold, cost_ratios=None,
         summary["answer_reliability"] = reliability
         summary.update(_price_label(assumed))
 
+    incumbent = None
+    if incumbent_threshold is not None:
+        incumbent = _compare_incumbent(
+            gate, cases, gold, rows, ratios, incumbent_threshold,
+            reliability, groups, n_boot, seed, known_costs)
+
     sensitivity = []
     if reliability_sensitivity:
         seen = []
@@ -1692,10 +1728,71 @@ def evaluate(gate, cases, gold, cost_ratios=None,
         },
         "by_cost_ratio": results,
         "by_threshold": by_threshold,
+        "incumbent": incumbent,
         "reliability_sensitivity": sensitivity,
         "per_case_costs": per_case_costs,
         **_price_label(assumed),
     }
+
+
+def _compare_incumbent(gate, cases, gold, rows, ratios, cutoff,
+                       reliability, groups, n_boot, seed, known_costs):
+    """Price the cutoff already in production on the same test cases.
+
+    rows are the gate's (confidence, correct) rows for known-gold
+    cases, in case order; the incumbent reads the top score of those
+    same cases, so the difference is paired case by case.
+    """
+    if isinstance(cutoff, bool) or not isinstance(cutoff, (int, float)) \
+            or not math.isfinite(cutoff):
+        raise ValueError("incumbent_threshold must be a finite number")
+    top_rows = []
+    for scores, g in zip(cases, gold):
+        values = _as_list(scores)
+        label = _normalise_gold(g, len(values))
+        if label is None:
+            continue
+        top, choice = _confidence_and_choice(
+            values, "top1", gate.score_type)
+        top_rows.append((top, label != KNOWN_WRONG and choice == label))
+    n = len(rows)
+    asked = sum(1 for top, _ in top_rows if top < cutoff)
+    wrong = sum(1 for top, ok in top_rows if top >= cutoff and not ok)
+    by_ratio = {}
+    for ratio in ratios:
+        # Both are "minus always-commit", so their difference is
+        # gate minus incumbent, case by case.
+        gate_d, inc_d = [
+            _case_deltas(r, cut, ratio, reliability,
+                         known_costs=known_costs,
+                         primary_ratio=gate.cost_ratio)
+            for r, cut in ((rows, gate.thresholds[ratio]),
+                           (top_rows, cutoff))]
+        diff = [a - b for a, b in zip(gate_d, inc_d)]
+        ci = None
+        if n_boot:
+            sums, counts = _unit_aggregates(diff, groups)
+            ci = _bootstrap_mean_ci_from_units(sums, counts, n_boot,
+                                               seed)
+        if known_costs is None:
+            always = [0.0 if ok else ratio for _, ok in rows]
+        else:
+            always = [0.0 if ok else err * ratio / gate.cost_ratio
+                      for (_, ok), err in zip(rows, known_costs[0])]
+        by_ratio[ratio] = {
+            "incumbent_loss": (sum(always) + sum(inc_d)) / n,
+            "gate_loss": (sum(always) + sum(gate_d)) / n,
+            "gate_minus_incumbent": sum(diff) / n,
+            "gate_minus_incumbent_ci": ci,
+            "verdict": (
+                "point estimate only" if ci is None
+                else "fitted gate cheaper" if ci[1] < 0
+                else "current cutoff cheaper" if ci[0] > 0
+                else "no clear difference")}
+    return {"threshold": cutoff, "signal": "top1",
+            "asks_per_100": 100.0 * asked / n,
+            "wrong_commits_per_100": 100.0 * wrong / n,
+            "by_cost_ratio": by_ratio}
 
 def _summarise(rows, threshold, cost_ratio, error_rate,
                answer_reliability):
@@ -1891,6 +1988,13 @@ def auroc(gate, cases, gold):
 
 
 DISCRIMINATION_MIN_AUROC = 0.55
+
+# Below either of these, fit() warns that the cut is unstable. Rules
+# of thumb, not theorems: they are where resampled fits on recorded
+# decision-model logs stopped losing often to a fixed 0.80 cutoff at
+# cost ratio 20. At low cost ratios no sample size makes the gap large.
+SMALL_FIT_CASES = 200
+SMALL_FIT_ERRORS = 20
 
 
 def score_discrimination_check(cases, gold, signal="margin",

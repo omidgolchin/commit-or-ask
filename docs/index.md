@@ -6,6 +6,8 @@ point.
 
 ## Core
 
+- [full-guide.md](full-guide.md): every feature in one place.
+- [decision-models.md](decision-models.md): check the cutoff on Jev, OpenAI Decisions API and similar.
 - [outer-ring.md](outer-ring.md) — before/after the decision: live monitor, ask design, expert routing, congestion price, act-and-correct.
 - [spine.md](spine.md) — one case, one decision, one queue underneath the doors; persistence and shadow-to-live.
 - [usage.md](usage.md) — first run, partial use, doors, calibration

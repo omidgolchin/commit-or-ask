@@ -137,7 +137,9 @@ def test_grouped_warning_full_text_once(tmp_path, capsys):
     assert "Calibration groups" in captured.out
     assert "split unit" in captured.err
     assert "Calibration groups" not in captured.err
-    assert len(captured.err.strip().splitlines()) == 1
+    grouped = [line for line in captured.err.splitlines()
+               if "grouped split" in line]
+    assert len(grouped) == 1
 
 
 # -- gate warning dedup -----------------------------------------------------
