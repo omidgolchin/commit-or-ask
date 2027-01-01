@@ -5,8 +5,8 @@ type: software
 authors:
   - family-names: "Golchin"
     given-names: "Omid"
-version: "0.10.0"
-date-released: "2026-12-31"
+version: "0.11.0"
+date-released: "2027-01-01"
 repository-code: "https://github.com/omidgolchin/commit-or-ask"
 license: MIT
 url: "https://github.com/omidgolchin/commit-or-ask"

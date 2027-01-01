@@ -47,6 +47,8 @@ audit first, offline, zero risk -- then decide.
 Ask loss model: unresolved-wrong, per row -- ask_loss = ask_cost + (1 - answer_reliability) * error_cost. Unified table: docs/reliability.md.
 """
 
+from __future__ import annotations
+
 import csv
 import json
 import math
@@ -64,6 +66,11 @@ from .gate import (
     _validate_reliability,
     _validate_unit_interval,
 )
+
+# Read by type checkers and editors only; costs nothing at run time.
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from typing import Any, Iterable
 
 AUDIT_CAVEAT = (
     "offline audit of logged decisions: the priced threshold is "
@@ -163,7 +170,7 @@ def _records_from_source(source):
     return list(source), "row dicts"
 
 
-def from_scalar_log(source, score_scale=None):
+def from_scalar_log(source: Any, score_scale: Any = None) -> dict[str, Any]:
     """Parse a one-row-per-case decision log into audit rows.
 
     source: CSV/JSONL/JSON path, DataFrame-like table, or iterable
@@ -632,11 +639,17 @@ def _error_rate_estimator(calibration_rows, bins=10):
                       % (len(edges), n))
 
 
-def expected_loss_queue(rows, calibration_rows=None, limit=50,
-                        cost_ratio=None, error_cost=None,
-                        ask_cost=None, answer_reliability=None,
-                        threshold=None,
-                        illustrative_prices=False):
+def expected_loss_queue(
+    rows: Iterable[Any],
+    calibration_rows: Iterable[Any] | None = None,
+    limit: int | None = 50,
+    cost_ratio: float | None = None,
+    error_cost: float | None = None,
+    ask_cost: float | None = None,
+    answer_reliability: float | None = None,
+    threshold: Any = None,
+    illustrative_prices: bool = False,
+) -> list[dict[str, Any]]:
     """Order review candidates by expected loss avoided.
 
     rows: audit rows (from from_scalar_log) or triage/review rows
@@ -793,7 +806,9 @@ def expected_loss_queue(rows, calibration_rows=None, limit=50,
     return queue
 
 
-def assurance_sample(rows, threshold, n=50, seed=0):
+def assurance_sample(
+    rows: Iterable[Any], threshold: float, n: int = 50, seed: int = 0
+) -> list[dict[str, Any]]:
     """Random sample of the committed band, for overturn checks.
 
     rows: audit rows; threshold: the commit cut (score >=
@@ -829,7 +844,9 @@ def _wilson_interval(k, n, z=1.96):
     return [max(0.0, centre - half), min(1.0, centre + half)]
 
 
-def track_overturns(sample, outcomes, alpha=None):
+def track_overturns(
+    sample: Any, outcomes: Any, alpha: float | None = None
+) -> dict[str, Any]:
     """Overturn rate of an assurance sample, with interval.
 
     sample: rows from assurance_sample (or any committed-band
@@ -921,13 +938,24 @@ def track_overturns(sample, outcomes, alpha=None):
 # -- the audit -----------------------------------------------------------------
 
 
-def audit_scalar_log(source, incumbent_threshold=None,
-                     cost_ratio=None, error_cost=None,
-                     ask_cost=None, answer_reliability=None,
-                     budget=None, split=0.5, seed=0, n_boot=1000,
-                     queue_limit=50, assurance_n=50,
-                     score_scale=None, min_auroc=None, min_each=30,
-                     illustrative_prices=False):
+def audit_scalar_log(
+    source: Any,
+    incumbent_threshold: float | None = None,
+    cost_ratio: float | None = None,
+    error_cost: float | None = None,
+    ask_cost: float | None = None,
+    answer_reliability: float | None = None,
+    budget: float | None = None,
+    split: float = 0.5,
+    seed: int = 0,
+    n_boot: int = 1000,
+    queue_limit: int = 50,
+    assurance_n: int = 50,
+    score_scale: Any = None,
+    min_auroc: float | None = None,
+    min_each: Any = 30,
+    illustrative_prices: bool = False,
+) -> dict[str, Any]:
     """Audit an incumbent constant against a priced threshold.
 
     source: scalar log (see from_scalar_log) or its result dict.
@@ -1262,7 +1290,9 @@ def audit_scalar_log(source, incumbent_threshold=None,
     }
 
 
-def markdown_audit_report(result, title="Threshold audit"):
+def markdown_audit_report(
+    result: dict[str, Any], title: str = "Threshold audit"
+) -> str:
     """Render audit_scalar_log() as a markdown one-pager.
 
     The header always states the prices in force -- cost_ratio
@@ -1410,8 +1440,13 @@ def markdown_audit_report(result, title="Threshold audit"):
     return "\n".join(lines) + "\n"
 
 
-def threshold_decision_record(result, owner=None, date=None,
-                              version=None, notes=None):
+def threshold_decision_record(
+    result: Any,
+    owner: str | None = None,
+    date: str | None = None,
+    version: str | None = None,
+    notes: Any = None,
+) -> str:
     """Governance decision record for a threshold, as markdown.
 
     result: an audit_scalar_log() dict, or a fitted Gate (its

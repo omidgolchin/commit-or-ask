@@ -47,6 +47,8 @@ confidences voids the LTT statement; the default grid is
 fixed in advance for signals on [0, 1].
 """
 
+from __future__ import annotations
+
 import math
 import random
 
@@ -59,6 +61,12 @@ from .gate import (
     _known_rows, _mean_loss, _normalise_gold, _validate_reliability,
     _validate_score_type, _validate_signal,
 )
+
+# Read by type checkers and editors only; costs nothing at run time.
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from typing import Any, Iterable, Sequence
+    from .gate import Gate
 
 ASSURANCE_CAVEAT = (
     "Certified ceilings hold only under their stated "
@@ -225,10 +233,17 @@ def _insurance(rows, metric, alpha, chosen):
     return out
 
 
-def certified_threshold(cases, gold, alpha=0.02, delta=0.10,
-                        metric="selective_risk", signal="margin",
-                        score_type="logits", thresholds=None,
-                        correction="auto"):
+def certified_threshold(
+    cases: Iterable[Any],
+    gold: Iterable[Any],
+    alpha: float = 0.02,
+    delta: float = 0.10,
+    metric: str = "selective_risk",
+    signal: str = "margin",
+    score_type: str = "logits",
+    thresholds: Iterable[Any] | None = None,
+    correction: str = "auto",
+) -> dict[str, Any]:
     """Certify thresholds against a risk ceiling, LTT style.
 
     Tests H_lambda: true `metric` at threshold lambda exceeds
@@ -346,9 +361,15 @@ def certified_threshold(cases, gold, alpha=0.02, delta=0.10,
     return result
 
 
-def crc_threshold(cases, gold, alpha=0.01,
-                  metric="wrong_commit_rate", signal="margin",
-                  score_type="logits", thresholds=None):
+def crc_threshold(
+    cases: Iterable[Any],
+    gold: Iterable[Any],
+    alpha: float = 0.01,
+    metric: str = "wrong_commit_rate",
+    signal: str = "margin",
+    score_type: str = "logits",
+    thresholds: Iterable[Any] | None = None,
+) -> dict[str, Any]:
     """Conformal-risk-control expectation ceiling.
 
     Chooses the smallest grid threshold whose corrected
@@ -575,7 +596,7 @@ def _fit_recalibrator(method, probs, gold):
     raise ValueError("unknown recalibrator %r" % (method,))
 
 
-def apply_recalibrator(probs, recalibrator):
+def apply_recalibrator(probs: Iterable[Any], recalibrator: Any) -> list[float]:
     """Apply a recalibrate() result (or {method, params}) to probs."""
     method = recalibrator["method"]
     params = recalibrator.get("params", {})
@@ -621,8 +642,14 @@ def _ece(probs, gold, bins=10):
     return total
 
 
-def recalibrate(probs, gold, methods=_RECALIBRATORS, n_folds=5,
-                seed=0, min_improvement=1e-4):
+def recalibrate(
+    probs: Sequence[Any],
+    gold: Sequence[Any],
+    methods: Iterable[Any] | None = _RECALIBRATORS,
+    n_folds: int = 5,
+    seed: int = 0,
+    min_improvement: float = 1e-4,
+) -> dict[str, Any]:
     """Race recalibrators against identity, do-no-harm.
 
     probs: top-candidate probabilities (or any binary
@@ -732,7 +759,9 @@ def recalibrate(probs, gold, methods=_RECALIBRATORS, n_folds=5,
 
 # -- AURC --------------------------------------------------------------
 
-def aurc_report(gate, cases, gold):
+def aurc_report(
+    gate: "Gate", cases: Iterable[Any], gold: Iterable[Any]
+) -> dict[str, Any]:
     """Area under the risk-coverage curve for a gate's signal.
 
     Cases ordered most-confident first; selective risk at
@@ -839,12 +868,17 @@ def _crossings(xs, ys, log_x=False):
     return out
 
 
-def sensitivity_curves(calibration_cases, calibration_gold,
-                       test_cases, test_gold, signal="margin",
-                       score_type="logits",
-                       cost_ratios=None,
-                       reliabilities=(1.0, 0.95, 0.9, 0.8, 0.6, 0.4),
-                       illustrative_prices=False):
+def sensitivity_curves(
+    calibration_cases: Iterable[Any],
+    calibration_gold: Iterable[Any],
+    test_cases: Iterable[Any],
+    test_gold: Iterable[Any],
+    signal: str = "margin",
+    score_type: str = "logits",
+    cost_ratios: Iterable[Any] | None = None,
+    reliabilities: Any = (1.0, 0.95, 0.9, 0.8, 0.6, 0.4),
+    illustrative_prices: bool = False,
+) -> dict[str, Any]:
     """Where does the gate stop paying? Refit curves over price
     and expert accuracy.
 
@@ -940,9 +974,14 @@ def sensitivity_curves(calibration_cases, calibration_gold,
     }
 
 
-def break_even_prices(gate, cases, gold, cost_ratio=None,
-                      threshold_name=None,
-                      illustrative_prices=False):
+def break_even_prices(
+    gate: "Gate",
+    cases: Iterable[Any],
+    gold: Iterable[Any],
+    cost_ratio: float | None = None,
+    threshold_name: str | None = None,
+    illustrative_prices: bool = False,
+) -> dict[str, Any]:
     """Exact break-even price/reliability for a frozen threshold.
 
     With ask rate a, wrong-commit rate w and base error rate

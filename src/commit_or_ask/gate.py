@@ -12,6 +12,8 @@ Ask loss model: unresolved-wrong -- ask = 1 + (1 - answer_reliability)
 pick was right. Unified table: docs/reliability.md.
 """
 
+from __future__ import annotations
+
 import bisect
 import csv
 import io
@@ -48,6 +50,12 @@ from ._core import (  # noqa: F401
     _validate_top_k,
     _validate_unit_interval,
 )
+
+# Read by type checkers and editors only; costs nothing at run time.
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from os import PathLike
+    from typing import Any, Iterable
 
 
 SIGNALS = ("margin", "top1", "entropy")
@@ -295,6 +303,12 @@ class AdapterResult(tuple):
     ``.cases``/``.gold``/``.labels``/``.groups`` mirror the tuple.
     """
 
+    cases: list[Any]
+    gold: list[Any]
+    labels: Any
+    groups: Any
+    case_ids: Any
+
     def __new__(cls, cases, gold, labels, groups, case_ids=None):
         self = super().__new__(cls, (cases, gold, labels, groups))
         self.cases = cases
@@ -342,7 +356,9 @@ def _as_list(scores):
     return values
 
 
-def to_probabilities(scores, score_type="logits"):
+def to_probabilities(
+    scores: Iterable[Any], score_type: str = "logits"
+) -> list[float]:
     """Turn raw candidate scores into probabilities that sum to 1.
 
     score_type="logits": softmax.
@@ -370,7 +386,9 @@ def to_probabilities(scores, score_type="logits"):
     return [w / total for w in weights]
 
 
-def signals(scores, score_type="logits"):
+def signals(
+    scores: Iterable[Any], score_type: str = "logits"
+) -> dict[str, Any]:
     """Uncertainty signals for one case, plus the top candidate.
 
     margin:  p(top1) - p(top2). Large means a clear winner.
@@ -524,7 +542,9 @@ def _confidence_and_choice(values, signal, score_type):
     return top1 - math.exp(second_value - top_value) / total, choice
 
 
-def confidence(scores, signal="margin", score_type="logits"):
+def confidence(
+    scores: Iterable[Any], signal: str = "margin", score_type: str = "logits"
+) -> float:
     """One number where larger always means 'safer to commit'."""
     _validate_signal(signal)
     return _confidence_from_signals(signals(scores, score_type), signal)
@@ -591,9 +611,15 @@ class Gate:
     _INVALIDATING = ("signal", "cost_ratio", "score_type",
                      "answer_reliability", "top_k")
 
-    def __init__(self, signal="margin", cost_ratio=None,
-                 score_type="logits", answer_reliability=None,
-                 top_k=None, illustrative_prices=False):
+    def __init__(
+        self,
+        signal: str = "margin",
+        cost_ratio: float | None = None,
+        score_type: str = "logits",
+        answer_reliability: float | None = None,
+        top_k: int | None = None,
+        illustrative_prices: bool = False,
+    ) -> None:
         prices, assumed = _resolve_prices(
             {"cost_ratio": (cost_ratio, 20.0),
              "answer_reliability": (answer_reliability, 1.0)},
@@ -606,6 +632,9 @@ class Gate:
         self.threshold_info = {}  # name -> what it achieved on calibration
         self.warnings = []        # score sanity warnings from fit()
         self.fit_info = {}        # gold counts from the last fit()
+        # Cutoffs that are cheapest at some price, from fit(); this is
+        # what lets threshold_for() follow a price that changes live.
+        self.price_curve = []
         self.signal = signal
         self.cost_ratio = prices["cost_ratio"]
         self.score_type = score_type
@@ -657,7 +686,49 @@ class Gate:
         self.named_thresholds = {}
         self.threshold_info = {}
         self.fit_info = {}
+        self.price_curve = []
         self._per_case_prices_assumed = {}
+
+    def threshold_for(self, cost_ratio: float) -> float:
+        """The fitted cutoff when one wrong action costs this many
+        questions.
+
+        Works for any price, including ones not passed to fit(), so the
+        cutoff can follow a price that changes from case to case: a
+        person who was just interrupted, a part that got more valuable.
+        A cost ratio of 0 never asks; float("inf") always asks.
+        """
+        if isinstance(cost_ratio, bool) \
+                or not isinstance(cost_ratio, (int, float)) \
+                or math.isnan(cost_ratio) or cost_ratio < 0:
+            raise ValueError("cost_ratio must be a number >= 0, got %r"
+                             % (cost_ratio,))
+        if cost_ratio == 0:
+            return float("-inf")
+        if math.isinf(cost_ratio):
+            return float("inf")
+        if not self.price_curve:
+            raise RuntimeError(
+                "this gate has no price curve: call fit() first (gates "
+                "saved before 0.11 need refitting to follow a live "
+                "price)")
+        ask_loss = _ask_loss(cost_ratio, self.answer_reliability)
+        best = None
+        for threshold, ask_rate, wrong_rate in self.price_curve:
+            loss = ask_rate * ask_loss + wrong_rate * cost_ratio
+            # Ties go to fewer questions, as in fit().
+            if best is None or loss < best[0] - 1e-12 * ask_loss:
+                best = (loss, threshold)
+        return best[1]
+
+    def _case_threshold(self, error_cost, ask_cost):
+        """Cutoff for one case's own prices."""
+        if error_cost == 0:
+            return float("-inf")
+        if ask_cost == 0:
+            return float("inf") if self.answer_reliability == 1.0 \
+                else self.threshold_for(1e12)
+        return self.threshold_for(error_cost / ask_cost)
 
     def _assumed(self, extra=None):
         """All assumed prices in force: constructor fills, plus
@@ -678,10 +749,19 @@ class Gate:
 
     # -- calibration ----------------------------------------------------
 
-    def fit(self, cases, gold, cost_ratios=None, ask_budget=None,
-            selective_risk_ceiling=None, wrong_commit_ceiling=None,
-            top_k=None, error_costs=None, ask_costs=None,
-            illustrative_prices=False):
+    def fit(
+        self,
+        cases: Iterable[Any],
+        gold: Iterable[Any],
+        cost_ratios: Iterable[Any] | None = None,
+        ask_budget: float | None = None,
+        selective_risk_ceiling: float | None = None,
+        wrong_commit_ceiling: float | None = None,
+        top_k: int | None = None,
+        error_costs: Iterable[float] | None = None,
+        ask_costs: Iterable[float] | None = None,
+        illustrative_prices: bool = False,
+    ) -> "Gate":
         """Pick thresholds on calibration cases. Three doors in:
 
         price:  cost_ratios grid (primary cost_ratio always included);
@@ -849,6 +929,7 @@ class Gate:
         # One sorted-groups sweep shared by every door: each
         # ratio/budget/ceiling used to re-sort all rows.
         groups = _sorted_groups(rows)
+        self.price_curve = _price_curve(rows)
         known_costs = None
         self._fit_known_costs = None
         if per_case_costs:
@@ -1011,10 +1092,17 @@ class Gate:
 
     # -- deciding --------------------------------------------------------
 
-    def decide(self, scores, labels=None, cost_ratio=None,
-               threshold_name=None, case_id=None,
-               error_cost=None, ask_cost=None,
-               illustrative_prices=False):
+    def decide(
+        self,
+        scores: Iterable[Any],
+        labels: Iterable[Any] | None = None,
+        cost_ratio: float | None = None,
+        threshold_name: str | None = None,
+        case_id: Any = None,
+        error_cost: float | None = None,
+        ask_cost: float | None = None,
+        illustrative_prices: bool = False,
+    ) -> Decision:
         """Commit or ask for one case; returns a Decision.
 
         By default uses the priced threshold for cost_ratio (the
@@ -1026,6 +1114,9 @@ class Gate:
         only price it in evaluation, not change the decision.
 
         error_cost/ask_cost: this case's prices, both or neither.
+        They move the cutoff for this case (see threshold_for), so a
+        dearer question is asked less often and a dearer mistake more.
+        With threshold_name the named cutoff stays where it is.
         Supplying only one would mix the caller's units with ask
         units for the other, so it raises unless
         illustrative_prices=True (here, or on the constructor),
@@ -1088,6 +1179,17 @@ class Gate:
             ask_cost = (_validate_price(ask_cost, "ask_cost")
                         if ask_cost is not None
                         else filled["ask_cost"])
+            if threshold_name is None:
+                if self.price_curve:
+                    threshold = self._case_threshold(error_cost,
+                                                     ask_cost)
+                else:
+                    warnings.warn(
+                        "this gate was saved before 0.11 and cannot "
+                        "follow a live price: using the cutoff fitted "
+                        "at cost ratio %g. Refit it to fix this."
+                        % self.cost_ratio, UserWarning, stacklevel=2)
+            action = "commit" if conf >= threshold else "ask"
         ratio = (error_cost / ask_cost
                  if per_case and ask_cost
                  else self.cost_ratio)
@@ -1120,8 +1222,13 @@ class Gate:
             detail=detail,
             case_id=case_id)
 
-    def decide_many(self, cases, labels=None, cost_ratio=None,
-                    threshold_name=None):
+    def decide_many(
+        self,
+        cases: Iterable[Any],
+        labels: Any = None,
+        cost_ratio: float | None = None,
+        threshold_name: str | None = None,
+    ) -> list[Decision]:
         """Commit or ask for each case in cases; returns Decisions.
 
         labels: flat shared list (one per candidate, broadcast)
@@ -1135,7 +1242,7 @@ class Gate:
                             threshold_name=threshold_name)
                 for scores, case_labels in zip(cases, per_case)]
 
-    def fit_cases(self, cases, **kwargs):
+    def fit_cases(self, cases: Iterable[Any], **kwargs) -> "Gate":
         """Fit from spine Cases: scores/gold/per-case costs in
         one schema. Explicit error_costs/ask_costs kwargs win."""
         from .spine import case_from_row
@@ -1153,7 +1260,7 @@ class Gate:
         return self.fit([list(c.scores) for c in cases],
                         [c.gold for c in cases], **kwargs)
 
-    def decide_case(self, case, **kwargs):
+    def decide_case(self, case: Any, **kwargs) -> Decision:
         """Decide one spine Case; decision carries its id and
         per-case prices."""
         from .spine import case_from_row
@@ -1165,32 +1272,39 @@ class Gate:
         return self.decide(list(case.scores), labels=labels,
                            **kwargs)
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         """Serialise fitted gate (see spine.gate_to_dict)."""
         from .spine import gate_to_dict
         return gate_to_dict(self)
 
-    def to_json(self, **kwargs):
+    def to_json(self, **kwargs) -> str:
         from .spine import gate_to_json
         return gate_to_json(self, **kwargs)
 
     @classmethod
-    def from_dict(cls, data):
+    def from_dict(cls, data: Any) -> "Gate":
         """Load a gate saved by to_dict/to_json."""
         from .spine import gate_from_dict
         return gate_from_dict(data)
 
     @classmethod
-    def from_json(cls, text):
+    def from_json(cls, text: str | bytes) -> "Gate":
         from .spine import gate_from_json
         return gate_from_json(text)
 
-    def clarify(self, scores, labels=None):
+    def clarify(
+        self, scores: Iterable[Any], labels: Iterable[Any] | None = None
+    ) -> dict[str, Any]:
         """The question to ask for this case: top two candidates."""
         return clarification_question(scores, labels, self.score_type)
 
-    def flag(self, scores, labels=None, cost_ratio=None,
-             threshold_name=None):
+    def flag(
+        self,
+        scores: Iterable[Any],
+        labels: Iterable[Any] | None = None,
+        cost_ratio: float | None = None,
+        threshold_name: str | None = None,
+    ) -> dict[str, Any]:
         """Flag-only mode: would this case ask? Change nothing.
 
         Same fitted threshold as decide(), returned as a flag dict
@@ -1223,6 +1337,45 @@ def _ask_loss(cost_ratio, answer_reliability):
     # 1 - p the wrong-commit cost anyway. Charged on every ask,
     # whether or not the top pick was correct.
     return 1.0 + (1.0 - answer_reliability) * cost_ratio
+
+
+def _price_curve(rows):
+    """Cutoffs that are cheapest at some positive price.
+
+    Each entry is (threshold, ask_rate, wrong_commit_rate) on the
+    calibration rows, ordered from fewest questions to most. Loss at
+    any price is a weighted sum of the two rates, so only the corners
+    of their lower-left boundary can ever be cheapest.
+    """
+    n = len(rows)
+    ordered = sorted(rows)
+    wrong_left = sum(1 for _, correct in ordered if not correct)
+    points = []
+    i = 0
+    while i < n:
+        points.append((ordered[i][0], i / n, wrong_left / n))
+        value = ordered[i][0]
+        while i < n and ordered[i][0] == value:
+            wrong_left -= not ordered[i][1]
+            i += 1
+    points.append((float("inf"), 1.0, 0.0))
+    hull = []
+    for point in points:
+        while len(hull) >= 2:
+            (_, a1, w1), (_, a2, w2) = hull[-2], hull[-1]
+            _, a3, w3 = point
+            # Drop the middle corner when it lies on or above the line.
+            if (w2 - w1) * (a3 - a1) >= (w3 - w1) * (a2 - a1) - 1e-15:
+                hull.pop()
+            else:
+                break
+        hull.append(point)
+    return hull
+
+
+def _cuts(threshold, n):
+    """One cutoff per row, from a single cutoff or a list of them."""
+    return threshold if isinstance(threshold, list) else [threshold] * n
 
 
 def _correctness(choice, gold_index):
@@ -1419,12 +1572,22 @@ def _add_degeneracy(info, label, where):
 # -- evaluation ----------------------------------------------------------
 
 
-def evaluate(gate, cases, gold, cost_ratios=None,
-             groups=None, n_boot=1000, seed=0, answer_reliability=None,
-             threshold_names=None,
-             reliability_sensitivity=(1.0, 0.9, 0.8),
-             error_costs=None, ask_costs=None,
-             illustrative_prices=False, incumbent_threshold=None):
+def evaluate(
+    gate: Gate,
+    cases: Iterable[Any],
+    gold: Iterable[Any],
+    cost_ratios: Iterable[Any] | None = None,
+    groups: Iterable[Any] | None = None,
+    n_boot: int = 1000,
+    seed: int = 0,
+    answer_reliability: float | None = None,
+    threshold_names: Iterable[Any] | None = None,
+    reliability_sensitivity: Iterable[Any] | None = (1.0, 0.9, 0.8),
+    error_costs: Iterable[float] | None = None,
+    ask_costs: Iterable[float] | None = None,
+    illustrative_prices: bool = False,
+    incumbent_threshold: float | None = None,
+) -> dict[str, Any]:
     """Evaluate a fitted gate on held-out test cases.
 
     Primary estimand, per cost ratio:
@@ -1578,13 +1741,14 @@ def evaluate(gate, cases, gold, cost_ratios=None,
             return summary
         scale = ratio / gate.cost_ratio
         gate_loss = always = ask_all = 0.0
-        for (conf, correct), err, ask in zip(
-                rows, known_costs[0], known_costs[1]):
+        for (conf, correct), err, ask, cut in zip(
+                rows, known_costs[0], known_costs[1],
+                _cuts(threshold, len(rows))):
             err = err * scale
             ask_loss = ask + (1.0 - reliability) * err
             ask_all += ask_loss
             always += 0.0 if correct else err
-            gate_loss += ask_loss if conf < threshold else (
+            gate_loss += ask_loss if conf < cut else (
                 0.0 if correct else err)
         n = len(rows)
         summary.update({
@@ -1600,6 +1764,20 @@ def evaluate(gate, cases, gold, cost_ratios=None,
         })
         return summary
 
+    def _live_cuts(ratio):
+        """The cutoff decide() would use for each case's own prices."""
+        if not per_case_costs or not getattr(gate, "price_curve", None):
+            return gate.thresholds[ratio]
+        scale = ratio / gate.cost_ratio
+        cached = {}
+        cuts = []
+        for err, ask in zip(known_costs[0], known_costs[1]):
+            key = (err * scale, ask)
+            if key not in cached:
+                cached[key] = gate._case_threshold(*key)
+            cuts.append(cached[key])
+        return cuts
+
     results = {}
     bootstrap_jobs = []  # (summary, threshold, ratio)
     for ratio in ratios:
@@ -1609,10 +1787,15 @@ def evaluate(gate, cases, gold, cost_ratios=None,
                 "calibration data with that ratio in the grid; "
                 "fitted ratios: %s"
                 % (ratio, sorted(gate.thresholds) or "none"))
-        threshold = gate.thresholds[ratio]
+        threshold = _live_cuts(ratio)
         summary = _per_case_summary(
             _summarise(rows, threshold, ratio, error_rate,
                        reliability), threshold, ratio)
+        if isinstance(threshold, list):
+            # Each case has its own cutoff; report the one fitted at
+            # this ratio, and say that it moves.
+            summary["threshold"] = gate.thresholds[ratio]
+            summary["threshold_moves_with_price"] = True
         _add_degeneracy(summary, "cost ratio %g" % ratio, "test")
         bootstrap_jobs.append((summary, threshold, ratio))
         results[ratio] = summary
@@ -1657,7 +1840,8 @@ def evaluate(gate, cases, gold, cost_ratios=None,
     if incumbent_threshold is not None:
         incumbent = _compare_incumbent(
             gate, cases, gold, rows, ratios, incumbent_threshold,
-            reliability, groups, n_boot, seed, known_costs)
+            reliability, groups, n_boot, seed, known_costs,
+            {ratio: _live_cuts(ratio) for ratio in ratios})
 
     sensitivity = []
     if reliability_sensitivity:
@@ -1669,19 +1853,20 @@ def evaluate(gate, cases, gold, cost_ratios=None,
                 seen.append(value)
         primary_threshold = gate.thresholds.get(gate.cost_ratio)
         if primary_threshold is not None:
+            fitted_threshold = primary_threshold
+            primary_threshold = _live_cuts(gate.cost_ratio)
             for value in seen:
                 row = _summarise(rows, primary_threshold,
                                  gate.cost_ratio, error_rate, value)
                 if per_case_costs:
                     gate_loss = always = 0.0
-                    for (conf, correct), err, ask in zip(
-                            rows, known_costs[0],
-                            known_costs[1]):
+                    for (conf, correct), err, ask, cut in zip(
+                            rows, known_costs[0], known_costs[1],
+                            _cuts(primary_threshold, len(rows))):
                         ask_loss = ask + (1.0 - value) * err
                         always += 0.0 if correct else err
-                        gate_loss += ask_loss \
-                            if conf < primary_threshold else (
-                                0.0 if correct else err)
+                        gate_loss += ask_loss if conf < cut else (
+                            0.0 if correct else err)
                     row = dict(row,
                                gate_loss=gate_loss / len(rows),
                                always_commit_loss=always
@@ -1692,7 +1877,7 @@ def evaluate(gate, cases, gold, cost_ratios=None,
                 sensitivity.append({
                     "answer_reliability": value,
                     "cost_ratio": gate.cost_ratio,
-                    "threshold": primary_threshold,
+                    "threshold": fitted_threshold,
                     "delta_L": row["delta_L"],
                     "gate_loss": row["gate_loss"],
                     "always_commit_loss":
@@ -1736,7 +1921,8 @@ def evaluate(gate, cases, gold, cost_ratios=None,
 
 
 def _compare_incumbent(gate, cases, gold, rows, ratios, cutoff,
-                       reliability, groups, n_boot, seed, known_costs):
+                       reliability, groups, n_boot, seed, known_costs,
+                       gate_cuts):
     """Price the cutoff already in production on the same test cases.
 
     rows are the gate's (confidence, correct) rows for known-gold
@@ -1766,7 +1952,7 @@ def _compare_incumbent(gate, cases, gold, rows, ratios, cutoff,
             _case_deltas(r, cut, ratio, reliability,
                          known_costs=known_costs,
                          primary_ratio=gate.cost_ratio)
-            for r, cut in ((rows, gate.thresholds[ratio]),
+            for r, cut in ((rows, gate_cuts[ratio]),
                            (top_rows, cutoff))]
         diff = [a - b for a, b in zip(gate_d, inc_d)]
         ci = None
@@ -1801,8 +1987,8 @@ def _summarise(rows, threshold, cost_ratio, error_rate,
     asked = 0
     wrong_commits = 0
     total_loss = 0.0
-    for conf, correct in rows:
-        if conf < threshold:
+    for (conf, correct), cut in zip(rows, _cuts(threshold, n)):
+        if conf < cut:
             asked += 1
             total_loss += ask_loss
         elif not correct:
@@ -1853,11 +2039,12 @@ def _case_deltas(rows, threshold, cost_ratio, answer_reliability,
     out = []
     if known_costs is not None:
         scale = cost_ratio / (primary_ratio or cost_ratio)
-        for (conf, correct), err, ask in zip(
-                rows, known_costs[0], known_costs[1]):
+        for (conf, correct), err, ask, cut in zip(
+                rows, known_costs[0], known_costs[1],
+                _cuts(threshold, len(rows))):
             err = err * scale
             ask_loss = ask + (1.0 - answer_reliability) * err
-            gate = ask_loss if conf < threshold else (
+            gate = ask_loss if conf < cut else (
                 0.0 if correct else err)
             always = 0.0 if correct else err
             out.append(gate - always)
@@ -1945,7 +2132,9 @@ def _bootstrap_deltas(rows, jobs, groups, n_boot, seed,
     return cis
 
 
-def risk_coverage(gate, cases, gold):
+def risk_coverage(
+    gate: "Gate", cases: Iterable[Any], gold: Iterable[Any]
+) -> list[dict[str, Any]]:
     """Selective risk at every coverage level, most confident first.
 
     Returns a list of dicts sorted by coverage. This is the curve the
@@ -1970,7 +2159,9 @@ def risk_coverage(gate, cases, gold):
     return curve
 
 
-def auroc(gate, cases, gold):
+def auroc(
+    gate: "Gate", cases: Iterable[Any], gold: Iterable[Any]
+) -> float | None:
     """Does low confidence predict a wrong top candidate?
 
     AUROC of the signal as an error detector: the probability that a
@@ -1997,10 +2188,14 @@ SMALL_FIT_CASES = 200
 SMALL_FIT_ERRORS = 20
 
 
-def score_discrimination_check(cases, gold, signal="margin",
-                               score_type="logits",
-                               min_auroc=DISCRIMINATION_MIN_AUROC,
-                               min_each=30):
+def score_discrimination_check(
+    cases: Iterable[Any],
+    gold: Iterable[Any],
+    signal: str = "margin",
+    score_type: str = "logits",
+    min_auroc: float | None = DISCRIMINATION_MIN_AUROC,
+    min_each: Any = 30,
+) -> dict[str, Any]:
     """Does the score separate right from wrong at all? Check
     before pricing asks from it.
 
@@ -2089,7 +2284,12 @@ def score_discrimination_check(cases, gold, signal="margin",
 # -- sample size ---------------------------------------------------------
 
 
-def n_for_selective_risk(risk=0.02, half_width=0.01, coverage=0.85, z=1.96):
+def n_for_selective_risk(
+    risk: float = 0.02,
+    half_width: float = 0.01,
+    coverage: float = 0.85,
+    z: float = 1.96,
+) -> dict[str, Any]:
     """Cases needed to estimate selective risk to +/- half_width.
 
     Selective risk is measured on committed cases only, so the total
@@ -2118,8 +2318,12 @@ def n_for_selective_risk(risk=0.02, half_width=0.01, coverage=0.85, z=1.96):
     }
 
 
-def n_for_wrong_commit_reduction(p_before=0.06, p_after=0.03,
-                                 alpha=0.05, power=0.8):
+def n_for_wrong_commit_reduction(
+    p_before: float = 0.06,
+    p_after: float = 0.03,
+    alpha: float | None = 0.05,
+    power: float = 0.8,
+) -> dict[str, Any]:
     """Cases per arm to detect a wrong-commit rate drop, unpaired.
 
     Gate on/off on the same cases is a paired design and usually needs
@@ -2207,7 +2411,7 @@ def _decode_log_bytes(data, what="log file"):
         return data.decode("cp1252", errors="replace")
 
 
-def read_logged_scores(path):
+def read_logged_scores(path: str | PathLike[str]) -> AdapterResult:
     """Read logged candidate scores from a CSV file.
 
     One row per candidate:
@@ -2354,8 +2558,15 @@ def read_logged_scores(path):
 # -- logged scores writer + temperature --------------------------------
 
 
-def write_logged_scores(cases, gold, labels, path, top_k=None,
-                        groups=None, case_ids=None):
+def write_logged_scores(
+    cases: Iterable[Any],
+    gold: Iterable[Any],
+    labels: Iterable[Any] | None,
+    path: str | PathLike[str],
+    top_k: int | None = None,
+    groups: Iterable[Any] | None = None,
+    case_ids: Iterable[Any] | None = None,
+) -> Any:
     """Write logged scores in the format read_logged_scores reads.
 
     The writer counterpart the readers always lacked: cases +
@@ -2476,7 +2687,11 @@ def write_logged_scores(cases, gold, labels, path, top_k=None,
     return path
 
 
-def fit_temperature(cases, gold, temperatures=None):
+def fit_temperature(
+    cases: Iterable[Any],
+    gold: Iterable[Any],
+    temperatures: Iterable[Any] | None = None,
+) -> dict[str, Any]:
     """Fit a softmax temperature on calibration cases (NLL).
 
     check_scores tells saturated scores to "divide by a
@@ -2612,7 +2827,7 @@ def fit_temperature(cases, gold, temperatures=None):
     }
 
 
-def apply_temperature(cases, temperature):
+def apply_temperature(cases: Iterable[Any], temperature: float) -> Any:
     """Divide every score by temperature; returns new score lists.
 
     Use the temperature fitted by fit_temperature on calibration
@@ -2639,7 +2854,11 @@ def _is_number_like(value):
 # -- clarification question ----------------------------------------------
 
 
-def clarification_question(scores, labels=None, score_type="logits"):
+def clarification_question(
+    scores: Iterable[Any],
+    labels: Iterable[Any] | None = None,
+    score_type: str = "logits",
+) -> dict[str, Any]:
     """The question to ask when the gate says ask: top two candidates.
 
     Returns structured data, not prose to parse:
@@ -2675,8 +2894,13 @@ def clarification_question(scores, labels=None, score_type="logits"):
 # -- score sanity checks ---------------------------------------------------
 
 
-def check_scores(cases, gold=None, score_type="logits", signal="margin",
-                 top_k=None):
+def check_scores(
+    cases: Iterable[Any],
+    gold: Iterable[Any] | None = None,
+    score_type: str = "logits",
+    signal: str = "margin",
+    top_k: int | None = None,
+) -> list[dict[str, Any]]:
     """Look for score problems that would silently corrupt the gate.
 
     Returns a list of {"level", "code", "message"} dicts; empty means
@@ -3007,8 +3231,15 @@ def check_scores(cases, gold=None, score_type="logits", signal="margin",
 # -- per-group report --------------------------------------------------------
 
 
-def group_report(gate, cases, gold, groups, cost_ratio=None,
-                 threshold_name=None, answer_reliability=None):
+def group_report(
+    gate: "Gate",
+    cases: Iterable[Any],
+    gold: Iterable[Any],
+    groups: Iterable[Any],
+    cost_ratio: float | None = None,
+    threshold_name: str | None = None,
+    answer_reliability: float | None = None,
+) -> dict[str, Any]:
     """Ask rate, wrong commits and delta_L separately per group.
 
     Groups are whatever matters in deployment: operator, shift,
@@ -3100,9 +3331,16 @@ def _bootstrap_rate(rows, threshold, groups, n_boot, seed):
     return _bootstrap_mean_ci_from_units(sums, counts, n_boot, seed)
 
 
-def shift_check(gate, calibration_cases, calibration_gold,
-                new_cases, new_gold, cost_ratio=None, n_boot=1000,
-                seed=0):
+def shift_check(
+    gate: "Gate",
+    calibration_cases: Iterable[Any],
+    calibration_gold: Iterable[Any],
+    new_cases: Iterable[Any],
+    new_gold: Iterable[Any],
+    cost_ratio: float | None = None,
+    n_boot: int = 1000,
+    seed: int = 0,
+) -> dict[str, Any]:
     """Has the frozen threshold gone stale on a new batch?
 
     Compares ask rate and delta_L on the calibration batch against
@@ -3290,11 +3528,20 @@ class EscalationGate:
                      "answer_reliability", "escalate_reliability",
                      "top_k", "ask_capacity", "escalate_capacity")
 
-    def __init__(self, signal="margin", cost_ratio=None, ask_price=None,
-                 escalate_price=None, score_type="logits",
-                 answer_reliability=None, escalate_reliability=None,
-                 top_k=None, ask_capacity=None,
-                 escalate_capacity=None, illustrative_prices=False):
+    def __init__(
+        self,
+        signal: str = "margin",
+        cost_ratio: float | None = None,
+        ask_price: float | None = None,
+        escalate_price: float | None = None,
+        score_type: str = "logits",
+        answer_reliability: float | None = None,
+        escalate_reliability: float | None = None,
+        top_k: int | None = None,
+        ask_capacity: float | None = None,
+        escalate_capacity: float | None = None,
+        illustrative_prices: bool = False,
+    ) -> None:
         prices, assumed = _resolve_prices(
             {"cost_ratio": (cost_ratio, 20.0),
              "ask_price": (ask_price, 1.0),
@@ -3489,7 +3736,12 @@ class EscalationGate:
         counts = {"commit": n - a, "ask": a - e, "escalate": e}
         return ask_threshold, escalate_threshold, counts
 
-    def fit(self, cases, gold, top_k=None):
+    def fit(
+        self,
+        cases: Iterable[Any],
+        gold: Iterable[Any],
+        top_k: int | None = None,
+    ) -> "EscalationGate":
         """Fit ask/escalate thresholds on calibration cases.
 
         Exact loss-minimising threshold pair (over observed
@@ -3607,7 +3859,9 @@ class EscalationGate:
         }
         return self
 
-    def decide(self, scores, labels=None):
+    def decide(
+        self, scores: Iterable[Any], labels: Iterable[Any] | None = None
+    ) -> Decision:
         """Commit, ask, or escalate for one case."""
         if self.ask_threshold is None:
             raise RuntimeError("gate is not fitted; call fit() first")
@@ -3650,7 +3904,9 @@ class EscalationGate:
                     "escalate_reliability":
                         self.escalate_reliability})
 
-    def evaluate(self, cases, gold):
+    def evaluate(
+        self, cases: Iterable[Any], gold: Iterable[Any]
+    ) -> dict[str, Any]:
         """Loss and action rates on held-out cases, per 100 too."""
         if self.ask_threshold is None:
             raise RuntimeError("gate is not fitted; call fit() first")

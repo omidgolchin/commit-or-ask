@@ -20,7 +20,7 @@ from importlib import import_module as _import_module
 # under `if TYPE_CHECKING:` below.
 TYPE_CHECKING = False
 
-__version__ = "0.11.0.dev0"
+__version__ = "0.11.0"
 
 # name -> submodule that defines it. Every public name lives in
 # exactly one submodule; __all__ is built from this table.
@@ -59,6 +59,8 @@ _LAZY = {
     "signals": "gate",
     "to_probabilities": "gate",
     "write_logged_scores": "gate",
+    # readiness.py
+    "model_check": "readiness",
     # compare.py
     "compare_signals": "compare",
     # report.py

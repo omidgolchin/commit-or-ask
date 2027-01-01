@@ -53,6 +53,8 @@ lazily inside functions, so ``spine`` can sit under ``gate``
 without a cycle.
 """
 
+from __future__ import annotations
+
 import json
 import math
 import random
@@ -61,6 +63,12 @@ from dataclasses import dataclass, field
 from ._core import _as_finite_float, _is_missing, _price_label
 from ._core import _resolve_prices, _validate_price
 from ._core import _validate_reliability
+
+# Read by type checkers and editors only; costs nothing at run time.
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from typing import Any, Iterable
+    from .gate import Gate
 
 ACTIONS = ("commit", "ask", "stop", "escalate")
 DECISION_ACTIONS = ACTIONS
@@ -93,15 +101,15 @@ class Case:
     verbatim, so folding a log into Case loses nothing.
     """
 
-    id: object = None
+    id: Any = None
     candidates: tuple = ()
     scores: tuple = ()
-    gold: object = None
-    group: object = None
-    error_cost: object = None
-    ask_cost: object = None
-    route: object = None  # incumbent logged route, not a recommendation
-    score_type: object = None
+    gold: Any = None
+    group: Any = None
+    error_cost: Any = None
+    ask_cost: Any = None
+    route: Any = None  # incumbent logged route, not a recommendation
+    score_type: Any = None
     metadata: dict = field(default_factory=dict)
 
     def __post_init__(self):
@@ -200,7 +208,7 @@ class Case:
         }
 
     @classmethod
-    def from_dict(cls, data):
+    def from_dict(cls, data: Any):
         return cls(
             id=data.get("id"),
             candidates=tuple(data.get("candidates") or ()),
@@ -240,7 +248,7 @@ def _parse_correct(value):
                      % (value,))
 
 
-def case_from_row(row, route=None):
+def case_from_row(row: Any, route: Any = None):
     """One log row (dict) -> Case, across the existing shapes.
 
     Recognised, in order: candidate/score lists
@@ -333,12 +341,12 @@ def case_from_row(row, route=None):
         "scalar score; got keys %s" % sorted(row))
 
 
-def cases_from_rows(rows, route=None):
+def cases_from_rows(rows: Iterable[Any], route: Any = None):
     """Existing log rows -> list[Case] (see case_from_row)."""
     return [case_from_row(row, route=route) for row in rows]
 
 
-def cases_from_adapter_result(result, route=None):
+def cases_from_adapter_result(result: Any, route: Any = None):
     """AdapterResult (cases, gold, labels, groups, .case_ids)
     -> list[Case]. Per-case labels or one shared label list."""
     cases, gold, labels, groups = result
@@ -361,7 +369,7 @@ def cases_from_adapter_result(result, route=None):
     return out
 
 
-def cases_to_arrays(cases):
+def cases_to_arrays(cases: Iterable[Any]):
     """list[Case] -> (score lists, gold, labels, groups, ids),
     the tuple shape the existing doors already accept."""
     cases = [case_from_row(c) for c in cases]
@@ -394,21 +402,21 @@ class Decision:
     """
 
     action: str
-    choice: object = None
-    confidence: object = None
-    threshold: object = None
-    label: object = None
-    reason: object = None
-    price: object = None
-    guarantee: object = None
+    choice: Any = None
+    confidence: Any = None
+    threshold: Any = None
+    label: Any = None
+    reason: Any = None
+    price: Any = None
+    guarantee: Any = None
     provenance: dict = field(default_factory=dict)
-    case_id: object = None
-    route: object = None      # commit/review/defer/stop/abstain
-    signal: object = None     # what confidence means + direction
-    group: object = None
-    question: object = None
-    caveat: object = None
-    expected_losses: object = None
+    case_id: Any = None
+    route: Any = None      # commit/review/defer/stop/abstain
+    signal: Any = None     # what confidence means + direction
+    group: Any = None
+    question: Any = None
+    caveat: Any = None
+    expected_losses: Any = None
     detail: dict = field(default_factory=dict)
 
     def __post_init__(self):
@@ -457,13 +465,26 @@ class Decision:
             "detail")})
 
 
-def as_decision(action, *, choice=None, confidence=None,
-                threshold=None, label=None, reason=None,
-                price=None, guarantee=None, door=None,
-                case_id=None, signal=None, group=None,
-                question=None, caveat=None,
-                expected_losses=None, detail=None,
-                **provenance):
+def as_decision(
+    action: str,
+    *,
+    choice: Any = None,
+    confidence: Any = None,
+    threshold: Any = None,
+    label: str | None = None,
+    reason: str | None = None,
+    price: float | None = None,
+    guarantee: Any = None,
+    door: Any = None,
+    case_id: Any = None,
+    signal: str | None = None,
+    group: Any = None,
+    question: str | None = None,
+    caveat: str | None = None,
+    expected_losses: Any = None,
+    detail: Any = None,
+    **provenance,
+) -> Decision:
     """Wrap a door's native result fields in the one Decision."""
     prov = dict(provenance)
     if door is not None:
@@ -551,10 +572,15 @@ def _priced_rows(confidences, correct, error_costs, ask_costs,
     return rows, assumed, reliability
 
 
-def threshold_sweep(confidences, correct, error_costs=None,
-                    ask_costs=None, answer_reliability=None,
-                    illustrative_prices=False,
-                    _door="threshold_sweep"):
+def threshold_sweep(
+    confidences: Iterable[Any],
+    correct: Iterable[Any],
+    error_costs: float | Iterable[float] | None = None,
+    ask_costs: float | Iterable[float] | None = None,
+    answer_reliability: float | None = None,
+    illustrative_prices: bool = False,
+    _door: Any = "threshold_sweep",
+) -> list[dict[str, Any]]:
     """The one priced threshold sweep, per-case costs included.
 
     Ask below the threshold, commit at/above it. Ask loss per
@@ -631,9 +657,14 @@ def threshold_sweep(confidences, correct, error_costs=None,
     return out
 
 
-def best_threshold(confidences, correct, error_costs=None,
-                   ask_costs=None, answer_reliability=None,
-                   illustrative_prices=False):
+def best_threshold(
+    confidences: Iterable[Any],
+    correct: Iterable[Any],
+    error_costs: float | Iterable[float] | None = None,
+    ask_costs: float | Iterable[float] | None = None,
+    answer_reliability: float | None = None,
+    illustrative_prices: bool = False,
+) -> dict[str, Any]:
     """Loss-minimising threshold from threshold_sweep.
 
     Ties go to the smallest threshold (fewest asks at equal
@@ -657,8 +688,14 @@ def best_threshold(confidences, correct, error_costs=None,
     return best
 
 
-def calibration_race(probs, gold, methods=None, n_folds=5,
-                     seed=0, min_improvement=1e-4):
+def calibration_race(
+    probs: Iterable[Any],
+    gold: Iterable[Any],
+    methods: Iterable[Any] | None = None,
+    n_folds: int = 5,
+    seed: int = 0,
+    min_improvement: float = 1e-4,
+) -> dict[str, Any]:
     """The one recalibrator race: identity/Platt/beta/isotonic
     by cross-validated log-loss; a challenger must beat
     identity by more than ``min_improvement`` or identity is
@@ -693,17 +730,22 @@ class EarnedBar:
     statistic_name: str = "auroc"
     min_statistic: float = 0.55
     min_each: int = 30
-    max_ece: object = None
+    max_ece: Any = None
 
-    def verdict(self, statistic, n_correct=None, n_wrong=None,
-                ece=None):
+    def verdict(
+        self,
+        statistic: Any,
+        n_correct: Any = None,
+        n_wrong: Any = None,
+        ece: Any = None,
+    ):
         return earned_verdict(statistic, bar=self,
                               n_correct=n_correct,
                               n_wrong=n_wrong, ece=ece)
 
 
-def earned_verdict(statistic, bar=None, n_correct=None,
-                   n_wrong=None, ece=None):
+def earned_verdict(statistic: Any, bar: Any = None, n_correct: Any = None,
+                   n_wrong: Any = None, ece: Any = None) -> dict[str, Any]:
     """Earned or abstain, with the reason named.
 
     Returns dict: verdict ("earned"/"abstain"), statistic,
@@ -1017,7 +1059,7 @@ def review_queue(rows, capacity_minutes=None, capacity_cases=None,
 
 # ------------------------------------------------------- persistence
 
-def gate_to_dict(gate):
+def gate_to_dict(gate: "Gate") -> dict[str, Any]:
     """Fitted Gate -> plain JSON-able dict.
 
     Carries thresholds (priced + named), calibration settings
@@ -1078,11 +1120,12 @@ def gate_to_dict(gate):
         "named_thresholds": dict(gate.named_thresholds),
         "threshold_info": gate.threshold_info,
         "fit_info": gate.fit_info,
+        "price_curve": getattr(gate, "price_curve", None) or [],
         "warnings": gate.warnings,
     })
 
 
-def gate_from_dict(data):
+def gate_from_dict(data: Any) -> "Gate":
     """gate_to_dict output (or its JSON) -> fitted Gate.
 
     Refuses unknown formats; a library-version mismatch is
@@ -1157,6 +1200,8 @@ def gate_from_dict(data):
     gate.illustrative_prices = bool(gate.prices_assumed)
     gate.threshold_info = dec(data.get("threshold_info") or {})
     gate.fit_info = dec(data.get("fit_info") or {})
+    gate.price_curve = [tuple(row) for row in
+                        dec(data.get("price_curve") or [])]
     gate.warnings = dec(data.get("warnings") or [])
     if data.get("library_version") != __version__:
         gate.fit_info["loaded_from_library_version"] = \
@@ -1164,11 +1209,11 @@ def gate_from_dict(data):
     return gate
 
 
-def gate_to_json(gate, **kwargs):
+def gate_to_json(gate: "Gate", **kwargs) -> str:
     return json.dumps(gate_to_dict(gate), **kwargs)
 
 
-def gate_from_json(text):
+def gate_from_json(text: str | bytes) -> "Gate":
     return gate_from_dict(text)
 
 

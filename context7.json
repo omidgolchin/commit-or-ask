@@ -1,0 +1,14 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "commit-or-ask",
+  "description": "Choose and test the confidence threshold at which an AI model, agent, classifier or robot acts on its own instead of asking a person.",
+  "folders": ["docs", "examples", "skills", "labs/docs"],
+  "excludeFolders": ["experiments", "tests", "labs/tests"],
+  "excludeFiles": ["CHANGELOG.md", "CONTRIBUTING.md", "persona-panel.md", "user-stories.md", "claim-evidence-ledger.md"],
+  "rules": [
+    "Ask the user for cost_ratio and answer_reliability; there are no defaults and they must not be guessed",
+    "Run `commit-or-ask check` first: if the verdict is keep_asking, do not let the model act alone",
+    "Fit the gate on one part of the labelled data and evaluate it on another",
+    "Use score_type=\"probabilities\" when scores are probabilities; the default is logits"
+  ]
+}

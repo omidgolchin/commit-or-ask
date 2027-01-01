@@ -19,6 +19,8 @@ wrong) -- with the raw count alongside as
 wrong_commits_prevented_count. At reliability 1.0 the two agree.
 """
 
+from __future__ import annotations
+
 import copy
 
 from ._core import _price_label
@@ -28,6 +30,12 @@ from .gate import (
     _normalise_gold,
     _validate_cost_ratio,
 )
+
+# Read by type checkers and editors only; costs nothing at run time.
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from typing import Any, Iterable
+    from .gate import Gate
 
 
 class ShadowGate:
@@ -61,8 +69,13 @@ class ShadowGate:
     pinned, because the caller declared it for this summary.
     """
 
-    def __init__(self, gate, cost_ratio=None, threshold_name=None,
-                 illustrative_prices=False):
+    def __init__(
+        self,
+        gate: "Gate",
+        cost_ratio: float | None = None,
+        threshold_name: str | None = None,
+        illustrative_prices: bool = False,
+    ) -> None:
         self.gate = gate
         self._explicit_cost_ratio = (
             None if cost_ratio is None
@@ -80,7 +93,7 @@ class ShadowGate:
         return self.gate.cost_ratio
 
     @cost_ratio.setter
-    def cost_ratio(self, value):
+    def cost_ratio(self, value: Any):
         self._explicit_cost_ratio = (
             None if value is None
             else _validate_cost_ratio(value))
@@ -124,7 +137,12 @@ class ShadowGate:
     def illustrative_prices(self):
         return bool(self._live_assumed())
 
-    def observe(self, scores, labels=None, case_id=None):
+    def observe(
+        self,
+        scores: Iterable[Any],
+        labels: Iterable[Any] | None = None,
+        case_id: Any = None,
+    ):
         """Record what the gate would do for this case. Returns the
         would-be Decision; the caller decides whether to ignore it
         (shadow mode) -- this class never acts.
@@ -159,7 +177,12 @@ class ShadowGate:
             self._by_id[case_id] = entry
         return decision
 
-    def record_outcome(self, gold, case_id=None, index=None):
+    def record_outcome(
+        self,
+        gold: Iterable[Any],
+        case_id: Any = None,
+        index: int | None = None,
+    ):
         """Attach the eventual outcome to a logged case.
 
         gold: correct candidate index (integral floats and numpy

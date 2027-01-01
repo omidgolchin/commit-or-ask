@@ -5,6 +5,8 @@ the caller, evaluate here) and returns markdown. markdown_report()
 renders an evaluate() result dict you already have.
 """
 
+from __future__ import annotations
+
 from ._core import _price_label
 from .gate import (
     _format_number,
@@ -13,6 +15,12 @@ from .gate import (
     n_for_selective_risk,
     risk_coverage,
 )
+
+# Read by type checkers and editors only; costs nothing at run time.
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from typing import Any, Iterable
+    from .gate import Gate
 
 LIMITS = [
     "The curve is measured on the scores supplied; whether the "
@@ -98,10 +106,16 @@ def _curve_rows(curve, coverages=(0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.0)):
     return unique
 
 
-def markdown_report(result, curve=None, groups=None, shift=None,
-                    title="Commit-or-ask report",
-                    sample_size_note=True, context=None,
-                    illustrative_prices=False):
+def markdown_report(
+    result: dict[str, Any],
+    curve: Any = None,
+    groups: Any = None,
+    shift: Any = None,
+    title: str = "Commit-or-ask report",
+    sample_size_note: bool = True,
+    context: Any = None,
+    illustrative_prices: bool = False,
+) -> str:
     """Render an evaluate() result as a markdown one-pager.
 
     curve: risk_coverage() output, optional. groups: group_report()
@@ -391,12 +405,22 @@ def markdown_report(result, curve=None, groups=None, shift=None,
     return "\n".join(lines)
 
 
-def build_report(gate, test_cases, test_gold, cost_ratios=None,
-                 groups=None, threshold_names=None, shift=None,
-                 title="Commit-or-ask report", n_boot=1000, seed=0,
-                 context=None,
-                 reliability_sensitivity=(1.0, 0.9, 0.8),
-                 illustrative_prices=False, incumbent_threshold=None):
+def build_report(
+    gate: "Gate",
+    test_cases: Iterable[Any],
+    test_gold: Iterable[Any],
+    cost_ratios: Iterable[Any] | None = None,
+    groups: Iterable[Any] | None = None,
+    threshold_names: Iterable[Any] | None = None,
+    shift: Any = None,
+    title: str = "Commit-or-ask report",
+    n_boot: int = 1000,
+    seed: int = 0,
+    context: Any = None,
+    reliability_sensitivity: Iterable[Any] | None = (1.0, 0.9, 0.8),
+    illustrative_prices: bool = False,
+    incumbent_threshold: float | None = None,
+) -> str:
     """Evaluate a fitted gate and render the markdown one-pager.
 
     incumbent_threshold: the cutoff you run today (e.g. 0.80 on the
