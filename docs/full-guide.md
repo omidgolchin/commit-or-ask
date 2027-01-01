@@ -31,24 +31,24 @@ demonstration, not a measurement of your system.
 | Logged candidate scores, some gold | CLI report, then `Gate` | [usage](usage.md) |
 | Logged scores, no gold yet | `triage` / `review_queue` / `quick_report` | [usage](usage.md#start-partial-no-gold--no-behaviour-change) |
 | Live system, cannot change behaviour yet | `wrap_predict`, flag-only, `ShadowGate` | [usage](usage.md#deployment-path) |
-| Multi-step agent, scarce questions | `SequentialGate` | [sequential](sequential.md) |
-| System returns one label, no scores | score-free resampling | [scorefree](scorefree.md) |
-| Committing a set / shortlist / plan | `SetGate` | [setvalued](setvalued.md) |
-| Physical actions, asymmetric costs | `ActionGate` | [action](action.md) |
-| Testing candidates costs money | screening / value of test | [screening](screening.md) |
-| Binary screening, missed positives dear | `ScreeningGate` referral | [referral](referral.md) |
-| Sites/groups must not carry the harm | per-group thresholds | [groups](groups.md) |
-| Requirement types / stakeholder needs | `RequirementGate` | [requirements](requirements.md) |
-| Two sources disagree / stale scores | multisource, staleness doors | [multisource](multisource.md), [staleness](staleness.md) |
-| Cheap model, expensive model for the hard cases | `CascadeGate` defer-to-model | [cascade/regression/pacing](cascade-regression-pacing.md) |
-| Numeric prediction, over/under cost differently | `RegressionGate` selective regression | [cascade/regression/pacing](cascade-regression-pacing.md) |
-| Fixed review budget, uneven arrivals | pacing plan (offline) | [cascade/regression/pacing](cascade-regression-pacing.md) |
+| Multi-step agent, scarce questions | `SequentialGate` | [sequential](../labs/docs/sequential.md) |
+| System returns one label, no scores | score-free resampling | [scorefree](../labs/docs/scorefree.md) |
+| Committing a set / shortlist / plan | `SetGate` | [setvalued](../labs/docs/setvalued.md) |
+| Physical actions, asymmetric costs | `ActionGate` | [action](../labs/docs/action.md) |
+| Testing candidates costs money | screening / value of test | [screening](../labs/docs/screening.md) |
+| Binary screening, missed positives dear | `ScreeningGate` referral | [referral](../labs/docs/referral.md) |
+| Sites/groups must not carry the harm | per-group thresholds | [groups](../labs/docs/groups.md) |
+| Requirement types / stakeholder needs | `RequirementGate` | [requirements](../labs/docs/requirements.md) |
+| Two sources disagree / stale scores | multisource, staleness doors | [multisource](../labs/docs/multisource.md), [staleness](../labs/docs/staleness.md) |
+| Cheap model, expensive model for the hard cases | `CascadeGate` defer-to-model | [cascade/regression/pacing](../labs/docs/cascade-regression-pacing.md) |
+| Numeric prediction, over/under cost differently | `RegressionGate` selective regression | [cascade/regression/pacing](../labs/docs/cascade-regression-pacing.md) |
+| Fixed review budget, uneven arrivals | pacing plan (offline) | [cascade/regression/pacing](../labs/docs/cascade-regression-pacing.md) |
 | Need a certified ceiling, not a point estimate | assurance: `certified_threshold` / `crc_threshold` | [assurance](assurance.md) |
-| Inspection / materials / annotation queue / intervention minutes | teams doors | [teams](teams.md) |
+| Inspection / materials / annotation queue / intervention minutes | teams doors | [teams](../labs/docs/teams.md) |
 | Joining doors, per-case costs, serving a fitted threshold | spine: `Case`, `Decision`, `priced_queue`, `Gate.to_json` | [spine](spine.md) |
-| After deployment / what to ask / who to ask / full queue / fix later | outer ring: `LiveMonitor`, `design_ask`, `Expert`, `congestion_priced_queue`, `correct_later_decision` | [outer ring](outer-ring.md) |
-| Already have conformal/calibrator/drift/judge outputs | interop adapters (wrap, don't rebuild) | [interop](interop.md) |
-| Suspicious/gamed score patterns | anomaly flags (**experimental**, detection-only) | [anomaly](anomaly.md) |
+| After deployment / what to ask / who to ask / full queue / fix later | outer ring: `LiveMonitor`, `design_ask`, `Expert`, `congestion_priced_queue`, `correct_later_decision` | [outer ring](../labs/docs/outer-ring.md) |
+| Already have conformal/calibrator/drift/judge outputs | interop adapters (wrap, don't rebuild) | [interop](../labs/docs/interop.md) |
+| Suspicious/gamed score patterns | anomaly flags (**experimental**, detection-only) | [anomaly](../labs/docs/anomaly.md) |
 
 Full index of guides: [docs/index.md](index.md). API reference: [docs/api.md](api.md).
 What each door assumes asking does (reliability/loss models, not
@@ -298,8 +298,9 @@ at approximately matched ask rate.
 
 ```python
 import random
-from commit_or_ask import (SequentialGate, make_episode,
-                           evaluate_sequential)
+from commit_or_ask_labs import (
+    SequentialGate, make_episode, evaluate_sequential,
+)
 
 rng = random.Random(1)
 
@@ -335,7 +336,7 @@ estimator; either way it is associational, not causal). The `(1 + damage)` facto
 demonstrated value on real data** versus err-only weights (MuSiQue 3–4-hop +0.046/episode and HotpotQA
 +0.001, intervals including 0; it helped a lot only under strong synthetic contamination) — run
 `estimated_vs_estimated_error` on your own episodes before trusting it. Full condition map both ways:
-[docs/sequential.md](sequential.md).
+[docs/sequential.md](../labs/docs/sequential.md).
 
 ## Start partial: no gold, no threshold, no pipeline change
 
@@ -360,8 +361,8 @@ resamples a label-only system (stochastic decoding or perturbed inputs), gates o
 extra calls in ask units (`net_delta_l`, not gross). Measured: agreement AUROC mostly survives at n=10, but
 vote-share ties undershoot budgets and a deterministic system resampled identically says nothing (warned).
 Perturbation strength for deterministic systems is calibrated, not guessed (`calibrate_perturbation`; no
-universal strength, honest no-signal floors reported). Guides: [docs/scorefree.md](scorefree.md),
-[docs/perturbation.md](perturbation.md); examples: `examples/scorefree.py`, `examples/perturbation.py`.
+universal strength, honest no-signal floors reported). Guides: [docs/scorefree.md](../labs/docs/scorefree.md),
+[docs/perturbation.md](../labs/docs/perturbation.md); examples: `examples/scorefree.py`, `examples/perturbation.py`.
 
 **Committing a set — set-valued.** `SetGate` gates a top-k shortlist / retrieved set / tag set / plan as a
 whole under a loss mode you declare (`missing`, `any_false`, `exact`, `exact_ordered`). Measured: the
@@ -369,7 +370,7 @@ whole under a loss mode you declare (`missing`, `any_false`, `exact`, `exact_ord
 boundary signal `set_margin` inverted on saturated probabilities (`fit()` warns). Note the word collision:
 set-valued `coverage` is a *signal* (mass inside the committed set), **not conformal coverage** — no
 distribution-free guarantee that the gold is in the set at a chosen rate attaches to it. Guide:
-[docs/setvalued.md](setvalued.md); example: `examples/setvalued.py`.
+[docs/setvalued.md](../labs/docs/setvalued.md); example: `examples/setvalued.py`.
 
 **Physical actions — `ActionGate`.** Commit / ask / stop / escalate by expected loss under hard constraints:
 `safety_critical` actions are never auto-committed without a confidence floor you declare from your own
@@ -377,10 +378,10 @@ safety case (this library supplies no such number and certifies nothing), asks s
 infeasible, `decide_many(ask_capacity=...)` rations operator attention over a batch. Calibration is
 enforced, not assumed (`calibration="require"` blocks commits until `check_calibration` passes; saturated
 probabilities on SECOM/Steel flagged, zero commits). Measured negatives kept: SECOM raw gate bought nothing.
-Guide: [docs/action.md](action.md); example: `examples/action_commit.py`.
+Guide: [docs/action.md](../labs/docs/action.md); example: `examples/action_commit.py`.
 
 ```python
-from commit_or_ask import ActionCase, ActionGate
+from commit_or_ask_labs import ActionCase, ActionGate
 
 gate = ActionGate(safety_min_top1=0.99)  # from YOUR safety case
 case = ActionCase(
@@ -399,7 +400,7 @@ expert-ask vs test side by side, `select_batch` spends a test budget greedily by
 conditional marginal EVSI credits spillover to correlated candidates), `sequential_screen`/`should_stop`
 price when to stop testing (stopping hurt on superconductivity at one cost — documented). Not Bayesian
 optimisation: no surrogate, no design-space search; duck-typed adapters wrap BoTorch/Ax/ scikit-optimize
-posteriors instead of rebuilding them. Guide: [docs/screening.md](screening.md); example:
+posteriors instead of rebuilding them. Guide: [docs/screening.md](../labs/docs/screening.md); example:
 `examples/screening.py`.
 
 **Requirements gathering — `RequirementGate`.** Prices committing a requirement classification vs asking the
@@ -407,10 +408,10 @@ stakeholder, safety-asymmetric when safety/legal types are in play, with a vague
 top-2 clarification questions, `standards_mapping` with an honest `no_map` outcome, and `select_tradespace`
 by expected regret vs ask cost. Measured on PROMISE: beats always-commit and matched random, not always-ask
 at tested prices; no public labelled ag-machinery corpus exists yet, so transfer is stated, not claimed.
-Guide: [docs/requirements.md](requirements.md).
+Guide: [docs/requirements.md](../labs/docs/requirements.md).
 
 ```python
-from commit_or_ask import RequirementCase, RequirementGate
+from commit_or_ask_labs import RequirementCase, RequirementGate
 
 calibration = [
     RequirementCase(scores={"safety": 0.9, "usability": 0.1},
@@ -431,11 +432,11 @@ print(d["action"], d["questions"])
 **Groups/sites — per-group thresholds.** `fit_group_thresholds` fits a per-group threshold under a declared
 wrong-commit ceiling so one site/subgroup does not carry harm an overall budget hides; `evaluate_group_gate`
 compares worst-group rates held-out. The ceiling is met on calibration point estimates (see the guarantee
-boundary above); governance of group definitions is yours. Guide: [docs/groups.md](groups.md).
+boundary above); governance of group definitions is yours. Guide: [docs/groups.md](../labs/docs/groups.md).
 
 ```python
 import random
-from commit_or_ask import evaluate_group_gate, fit_group_thresholds
+from commit_or_ask_labs import evaluate_group_gate, fit_group_thresholds
 
 rng = random.Random(2)
 cases, gold, groups = [], [], []
@@ -457,11 +458,11 @@ print(sorted(out)[:3])
 sensitivity floor, with an ungradable mandatory-ask channel. The floor is fitted on an exact Clopper–Pearson
 lower bound, not the point estimate — a conservative fitting constraint, still not a post-selection
 guarantee. The insurance price (extra ask rate/loss vs the point-estimate floor) is reported in
-`fit_report["insurance_price"]` (see [docs/referral.md](referral.md); not a medical device).
+`fit_report["insurance_price"]` (see [docs/referral.md](../labs/docs/referral.md); not a medical device).
 
 ```python
 import random
-from commit_or_ask import ScreeningGate
+from commit_or_ask_labs import ScreeningGate
 
 rng = random.Random(3)
 probs, gold = [], []
@@ -480,10 +481,10 @@ print(gate.evaluate(probs[400:], gold[400:])["sensitivity"])
 **Conflicting sources, stale context, gamed patterns.** Three more doors, each with a measured negative
 kept: disagreement's default job is triage ranking (`earned_penalty` defaults to
 `triage_only`; the gate penalty is an opt-in that must earn it on calibration;
-[docs/multisource.md](multisource.md)); age weighting is deprecated — diagnose
-level shift and recalibrate (`drift_diagnosis`; [docs/staleness.md](staleness.md)); anomaly flags are
+[docs/multisource.md](../labs/docs/multisource.md)); age weighting is deprecated — diagnose
+level shift and recalibrate (`drift_diagnosis`; [docs/staleness.md](../labs/docs/staleness.md)); anomaly flags are
 **experimental**: detection-only suspicion, never a security claim, with candidate-count-aware defaults
-([docs/anomaly.md](anomaly.md)) — kept out of the main router's
+([docs/anomaly.md](../labs/docs/anomaly.md)) — kept out of the main router's
 prominence until they earn more than suspicion. Examples: `examples/multisource.py`, `examples/staleness.py`,
 `examples/anomaly.py`.
 
@@ -506,7 +507,7 @@ prominence until they earn more than suspicion. Examples: `examples/multisource.
   (expected loss per reviewer minute, audit slice separated), intervention-minute
   budgeting, per-candidate logging schema, threshold-semantics translation (a 0.75
   confidence cut silently prices a wrong commit at most 4 asks), ask-rate metric.
-  Guide: [docs/teams.md](teams.md); example: `examples/teams.py`.
+  Guide: [docs/teams.md](../labs/docs/teams.md); example: `examples/teams.py`.
 - **Adapters** bring messy logs as they are: `from_label_scores` (Hugging Face pipeline shapes —
   label/score dicts, dataclasses, `{labels, scores}`; bare vectors need `classes=`, collapsed
   `(label, confidence)` warns that only top1 is honest), `from_proba` (class order required),
@@ -522,7 +523,7 @@ prominence until they earn more than suspicion. Examples: `examples/multisource.
   (netcal `transform`), selective reject masks, drift verdicts (Evidently/alibi-detect dicts),
   active-learning label-next indices, SHAP/LIME explanation pairs on review rows, LLM-judge
   score rows (Ragas/TruLens). Guarantees stay with the producing library; a judge score or
-  p-value is not P(correct) until calibrated on human labels. Guide: [docs/interop.md](interop.md);
+  p-value is not P(correct) until calibrated on human labels. Guide: [docs/interop.md](../labs/docs/interop.md);
   example: `examples/interop.py`.
 - **Assurance** — certified ceilings (`certified_threshold`, `crc_threshold`; named guarantee type,
   insurance ask rate over the point-estimate ceiling, refusals where no certificate exists),
@@ -533,7 +534,7 @@ prominence until they earn more than suspicion. Examples: `examples/multisource.
 - **Cascade / selective regression / pacing** — defer to an expensive model instead of a human
   (compute-priced, expensive error priced, learning-to-defer score adapter); numeric commits
   with asymmetric over/under loss gated on interval width; fixed review budget paced across
-  uneven arrivals (offline planning). Guide: [docs/cascade-regression-pacing.md](cascade-regression-pacing.md).
+  uneven arrivals (offline planning). Guide: [docs/cascade-regression-pacing.md](../labs/docs/cascade-regression-pacing.md).
 - **`clarification_question(scores, labels)`** — the ask is the top
   two candidates: structured options plus `"wrench or hammer?"`.
 - **`group_report` / `shift_check`** — ask rate, wrong commits and
@@ -549,7 +550,7 @@ prominence until they earn more than suspicion. Examples: `examples/multisource.
   full earned/abstain verdict, with error rate in the most-confident quartile). For saturated scores, `fit_temperature` / `apply_temperature` are a calibration/readability
   fix (held-out NLL/ECE improved on four real sources, no demonstrated ΔL benefit, price door can worsen) —
   re-check ΔL after scaling, do not scale by default. Input types and the ECE anchor are stated in
-  [docs/action.md](action.md#calibration-is-a-prerequisite-enforced).
+  [docs/action.md](../labs/docs/action.md#calibration-is-a-prerequisite-enforced).
 - **`compare_signals`** fits margin/top1/entropy (+ yours) on
   calibration and compares held-out; a winner is named only when its paired ΔL advantage excludes zero.
   Selection-bias caveat: confirm a recommendation on fresh data.
@@ -586,9 +587,8 @@ Not every name carries the same promise. Three tiers:
   novelty, and read the door's measured negatives in its guide.
 - **Experimental** — kept, labelled, not router-prominent:
   anomaly flags (detection-only suspicion, never a security
-  claim). Age weighting (`age_weighted_cases`,
-  `gated_age_weighted_cases`) is deprecated — diagnose drift and
-  recalibrate instead; it goes in the next breaking release. Experimental
+  claim). Age weighting was removed in 0.11;
+  diagnose drift and recalibrate instead. Experimental
   and deprecated surfaces may change or go in a minor release;
   core and doors change only with a changelog entry naming the
   break.

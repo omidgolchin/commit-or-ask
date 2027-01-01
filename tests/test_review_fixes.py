@@ -1,6 +1,7 @@
 """Regression tests from the 2026-12-21 external review."""
 import pytest
 
+from commit_or_ask import __version__
 from commit_or_ask import Gate, build_report, evaluate
 from commit_or_ask.cli import main
 
@@ -30,7 +31,7 @@ def test_cli_version(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--version"])
     assert exc.value.code == 0
-    assert "commit-or-ask 0.10.0" in capsys.readouterr().out
+    assert "commit-or-ask %s" % __version__ in capsys.readouterr().out
 
 
 def test_evaluate_unfitted_gate_says_not_fitted():

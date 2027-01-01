@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "commit-or-ask-labs"
+version = "0.1.0.dev0"
+description = "Experiments built on commit-or-ask: unstable, and not needed for the main package"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Omid Golchin" }]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["commit-or-ask>=0.11.0.dev0,<0.12"]
+
+[project.urls]
+Repository = "https://github.com/omidgolchin/commit-or-ask"
+
+[project.optional-dependencies]
+interop = ["crepes"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "../src"]

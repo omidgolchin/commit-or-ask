@@ -70,6 +70,7 @@ To watch it without changing behaviour first, use `ShadowGate`.
 
 - [Full guide](docs/full-guide.md): every feature, worked examples, prior art
 - [All guides](docs/index.md) · [API](docs/api.md) · [Changelog](CHANGELOG.md) · [How to cite](docs/citation.md)
-- Core features are stable. Everything listed under "Doors" and "Experimental" in the full guide may change.
+- Experiments (multi-step agents, answer sets, robot actions and more) live in a separate package,
+  [commit-or-ask-labs](labs/README.md). You do not need it to use this one.
 
 MIT licence.

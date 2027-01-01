@@ -361,35 +361,6 @@ def cases_from_adapter_result(result, route=None):
     return out
 
 
-def cases_from_candidate_log(source, route=None):
-    """Candidate-log rows/path (teams schema) -> list[Case].
-    Per-case error/ask costs, route and score_type are
-    preserved when present on dict rows (the teams reader
-    itself drops them; paths therefore cannot carry them)."""
-    from .teams import from_candidate_log
-    parsed = from_candidate_log(source)
-    extras = {}
-    if isinstance(source, (list, tuple)):
-        for row in source:
-            if isinstance(row, dict):
-                extras.setdefault(row.get("case_id"), row)
-    out = []
-    for i, scores in enumerate(parsed["cases"]):
-        extra = extras.get(parsed["case_ids"][i], {})
-        out.append(Case(
-            id=parsed["case_ids"][i],
-            candidates=tuple(parsed["labels"][i]),
-            scores=tuple(scores),
-            gold=parsed["gold"][i],
-            group=parsed["groups"][i],
-            error_cost=extra.get("error_cost"),
-            ask_cost=extra.get("ask_cost"),
-            route=route if route is not None
-            else extra.get("route"),
-            score_type=extra.get("score_type")))
-    return out
-
-
 def cases_to_arrays(cases):
     """list[Case] -> (score lists, gold, labels, groups, ids),
     the tuple shape the existing doors already accept."""
