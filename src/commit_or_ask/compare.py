@@ -19,6 +19,8 @@ recommendation as a shortlist to confirm on fresh data, not as a
 measured advantage.
 """
 
+from __future__ import annotations
+
 import bisect
 import math
 import random
@@ -46,6 +48,11 @@ from .gate import (
     _validate_score_type,
     _correctness,
 )
+
+# Read by type checkers and editors only; costs nothing at run time.
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from typing import Any, Iterable
 
 
 def _all_rows(cases, gold, score_type, custom_signals):
@@ -402,11 +409,19 @@ def _signal_bootstraps(data, n_boot, seed):
     return out
 
 
-def compare_signals(calibration_cases, calibration_gold,
-                    test_cases, test_gold, cost_ratio=None,
-                    score_type="logits", answer_reliability=None,
-                    custom_signals=None, n_boot=1000, seed=0,
-                    illustrative_prices=False):
+def compare_signals(
+    calibration_cases: Iterable[Any],
+    calibration_gold: Iterable[Any],
+    test_cases: Iterable[Any],
+    test_gold: Iterable[Any],
+    cost_ratio: float | None = None,
+    score_type: str = "logits",
+    answer_reliability: float | None = None,
+    custom_signals: Any = None,
+    n_boot: int = 1000,
+    seed: int = 0,
+    illustrative_prices: bool = False,
+) -> dict[str, Any]:
     """Compare margin / top1 / entropy (+ custom) on held-out data.
 
     custom_signals: {name: callable(scores) -> confidence}, larger =

@@ -5,6 +5,8 @@ Start with the [README](../README.md), then the guide you need.
 ## Core
 
 - [full-guide.md](full-guide.md): every feature in one place.
+- [model-check.md](model-check.md): is the model good enough to act at all?
+- [for-agents.md](for-agents.md): use it from a coding agent, with JSON output.
 - [decision-models.md](decision-models.md): check the cutoff on Jev, OpenAI Decisions API and similar.
 - [spine.md](spine.md) — one case, one decision, one queue underneath the doors; persistence and shadow-to-live.
 - [usage.md](usage.md) — first run, partial use, doors, calibration
@@ -27,6 +29,7 @@ Start with the [README](../README.md), then the guide you need.
 These need `commit-or-ask-labs` and may change at any time. See
 [labs/README.md](../labs/README.md).
 
+- [missing.md](../labs/docs/missing.md): ask because something is missing, with robot instructions as the example.
 - [outer-ring.md](../labs/docs/outer-ring.md) — before/after the decision: live monitor, ask design, expert routing, congestion price, act-and-correct.
 - [teams.md](../labs/docs/teams.md) — research-team pipelines: inspection
   band, materials pred+sigma, queue policy, intervention minutes,

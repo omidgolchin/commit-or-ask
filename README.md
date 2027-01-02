@@ -15,7 +15,7 @@ No dependencies. Python 3.9+. Works with any model that gives a score or probabi
 pip install commit-or-ask
 ```
 
-## 1. Audit the cutoff you have
+## 1. Is the model good enough to act at all?
 
 Save a CSV with one row per past decision: an id, the model's score, and whether it was right (1 or 0).
 
@@ -26,13 +26,24 @@ t-002,0.81,0
 ```
 
 ```bash
-commit-or-ask audit log.csv --incumbent 0.80 --cost-ratio 20 --answer-reliability 1
+commit-or-ask check log.csv --cost-ratio 20 --answer-reliability 1
 ```
 
 `--cost-ratio 20` means one wrong action is as bad as 20 questions. `--answer-reliability 1` means asking
 always settles the case. Both are yours to set; there are no hidden defaults.
 
-## 2. Use the full probabilities, if you have them
+The answer is yes, no, or not enough data. A no also says whether the model or only its confidence is the weak
+spot. [How it decides, and how often it is right](docs/model-check.md).
+
+## 2. Audit the cutoff you have
+
+Same file:
+
+```bash
+commit-or-ask audit log.csv --incumbent 0.80 --cost-ratio 20 --answer-reliability 1
+```
+
+## 3. Use the full probabilities, if you have them
 
 Decision models such as Jev, the OpenAI Decisions API or Gemini Decision return a probability for every
 option. Those plug in directly, and the gap between first and second place is usually a better signal than the
@@ -50,7 +61,7 @@ result = evaluate(gate, cases[half:], gold[half:], incumbent_threshold=0.80)
 
 Guide: [docs/decision-models.md](docs/decision-models.md). Runnable: `python examples/decision_model.py`.
 
-## 3. Put it in front of the action
+## 4. Put it in front of the action
 
 ```python
 decision = gate.decide([0.48, 0.45, 0.07], labels=["billing", "technical", "sales"])
@@ -58,7 +69,16 @@ if decision.action == "ask":
     ...  # send to a person
 ```
 
+If prices change while the system runs, pass this moment's prices and the cutoff moves:
+`gate.decide(scores, error_cost=80, ask_cost=3)`. Example: `python examples/changing_price.py`.
+
 To watch it without changing behaviour first, use `ShadowGate`.
+
+## Using a coding agent?
+
+`uvx commit-or-ask check log.csv --cost-ratio 20 --answer-reliability 1 --json` runs without adding a
+dependency. [Instructions to paste into your AGENTS.md](docs/for-agents.md), or copy the
+[ready-made skill](skills/commit-or-ask/SKILL.md).
 
 ## When it will not help
 

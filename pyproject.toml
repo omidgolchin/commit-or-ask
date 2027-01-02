@@ -1,16 +1,21 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "commit-or-ask"
-version = "0.11.0.dev0"
-description = "A priced commit-or-ask gate between candidate scores and acting on them"
+version = "0.11.0"
+description = "Choose and test the confidence threshold at which an AI model acts on its own instead of asking a person"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Omid Golchin" }]
-keywords = ["selective-prediction", "abstention", "clarification", "decision-making", "retrieval"]
+keywords = [
+  "confidence threshold", "human in the loop", "human review", "escalation",
+  "selective prediction", "abstention", "learning to defer", "calibration",
+  "clarifying questions", "ai agents", "llm", "robotics", "decision-making",
+]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.9",
@@ -18,7 +23,10 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Typing :: Typed",
 ]
 dependencies = []
 
@@ -35,6 +43,9 @@ dev = ["pytest"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+commit_or_ask = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

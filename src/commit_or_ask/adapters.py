@@ -14,6 +14,8 @@ are duck-typed, so they work with those libraries when present and
 cost nothing when absent.
 """
 
+from __future__ import annotations
+
 import bisect
 import json
 import math
@@ -37,6 +39,11 @@ from .gate import (
     confidence,
     evaluate,
 )
+
+# Read by type checkers and editors only; costs nothing at run time.
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from typing import Any, Iterable
 
 _TOPK_WARNING = (
     "top-k truncated candidate lists: signals are computed after "
@@ -162,8 +169,14 @@ def _pairs(case):
     return pairs
 
 
-def from_topk(topk_cases, gold=None, groups=None, warn_truncation=True,
-              complete=False, case_ids=None):
+def from_topk(
+    topk_cases: Iterable[Any],
+    gold: Iterable[Any] | None = None,
+    groups: Iterable[Any] | None = None,
+    warn_truncation: bool = True,
+    complete: bool = False,
+    case_ids: Iterable[Any] | None = None,
+) -> AdapterResult:
     """Adapt top-k logs: per case, (label, score) pairs.
 
     topk_cases: iterable of cases; each case is a list of
@@ -216,7 +229,7 @@ def from_topk(topk_cases, gold=None, groups=None, warn_truncation=True,
                                    "case_ids"))
 
 
-def from_jsonl(source, warn_truncation=True):
+def from_jsonl(source: Any, warn_truncation: bool = True) -> AdapterResult:
     """Adapt JSON-lines logs, one case per line.
 
     source: a path (str or os.PathLike), an open file, or an
@@ -351,8 +364,14 @@ def _records_from_frame(frame):
     return list(frame)
 
 
-def from_dataframe(frame, case="case_id", candidate="candidate",
-                   score="score", gold="gold", group="group"):
+def from_dataframe(
+    frame: Any,
+    case: str = "case_id",
+    candidate: str = "candidate",
+    score: str = "score",
+    gold: str = "gold",
+    group: str = "group",
+) -> AdapterResult:
     """Adapt a long-format table: one row per candidate.
 
     Columns (rename via the arguments): case id, candidate label,
@@ -414,8 +433,14 @@ def from_dataframe(frame, case="case_id", candidate="candidate",
                          case_ids=order)
 
 
-def from_predict_proba(estimator, X, labels=None, gold=None,
-                       groups=None, case_ids=None):
+def from_predict_proba(
+    estimator: Any,
+    X: Any,
+    labels: Iterable[Any] | None = None,
+    gold: Iterable[Any] | None = None,
+    groups: Iterable[Any] | None = None,
+    case_ids: Iterable[Any] | None = None,
+) -> AdapterResult:
     """Adapt a scikit-learn-style estimator, duck-typed.
 
     Calls estimator.predict_proba(X); labels default to
@@ -488,8 +513,15 @@ def from_predict_proba(estimator, X, labels=None, gold=None,
 # -- grouped split ---------------------------------------------------------
 
 
-def grouped_split(cases, gold, groups, calibration_share=0.5, seed=0,
-                  labels=None, case_ids=None):
+def grouped_split(
+    cases: Iterable[Any],
+    gold: Iterable[Any],
+    groups: Iterable[Any],
+    calibration_share: float = 0.5,
+    seed: int = 0,
+    labels: Iterable[Any] | None = None,
+    case_ids: Iterable[Any] | None = None,
+) -> dict[str, Any]:
     """Split calibration/test by whole groups: no group leakage.
 
     Cases sharing a group (instruction family, shift, site,
@@ -686,7 +718,12 @@ def _describe_grouped_split(parts):
 # -- which cases to label next ----------------------------------------------
 
 
-def rank_label_next(gate, cases, labels=None, limit=None):
+def rank_label_next(
+    gate: "Gate",
+    cases: Iterable[Any],
+    labels: Iterable[Any] | None = None,
+    limit: int | None = None,
+) -> list[dict[str, Any]]:
     """Rank unlabelled cases by calibration information value.
 
     Heuristic, stated plainly: a label teaches the threshold most
@@ -757,10 +794,16 @@ def rank_label_next(gate, cases, labels=None, limit=None):
 # -- cost worksheet -----------------------------------------------------------
 
 
-def cost_worksheet(wrong_commit_minutes, ask_minutes, gate=None,
-                   cases=None, gold=None, ratios=None,
-                   answer_reliability=None,
-                   illustrative_prices=False):
+def cost_worksheet(
+    wrong_commit_minutes: float,
+    ask_minutes: float,
+    gate: Gate | None = None,
+    cases: Iterable[Any] | None = None,
+    gold: Iterable[Any] | None = None,
+    ratios: Iterable[Any] | None = None,
+    answer_reliability: float | None = None,
+    illustrative_prices: bool = False,
+) -> dict[str, Any]:
     """Translate minutes into a cost ratio, with sensitivity.
 
     "A wrong pick costs about 4 minutes of rework; a question
@@ -957,9 +1000,15 @@ def _one_label_score_case(case, classes, index):
         % (index, type(case).__name__))
 
 
-def from_label_scores(output, gold=None, groups=None,
-                      case_ids=None, classes=None,
-                      warn_truncation=True, complete=False):
+def from_label_scores(
+    output: Any,
+    gold: Iterable[Any] | None = None,
+    groups: Iterable[Any] | None = None,
+    case_ids: Iterable[Any] | None = None,
+    classes: Iterable[Any] | None = None,
+    warn_truncation: bool = True,
+    complete: bool = False,
+) -> AdapterResult:
     """Adapt framework label/score output, duck-typed, zero imports.
 
     The shapes Hugging Face pipelines and friends actually return
@@ -1052,8 +1101,13 @@ def from_label_scores(output, gold=None, groups=None,
                                    "case_ids"))
 
 
-def from_proba(proba, classes=None, gold=None, groups=None,
-               case_ids=None):
+def from_proba(
+    proba: Any,
+    classes: Iterable[Any] | None = None,
+    gold: Iterable[Any] | None = None,
+    groups: Iterable[Any] | None = None,
+    case_ids: Iterable[Any] | None = None,
+) -> AdapterResult:
     """Adapt bare probability rows; class order is required.
 
     proba: rows of probabilities (list or array-like with

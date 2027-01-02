@@ -1,6 +1,8 @@
 # Rules for anyone changing this repository
 
-These apply to people and to coding agents alike.
+These apply to people and to coding agents alike. To *use* the library from an
+agent, read [skills/commit-or-ask/SKILL.md](skills/commit-or-ask/SKILL.md)
+instead.
 
 ## Releases
 

@@ -8,7 +8,7 @@ supplied; it is removed when it has not earned its place.
 
 from importlib import import_module as _import_module
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
 
 # name -> submodule that defines it
 _LAZY = {
@@ -38,6 +38,10 @@ _LAZY = {
     "make_perturbation": "perturb",
     "markdown_perturbation_report": "perturb",
     "perturbation_levels": "perturb",
+    # missing.py
+    "MISSING_CAVEAT": "missing",
+    "MissingInfoGate": "missing",
+    "missing_fields": "missing",
     # setvalued.py
     "SET_LOSSES": "setvalued",
     "SET_SIGNALS": "setvalued",

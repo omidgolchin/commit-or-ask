@@ -73,6 +73,7 @@ A threshold on one uncertainty signal, priced by decision loss.
 
 - `clarify(self, scores, labels=None)` — The question to ask for this case: top two candidates.
 - `decide(self, scores, labels=None, cost_ratio=None, threshold_name=None)` — Commit or ask for one case; returns a Decision.
+- `threshold_for(self, cost_ratio)` — The cheapest cutoff at any price, including prices not passed to `fit()`. `decide(..., error_cost=, ask_cost=)` uses it, so the cutoff follows the price of each case.
 - `decide_many(self, cases, labels=None, cost_ratio=None, threshold_name=None)` — Commit or ask for each case; labels flat-shared or per-case.
 - `fit(self, cases, gold, cost_ratios=None, ask_budget=None, selective_risk_ceiling=None, wrong_commit_ceiling=None, top_k=None)` — Pick thresholds on calibration cases. Three doors in:
 - `flag(self, scores, labels=None, cost_ratio=None, threshold_name=None)` — Flag-only mode: would this case ask? Change nothing.
@@ -124,6 +125,10 @@ Fit a softmax temperature on calibration cases by NLL (grid, extended past a bou
 ### `read_logged_scores(path)`
 
 Read logged candidate scores from a CSV file. Result carries `.case_ids`.
+
+### `model_check(cases, gold, cost_ratio=None, answer_reliability=None, signal='margin', score_type='logits', groups=None, folds=5, seed=0, illustrative_prices=False)`
+
+Is this model good enough to act alone on this task? Compares the best cutoff with always asking on held-out cases. Returns `verdict` (`act_above_cutoff`, `keep_asking`, `not_enough_data`), `weak_spot`, `reason` and costs per case. See [model-check.md](model-check.md).
 
 ### `risk_coverage(gate, cases, gold)`
 

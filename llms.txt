@@ -1,0 +1,21 @@
+# commit-or-ask
+
+> Python library and command that decides when an AI model, agent, classifier or robot should act on its own and when it should ask a person. It finds the confidence threshold that costs least on your own logs, compares it with the one you use today, and says when the model is not good enough to act at all. No dependencies, Python 3.9+, MIT.
+
+Use it when code contains a hand-picked confidence threshold, or when someone asks how to choose one for human review, escalation, abstention or clarifying questions. It needs past decisions with a score and whether each was right; 200 or more is a good start.
+
+Fastest use, with no install: `uvx commit-or-ask check log.csv --cost-ratio 20 --answer-reliability 1 --json`
+
+## Docs
+
+- [README](https://github.com/omidgolchin/commit-or-ask/blob/main/README.md): what it does in one page
+- [Skill for agents](https://github.com/omidgolchin/commit-or-ask/blob/main/skills/commit-or-ask/SKILL.md): step-by-step instructions
+- [Is the model good enough to act?](https://github.com/omidgolchin/commit-or-ask/blob/main/docs/model-check.md)
+- [Audit an existing threshold](https://github.com/omidgolchin/commit-or-ask/blob/main/docs/audit.md)
+- [Decision models: Jev, OpenAI Decisions API, Gemini Decision](https://github.com/omidgolchin/commit-or-ask/blob/main/docs/decision-models.md)
+- [API reference](https://github.com/omidgolchin/commit-or-ask/blob/main/docs/api.md)
+
+## Optional
+
+- [Full guide](https://github.com/omidgolchin/commit-or-ask/blob/main/docs/full-guide.md)
+- [Experiments: missing-information check, multi-step agents, robot actions](https://github.com/omidgolchin/commit-or-ask/blob/main/labs/README.md)

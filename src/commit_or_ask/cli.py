@@ -712,6 +712,8 @@ def _run_audit(args):
             handle.write(threshold_decision_record(
                 result, version=__version__))
         print("wrote %s" % args.decision_record, file=sys.stderr)
+    if getattr(args, "json", False):
+        return json.dumps(_jsonable(result), indent=2, sort_keys=True)
     text = markdown_audit_report(result)
     # prices_assumed names the fills actually applied (e.g.
     # ask_cost=1 for a log whose per-row error_cost column
@@ -724,6 +726,57 @@ def _run_audit(args):
                 "and --answer-reliability to price this audit "
                 "with your own costs.\n\n" % label) + text
     return text
+
+
+def _jsonable(value):
+    """Plain JSON: no infinities, tuples or non-string keys."""
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(v) for v in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return None if math.isnan(value) else (
+            "inf" if value > 0 else "-inf")
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    return str(value)
+
+
+def _has_correct_column(path):
+    """True for an id,score,correct log; False for candidate lists."""
+    with open(path, encoding="utf-8-sig") as handle:
+        first = handle.readline()
+    if first.lstrip().startswith("{"):
+        try:
+            return "correct" in json.loads(first)
+        except ValueError:
+            return False
+    return "correct" in [name.strip().strip('"').lower()
+                         for name in first.split(",")]
+
+
+def _run_check(args):
+    from .readiness import check_rows, markdown_model_check, model_check
+    prices = {"cost_ratio": args.cost_ratio,
+              "answer_reliability": args.answer_reliability,
+              "seed": args.seed,
+              "illustrative_prices": args.illustrative_prices}
+    if _has_correct_column(args.path):
+        from .audit import from_scalar_log
+        log = from_scalar_log(args.path)["rows"]
+        known = [row for row in log if row["correct"] is not None]
+        result = check_rows(
+            [(row["score"], row["correct"]) for row in known], **prices)
+    else:
+        (cases, gold, _labels, groups), _format = _load(args.path)
+        if not any(g is not None for g in groups or []):
+            groups = None
+        result = model_check(cases, gold, signal=args.signal,
+                             score_type=args.score_type, groups=groups,
+                             **prices)
+    if args.json:
+        return json.dumps(_jsonable(result), indent=2, sort_keys=True)
+    return markdown_model_check(result)
 
 
 def _finite_float(text):
@@ -885,6 +938,35 @@ def main(argv=None):
                      help="write expected-loss queue CSV here")
     aud.add_argument("--decision-record", default=None,
                      help="write threshold decision record here")
+    aud.add_argument("--json", action="store_true",
+                     help="print the result as JSON, for scripts and "
+                          "agents")
+    chk = sub.add_parser(
+        "check",
+        help="is this model good enough to act on its own, or is "
+             "always asking cheaper?")
+    chk.add_argument("path", help="a log of id,score,correct, or logged "
+                                  "candidate scores (.csv or .jsonl)")
+    chk.add_argument("--cost-ratio", type=_finite_float, default=None,
+                     help="one wrong action costs this many questions "
+                          "(required, no default)")
+    chk.add_argument("--answer-reliability", type=_finite_float,
+                     default=None,
+                     help="chance that asking settles the case "
+                          "(required, no default)")
+    chk.add_argument("--illustrative-prices", action="store_true",
+                     help="use labelled example prices (20 and 1.0) for "
+                          "the ones you leave out")
+    chk.add_argument("--signal", default="margin",
+                     choices=("margin", "top1", "entropy"),
+                     help="candidate logs only")
+    chk.add_argument("--score-type", default="logits",
+                     choices=("logits", "probabilities", "scores"),
+                     help="candidate logs only")
+    chk.add_argument("--seed", type=int, default=0)
+    chk.add_argument("--json", action="store_true",
+                     help="print the result as JSON, for scripts and "
+                          "agents")
     demo = sub.add_parser(
         "demo", aliases=["sample"],
         help="run the whole pipeline on synthetic data "
@@ -909,6 +991,14 @@ def main(argv=None):
     demo.add_argument("--n-boot", type=int, default=200,
                       help="bootstrap resamples (0 = no intervals)")
     args = parser.parse_args(argv)
+    if args.command == "check":
+        try:
+            print(_run_check(args))
+        except FileNotFoundError:
+            parser.error("input file not found: %s" % args.path)
+        except (ValueError, KeyError, OSError) as exc:
+            parser.error(str(exc))
+        return 0
     if args.command in ("demo", "sample"):
         # Demo defaults omitted prices to illustrative (labelled
         # in the header); explicit prices are validated as-is.

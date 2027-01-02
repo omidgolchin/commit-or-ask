@@ -1,9 +1,31 @@
 # Changelog
 
-## Unreleased (0.11.0)
+## 0.11.0 — 2027-01-01
+- **Fixed: a live decision now follows the price you pass (behaviour
+  change).** `Gate.decide(..., error_cost=, ask_cost=)` recorded the
+  prices of a case but kept the same cutoff, so a mistake costing 2 and
+  one costing 100 got the same answer. The cutoff now moves with the
+  price, and `evaluate(error_costs=, ask_costs=)` charges the same
+  decisions. New `Gate.threshold_for(cost_ratio)`. Gates saved before
+  0.11 keep their old cutoff and warn; refit them. Calls without
+  per-case prices are unchanged.
+- **New: `model_check` and `commit-or-ask check`** say whether a model is
+  good enough to act at all, against always asking. Guide with test
+  results: `docs/model-check.md`.
+- `--json` on `check` and `audit`, for scripts and coding agents.
+- For coding agents: `skills/commit-or-ask/SKILL.md`, `llms.txt`,
+  `context7.json` and `docs/for-agents.md`.
+- Type hints on the public functions, and a `py.typed` marker.
+- Labs: `MissingInfoGate` and `missing_fields`, with public robot
+  instructions as the example. Helps when mistakes are dear, not when
+  they are cheap (`labs/docs/missing.md`).
+- The release workflow publishes `commit-or-ask-labs` first, then
+  `commit-or-ask`.
+- Packaging: the licence is declared in the current format; the old one
+  stops building on 2027-02-18. Building from source needs setuptools 77.
 - **Side modules moved to `commit-or-ask-labs` (breaking).** The main
   package keeps the gate, evaluation, audit, report, shadow mode,
-  adapters, signal comparison and certified limits: 76 public names
+  adapters, signal comparison and certified limits: 77 public names
   instead of 238. The other 18 modules live in `labs/`. With that
   package installed, old imports from `commit_or_ask` still work with
   a DeprecationWarning until 1.0; submodule imports such as

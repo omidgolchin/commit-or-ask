@@ -36,6 +36,8 @@ workload dial, not a risk statement.
 Ask loss model: none priced here (ranking/flagging only). Unified table: docs/reliability.md.
 """
 
+from __future__ import annotations
+
 import csv
 import functools
 import heapq
@@ -69,6 +71,12 @@ from .gate import (
 )
 from ._core import _price_label, _resolve_prices
 from .report import build_report
+
+# Read by type checkers and editors only; costs nothing at run time.
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from os import PathLike
+    from typing import Any, Callable, Iterable
 
 _DEFAULT_SHARES = (0.05, 0.10, 0.20, 0.30, 0.50)
 
@@ -229,9 +237,17 @@ def _ranked(rows):
 # -- (a) no-gold triage -------------------------------------------------------
 
 
-def triage(cases, labels=None, groups=None, case_ids=None,
-           signal="margin", score_type="logits", limit=None,
-           share=None, contexts=None):
+def triage(
+    cases: Iterable[Any],
+    labels: Iterable[Any] | None = None,
+    groups: Iterable[Any] | None = None,
+    case_ids: Iterable[Any] | None = None,
+    signal: str = "margin",
+    score_type: str = "logits",
+    limit: int | None = None,
+    share: float | None = None,
+    contexts: Iterable[Any] | None = None,
+) -> list[dict[str, Any]]:
     """Rank cases most-uncertain first. No gold needed, none used.
 
     labels: flat shared list (one per candidate, broadcast to
@@ -285,9 +301,17 @@ def triage(cases, labels=None, groups=None, case_ids=None,
 # -- (b) flag-only -------------------------------------------------------------
 
 
-def flag_cases(cases, labels=None, groups=None, case_ids=None,
-               signal="margin", score_type="logits", below=None,
-               share=None, contexts=None):
+def flag_cases(
+    cases: Iterable[Any],
+    labels: Iterable[Any] | None = None,
+    groups: Iterable[Any] | None = None,
+    case_ids: Iterable[Any] | None = None,
+    signal: str = "margin",
+    score_type: str = "logits",
+    below: float | None = None,
+    share: float | None = None,
+    contexts: Iterable[Any] | None = None,
+) -> list[dict[str, Any]]:
     """Attach a confidence flag to every case; decide nothing.
 
     Rows come back in original order with flag (bool), plus the
@@ -358,12 +382,25 @@ _QUEUE_FIELDS = ("rank", "index", "case_id", "group", "label",
                  "caveat", "context")
 
 
-def review_queue(cases, labels=None, groups=None, case_ids=None,
-                 signal="margin", score_type="logits", limit=None,
-                 share=None, out=None, audit=0, seed=0,
-                 contexts=None, order="uncertainty",
-                 error_costs=None, ask_cost=None, cost_ratio=None,
-                 illustrative_prices=False):
+def review_queue(
+    cases: Iterable[Any],
+    labels: Iterable[Any] | None = None,
+    groups: Iterable[Any] | None = None,
+    case_ids: Iterable[Any] | None = None,
+    signal: str = "margin",
+    score_type: str = "logits",
+    limit: int | None = None,
+    share: float | None = None,
+    out: Any = None,
+    audit: int = 0,
+    seed: int = 0,
+    contexts: Iterable[Any] | None = None,
+    order: str = "uncertainty",
+    error_costs: Iterable[float] | None = None,
+    ask_cost: float | None = None,
+    cost_ratio: float | None = None,
+    illustrative_prices: bool = False,
+) -> Any:
     """The most uncertain cases, ready for a human to work through.
 
     Same ranking as triage(); defaults to the 50 most uncertain
@@ -551,7 +588,9 @@ def review_queue(cases, labels=None, groups=None, case_ids=None,
     return rows
 
 
-def export_review_queue(rows, path, format=None):
+def export_review_queue(
+    rows: Iterable[Any], path: str | PathLike[str], format: str | None = None
+) -> Any:
     """Write triage/review rows to CSV, JSONL, or markdown.
 
     Format from `format` ("csv"/"jsonl"/"md") or the path suffix.
@@ -662,8 +701,12 @@ def export_review_queue(rows, path, format=None):
 # -- (f) threshold-free curve ----------------------------------------------------
 
 
-def uncertainty_curve(cases, signal="margin", score_type="logits",
-                      shares=_DEFAULT_SHARES):
+def uncertainty_curve(
+    cases: Iterable[Any],
+    signal: str = "margin",
+    score_type: str = "logits",
+    shares: Any = _DEFAULT_SHARES,
+) -> dict[str, Any]:
     """What flagging each share of cases would mean, threshold-free.
 
     No gold, no price, no chosen cut: for each share, the
@@ -842,12 +885,25 @@ def _known(gold_entry):
         isinstance(gold_entry, float) and math.isnan(gold_entry))
 
 
-def quick_report(source, gold=None, labels=None, groups=None,
-                 signal="margin", score_type="logits",
-                 cost_ratio=None, budget=None, split=0.5, seed=0,
-                 n_boot=1000, top_k=None, out=None, case_ids=None,
-                 contexts=None, illustrative_prices=False,
-                 answer_reliability=None):
+def quick_report(
+    source: Any,
+    gold: Iterable[Any] | None = None,
+    labels: Iterable[Any] | None = None,
+    groups: Iterable[Any] | None = None,
+    signal: str = "margin",
+    score_type: str = "logits",
+    cost_ratio: float | None = None,
+    budget: float | None = None,
+    split: Any = 0.5,
+    seed: int = 0,
+    n_boot: int = 1000,
+    top_k: int | None = None,
+    out: Any = None,
+    case_ids: Iterable[Any] | None = None,
+    contexts: Iterable[Any] | None = None,
+    illustrative_prices: bool = False,
+    answer_reliability: float | None = None,
+) -> str:
     """One call from raw scores to a markdown report.
 
     source: CSV/JSONL path, list of score lists, top-k logs,
@@ -1210,10 +1266,18 @@ def _extract_scores(result, labels):
         % type(result).__name__)
 
 
-def wrap_predict(predict, sink=None, labels=None,
-                 score_type="logits", signal="margin",
-                 flag_below=None, gate=None, strict=False,
-                 case_id_prefix="case", keep_records=True):
+def wrap_predict(
+    predict: Callable[..., Any],
+    sink: Any = None,
+    labels: Iterable[Any] | None = None,
+    score_type: str = "logits",
+    signal: str = "margin",
+    flag_below: float | None = None,
+    gate: "Gate | None" = None,
+    strict: bool = False,
+    case_id_prefix: str = "case",
+    keep_records: bool = True,
+) -> Any:
     """Wrap a predict function: log scores, change nothing.
 
     The wrapper returns exactly what predict returns (same object),
