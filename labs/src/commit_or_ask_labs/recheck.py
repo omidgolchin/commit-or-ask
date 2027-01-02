@@ -18,15 +18,15 @@ from commit_or_ask._core import _price_label, _resolve_prices
 from commit_or_ask.readiness import _standard_error, _units
 from commit_or_ask.spine import best_threshold
 
-NEW_PLACE_BASIS = (
+RECHECK_BASIS = (
     "To pass, the saving over always asking must survive one standard "
     "error and one more mistake than was seen in the new place.")
 _MOST_LABELS = 100000
 
 
-def new_place_check(old_rows, new_rows, cost_ratio=None,
-                    answer_reliability=None, cutoff=None, groups=None,
-                    folds=5, seed=0, illustrative_prices=False):
+def recheck_cutoff(old_rows, new_rows, cost_ratio=None,
+                   answer_reliability=None, cutoff=None, groups=None,
+                   folds=5, seed=0, illustrative_prices=False):
     """Say whether an old cutoff can be kept in a new place.
 
     old_rows, new_rows: (score, was_right) pairs, labelled.
@@ -46,7 +46,7 @@ def new_place_check(old_rows, new_rows, cost_ratio=None,
     prices, assumed = _resolve_prices(
         {"cost_ratio": (cost_ratio, 20.0),
          "answer_reliability": (answer_reliability, 1.0)},
-        illustrative_prices=illustrative_prices, door="new_place_check")
+        illustrative_prices=illustrative_prices, door="recheck_cutoff")
     ratio = float(prices["cost_ratio"])
     reliability = float(prices["answer_reliability"])
     old = [(float(s), bool(r)) for s, r in old_rows]
@@ -105,7 +105,7 @@ def new_place_check(old_rows, new_rows, cost_ratio=None,
         "old_cutoff_here": kept, "refitted_here": refit,
         "always_ask_cost": ask_loss, "labels_needed": labels_needed,
         "cost_ratio": ratio, "answer_reliability": reliability,
-        "basis": NEW_PLACE_BASIS, **_price_label(assumed)}
+        "basis": RECHECK_BASIS, **_price_label(assumed)}
     result["reason"] = _reason(result)
     return result
 

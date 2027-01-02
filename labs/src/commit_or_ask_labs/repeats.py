@@ -1,13 +1,13 @@
 """Turn repeated answers into a score.
 
-Most chat models return no usable probability for their answer. Asking
-the same question several times gives a stand-in: how often the answers
-agree. Agreement measures stability, not truth, so fit a cutoff on
-labelled cases before acting on it.
+For a model that gives no probability and no usable word on how sure it
+is. Asking the same question several times gives a stand-in: how often
+the answers agree. Agreement measures stability, not truth, so fit a
+cutoff on labelled cases before acting on it.
 
-On public robot instructions, three answers averaged with the model's
-stated confidence did as well as ten, and a little better than either
-signal alone (docs/study.md). Start with three.
+Try the model's own stated confidence first: it takes one call. On public
+robot instructions, adding three repeats to it lowered the cost by about
+2% for three more calls per case (docs/compare.md).
 """
 
 import json
@@ -52,7 +52,7 @@ def score_from_repeats(answers, stated=None, act_on=None):
             "different_answers": signal["distinct"]}
 
 
-def scores_from_repeats(rows, act_on=None):
+def score_log_from_repeats(rows, act_on=None):
     """A log with one row per answer -> a log with one row per case.
 
     rows: dicts with "id", "answer" and "truth", and "stated" when the
@@ -88,7 +88,8 @@ def scores_from_repeats(rows, act_on=None):
             None if stated in (None, "") else stated, act_on)
         first = {k: v for k, v in repeats[0].items()
                  if k not in ("answer", "truth", "stated")}
-        first.update(found, correct=found["answer"] == str(repeats[0]["truth"]))
+        first.update(found,
+                     correct=found["answer"] == str(repeats[0]["truth"]))
         out.append(first)
     counts = [r["repeats"] for r in out]
     warnings = level_warnings([r["score"] for r in out])
@@ -110,9 +111,8 @@ def level_warnings(scores):
     if len(counts) < FEW_LEVELS:
         warnings.append({"code": "few_score_levels", "message": (
             "The score takes only %d different values, so a cutoff can "
-            "only move in %d steps. More repeats, or a second signal such "
-            "as a rating of how clear the request is, would give a finer "
-            "score." % (len(counts), len(counts)))})
+            "only move in %d steps. A second signal, such as a rating of "
+            "how clear the request is, would give a finer score." % (len(counts), len(counts)))})
     share = max(counts.values()) / len(scores)
     if share > 0.5:
         warnings.append({"code": "one_score_dominates", "message": (

@@ -4,8 +4,9 @@ import argparse
 import json
 import sys
 
-from .newplace import new_place_check
-from .studies import markdown_study, read_study_log, study, write_study
+from .compare import (_units, compare_rules, markdown_comparison,
+                      read_decision_log, write_comparison)
+from .recheck import recheck_cutoff
 
 
 def _columns(text):
@@ -22,18 +23,24 @@ def _parser():
         prog="commit-or-ask-labs",
         description="Compare ways to decide between acting and asking.")
     commands = parser.add_subparsers(dest="command", required=True)
-    stu = commands.add_parser(
-        "study", help="compare act-or-ask rules on one log; writes a "
-                      "table, a chart and a methods paragraph")
-    new = commands.add_parser(
-        "new-place", help="does a cutoff still hold on a new robot, site, "
-                          "task or model version?")
-    for sub in (stu, new):
+    com = commands.add_parser(
+        "compare", help="compare act-or-ask rules on one log; writes a "
+                        "table, a chart and a methods paragraph")
+    rec = commands.add_parser(
+        "recheck-cutoff", help="does a cutoff still hold on a new robot, "
+                               "site, task or model version?")
+    for sub in (com, rec):
         sub.add_argument("log", help=".csv or .jsonl with score and correct, "
                                      "or id, answer and truth with one row "
                                      "per repeated answer")
-        sub.add_argument("--cost-ratio", type=float, required=True,
+        sub.add_argument("--cost-ratio", type=float,
                          help="one wrong action costs this many questions")
+        sub.add_argument("--mistake-cost", type=float,
+                         help="instead of --cost-ratio: what one wrong "
+                              "action costs, in minutes or money")
+        sub.add_argument("--question-cost", type=float,
+                         help="what one question costs, in the same unit, "
+                              "waiting included")
         sub.add_argument("--answer-reliability", type=float, required=True,
                          help="chance that asking settles the case")
         sub.add_argument("--columns", type=_columns, default={},
@@ -44,20 +51,29 @@ def _parser():
         sub.add_argument("--seed", type=int, default=0)
         sub.add_argument("--json", action="store_true",
                          help="print the result as JSON")
-    stu.add_argument("--fit-setting", action="append", metavar="SETTING",
+    com.add_argument("--unit", help="the unit of both costs, such as "
+                                    "minutes or dollars")
+    com.add_argument("--max-asks-per-100", type=float,
+                     help="how many questions people can answer per 100 "
+                          "cases")
+    com.add_argument("--own-method", action="append", default=[],
+                     metavar="COLUMN",
+                     help="a column with what your own method did, ask or "
+                          "act; repeat for more than one")
+    com.add_argument("--fit-setting", action="append", metavar="SETTING",
                      help="fit here and test in the other settings; repeat "
                           "for more than one")
-    stu.add_argument("--fixed-cutoff", type=float, default=0.80)
-    stu.add_argument("--draws", type=int, default=2000)
-    stu.add_argument("--out", help="folder for the table, chart and text")
-    new.add_argument("--old", required=True, help="setting the cutoff is from")
-    new.add_argument("--new", required=True, help="setting to check")
-    new.add_argument("--cutoff", type=float, help="the cutoff in use; left "
+    com.add_argument("--fixed-cutoff", type=float, default=0.80)
+    com.add_argument("--draws", type=int, default=2000)
+    com.add_argument("--out", help="folder for the table, chart and text")
+    rec.add_argument("--old", required=True, help="setting the cutoff is from")
+    rec.add_argument("--new", required=True, help="setting to check")
+    rec.add_argument("--cutoff", type=float, help="the cutoff in use; left "
                                                   "out, it is fitted on --old")
     return parser
 
 
-def _new_place(args, rows):
+def _recheck(args, rows, cost_ratio):
     """One check per model, because each model has its own scores."""
     def part(setting, model):
         return [r for r in rows if r.get("setting") == setting
@@ -72,12 +88,12 @@ def _new_place(args, rows):
         if not new:
             continue
         has_groups = all(r.get("group") for r in new)
-        out[model or "model"] = new_place_check(
+        out[model or "model"] = recheck_cutoff(
             [(r["score"], str(r["correct"]) in ("1", "True", "true"))
              for r in part(args.old, model)],
             [(r["score"], str(r["correct"]) in ("1", "True", "true"))
              for r in new],
-            args.cost_ratio, args.answer_reliability, cutoff=args.cutoff,
+            cost_ratio, args.answer_reliability, cutoff=args.cutoff,
             groups=[r["group"] for r in new] if has_groups else None,
             seed=args.seed)
     return out
@@ -86,20 +102,26 @@ def _new_place(args, rows):
 def main(argv=None):
     args = _parser().parse_args(argv)
     try:
-        rows = read_study_log(args.log, args.columns, args.act_on)
-        if args.command == "study":
-            result = study(rows, args.cost_ratio, args.answer_reliability,
-                           fit_settings=args.fit_setting,
-                           fixed_cutoff=args.fixed_cutoff, draws=args.draws,
-                           seed=args.seed)
+        rows = read_decision_log(args.log, args.columns, args.act_on)
+        if args.command == "compare":
+            result = compare_rules(
+                rows, args.cost_ratio, args.answer_reliability,
+                fit_settings=args.fit_setting, own_methods=args.own_method,
+                max_asks_per_100=args.max_asks_per_100,
+                mistake_cost=args.mistake_cost,
+                question_cost=args.question_cost, unit=args.unit,
+                fixed_cutoff=args.fixed_cutoff, draws=args.draws,
+                seed=args.seed)
             if args.out:
-                files = write_study(result, args.out)
+                files = write_comparison(result, args.out)
                 print("Wrote %s to %s" % (", ".join(files), args.out),
                       file=sys.stderr)
             print(json.dumps(result) if args.json
-                  else markdown_study(result))
+                  else markdown_comparison(result))
         else:
-            result = _new_place(args, rows)
+            cost_ratio = _units(args.cost_ratio, args.mistake_cost,
+                                args.question_cost, None)[0]
+            result = _recheck(args, rows, cost_ratio)
             print(json.dumps(result) if args.json else "\n".join(
                 "%s: %s. %s" % (model, r["verdict"], r["reason"])
                 for model, r in result.items()))
