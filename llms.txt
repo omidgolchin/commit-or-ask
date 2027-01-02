@@ -14,6 +14,7 @@ Fastest use, with no install: `uvx commit-or-ask check log.csv --cost-ratio 20 -
 - [Audit an existing threshold](https://github.com/omidgolchin/commit-or-ask/blob/main/docs/audit.md)
 - [Decision models: Jev, OpenAI Decisions API, Gemini Decision](https://github.com/omidgolchin/commit-or-ask/blob/main/docs/decision-models.md)
 - [API reference](https://github.com/omidgolchin/commit-or-ask/blob/main/docs/api.md)
+- [Compare act-or-ask rules for a paper, test a new robot or site, score repeated answers](https://github.com/omidgolchin/commit-or-ask/blob/main/labs/docs/study.md)
 
 ## Optional
 
