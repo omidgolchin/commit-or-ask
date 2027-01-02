@@ -18,6 +18,9 @@ classifiers = [
 ]
 dependencies = ["commit-or-ask>=0.11.0,<0.12"]
 
+[project.scripts]
+commit-or-ask-labs = "commit_or_ask_labs.cli:main"
+
 [project.urls]
 Repository = "https://github.com/omidgolchin/commit-or-ask"
 

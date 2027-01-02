@@ -1,6 +1,6 @@
 ---
 name: commit-or-ask
-description: Choose or check a confidence threshold for an AI model, agent, classifier or robot that acts on its own above a cutoff and asks a person below it. Use when writing or reviewing code such as "if confidence > 0.8", when deciding when to escalate to human review, abstain, defer or ask a clarifying question, or when asked whether a model is reliable enough to act without approval. Needs past decisions with a score and whether each was right.
+description: Choose or check a confidence threshold for an AI model, agent, classifier or robot that acts on its own above a cutoff and asks a person below it. Use when writing or reviewing code such as "if confidence > 0.8", when deciding when to escalate to human review, abstain, defer or ask a clarifying question, or when asked whether a model is reliable enough to act without approval, or when comparing act-or-ask rules for a paper. Needs past decisions with a score and whether each was right.
 license: MIT
 ---
 
@@ -21,6 +21,15 @@ t-002,0.81,0
 
 200 rows or more. If there is no log, say so, keep a person in the loop, and
 add logging. Do not make up scores or labels.
+
+**No score?** Chat models often return none. Have the code ask the model the
+same question three times, log every answer, and also log its stated confidence.
+Tell the person you are doing this and that it triples the calls. Then use
+`scores_from_repeats` from `commit-or-ask-labs`.
+
+**Add two more columns while you log:** `group` (rows that belong together: same
+scene, robot, part, conversation) and `setting` (robot, site, task, model
+version). Without them nobody can later tell whether a cutoff still holds.
 
 ## 2. Ask the person two things
 
@@ -65,6 +74,30 @@ decision = gate.decide([0.48, 0.45, 0.07])           # decision.action: "commit"
 
 Prices that change from case to case move the cutoff:
 `gate.decide(scores, error_cost=80, ask_cost=3)`.
+
+## 6. A new robot, site, task or model version
+
+A cutoff from one place can fail in the next. Before reusing one, label some
+cases there and run:
+
+```bash
+uvx commit-or-ask-labs new-place log.csv --old siteA --new siteB --cost-ratio 20 --answer-reliability 1 --json
+```
+
+`keep_cutoff`, `refit`, `more_labels` (see `labels_needed`) or `keep_asking`.
+
+## 7. For a paper or a report
+
+Do not write this analysis by hand. One command compares the fitted cutoff with
+always asking, always acting, a fixed 0.80, the textbook rule, a limited-risk
+cutoff and a KnowNo-style set, and writes the table, chart and methods text:
+
+```bash
+uvx commit-or-ask-labs study log.csv --cost-ratio 20 --answer-reliability 1 --fit-setting siteA --out study/ --json
+```
+
+Read `warnings` first and pass them on to the person. They name what the log
+lacks: groups, a second setting, repeats, enough rows.
 
 ## Rules
 

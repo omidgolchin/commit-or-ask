@@ -38,6 +38,19 @@ _LAZY = {
     "make_perturbation": "perturb",
     "markdown_perturbation_report": "perturb",
     "perturbation_levels": "perturb",
+    # studies.py
+    "chart_study": "studies",
+    "latex_study": "studies",
+    "markdown_study": "studies",
+    "read_study_log": "studies",
+    "study": "studies",
+    "write_study": "studies",
+    # repeats.py
+    "REPEATS_CAVEAT": "repeats",
+    "score_from_repeats": "repeats",
+    "scores_from_repeats": "repeats",
+    # newplace.py
+    "new_place_check": "newplace",
     # missing.py
     "MISSING_CAVEAT": "missing",
     "MissingInfoGate": "missing",

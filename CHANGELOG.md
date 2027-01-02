@@ -19,6 +19,12 @@
 - Labs: `MissingInfoGate` and `missing_fields`, with public robot
   instructions as the example. Helps when mistakes are dear, not when
   they are cheap (`labs/docs/missing.md`).
+- Labs: `commit-or-ask-labs study` compares act-or-ask rules on one log
+  (fitted, checked, always ask, always act, fixed, textbook, limited-risk,
+  KnowNo-style) and writes a table, a chart and a methods paragraph.
+  `new-place` says whether a cutoff still holds on a new robot, site or
+  model version. `scores_from_repeats` turns repeated answers into a
+  score. Guide with results: `labs/docs/study.md`.
 - The release workflow publishes `commit-or-ask-labs` first, then
   `commit-or-ask`.
 - Packaging: the licence is declared in the current format; the old one

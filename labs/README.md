@@ -15,6 +15,15 @@ pip install . ./labs    # both, from a clone of the repository
 from commit_or_ask_labs import SequentialGate
 ```
 
+## For a paper
+
+```bash
+uvx commit-or-ask-labs study log.csv --cost-ratio 20 --answer-reliability 1 --out study/
+```
+
+One log in; the comparison, table, chart and methods paragraph out. See
+[docs/study.md](docs/study.md).
+
 ## What to expect
 
 - Anything here can change or disappear in any release.
