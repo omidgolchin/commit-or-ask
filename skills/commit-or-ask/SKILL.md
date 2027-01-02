@@ -22,10 +22,11 @@ t-002,0.81,0
 200 rows or more. If there is no log, say so, keep a person in the loop, and
 add logging. Do not make up scores or labels.
 
-**No score?** Chat models often return none. Have the code ask the model the
-same question three times, log every answer, and also log its stated confidence.
-Tell the person you are doing this and that it triples the calls. Then use
-`scores_from_repeats` from `commit-or-ask-labs`.
+**No score?** Chat models often return none. Ask the model to add how sure it is,
+from 0 to 1, in the same call, and log that. Only if it cannot, or if that number
+proves useless, ask the same question three times, log every answer, and use
+`score_log_from_repeats` from `commit-or-ask-labs`. Repeats multiply the bill, so
+tell the person first.
 
 **Add two more columns while you log:** `group` (rows that belong together: same
 scene, robot, part, conversation) and `setting` (robot, site, task, model
@@ -81,10 +82,14 @@ A cutoff from one place can fail in the next. Before reusing one, label some
 cases there and run:
 
 ```bash
-uvx commit-or-ask-labs new-place log.csv --old siteA --new siteB --cost-ratio 20 --answer-reliability 1 --json
+uvx commit-or-ask-labs recheck-cutoff log.csv --old siteA --new siteB --cost-ratio 20 --answer-reliability 1 --json
 ```
 
 `keep_cutoff`, `refit`, `more_labels` (see `labels_needed`) or `keep_asking`.
+
+After that, have a person check a random 5 to 10% of the acted cases
+(`assurance_sample`). A system that learns only from the questions it asks never
+sees its own mistakes.
 
 ## 7. For a paper or a report
 
@@ -93,11 +98,17 @@ always asking, always acting, a fixed 0.80, the textbook rule, a limited-risk
 cutoff and a KnowNo-style set, and writes the table, chart and methods text:
 
 ```bash
-uvx commit-or-ask-labs study log.csv --cost-ratio 20 --answer-reliability 1 --fit-setting siteA --out study/ --json
+uvx commit-or-ask-labs compare log.csv --cost-ratio 20 --answer-reliability 1 --fit-setting siteA --out results/ --json
 ```
 
+If the person has a method of their own, log what it did (`ask` or `act`) and add
+`--own-method COLUMN`. For minutes or money use `--mistake-cost 40 --question-cost
+2 --unit minutes` instead of `--cost-ratio`. Ask how many questions people can
+answer and pass `--max-asks-per-100`; without it, always asking looks better than
+it is.
+
 Read `warnings` first and pass them on to the person. They name what the log
-lacks: groups, a second setting, repeats, enough rows.
+lacks: groups, a second setting, a limit on questions, enough rows.
 
 ## Rules
 

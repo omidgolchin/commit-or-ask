@@ -18,11 +18,11 @@ from commit_or_ask_labs import SequentialGate
 ## For a paper
 
 ```bash
-uvx commit-or-ask-labs study log.csv --cost-ratio 20 --answer-reliability 1 --out study/
+uvx commit-or-ask-labs compare log.csv --cost-ratio 20 --answer-reliability 1 --out results/
 ```
 
 One log in; the comparison, table, chart and methods paragraph out. See
-[docs/study.md](docs/study.md).
+[docs/compare.md](docs/compare.md).
 
 ## What to expect
 
